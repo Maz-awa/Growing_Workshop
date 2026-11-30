@@ -9,6 +9,8 @@ public partial class RaftManager : LifeCycle
     [Export]
     public PackedScene normalRaft;
     [Export]
+    public PackedScene centerRaft;
+    [Export]
     public PackedScene glueRaft;
     [Export]
     public PackedScene produceRaft;
@@ -33,6 +35,8 @@ public partial class RaftManager : LifeCycle
     {
         switch (type)
         {
+            case ERaftType.centerRaft:
+            return centerRaft;
             case ERaftType.normalRaft:
             return normalRaft;
             case ERaftType.glueRaft:
@@ -42,7 +46,9 @@ public partial class RaftManager : LifeCycle
             case ERaftType.attackRaft:
             return attactRaft;
         }
-        return normalRaft;
+
+        GD.PushError($"[RaftManager] 未配置 {type} 对应的预制体");
+        return null;
     }
 
 

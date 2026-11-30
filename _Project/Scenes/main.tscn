@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://dvfh635qk3ewg" path="res://_Project/Scripts/Rafts/CenterRaft/CenterRaft.cs" id="1_ea6q1"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_vcppm"]
 [ext_resource type="Script" uid="uid://7ywqxiq3xngt" path="res://_Project/Scripts/Others/CheckPoint.cs" id="3_g6bno"]
-[ext_resource type="Script" uid="uid://bwd0ipsv5tm5m" path="res://_Project/Scripts/Managers/PlayerInputHandle.cs" id="3_vcppm"]
 [ext_resource type="Script" uid="uid://cojsatvdcpesf" path="res://_Project/Scripts/Managers/RaftManager.cs" id="4_100g6"]
 [ext_resource type="PackedScene" uid="uid://bmp30os8dy1lr" path="res://_Project/Prefabs/normal_raft.tscn" id="5_71upr"]
 [ext_resource type="Script" uid="uid://b01g2caoe72f5" path="res://_Project/Scripts/Managers/PoolManager.cs" id="6_71upr"]
@@ -73,9 +72,6 @@ position = Vector2(-0.5, 0)
 shape = SubResource("RectangleShape2D_acbob")
 
 [node name="Managers" type="Node2D" parent="." unique_id=2045532667]
-
-[node name="PlayerInputManager" type="Node2D" parent="Managers" unique_id=644922927]
-script = ExtResource("3_vcppm")
 
 [node name="RaftManager" type="Node2D" parent="Managers" unique_id=711271755]
 script = ExtResource("4_100g6")

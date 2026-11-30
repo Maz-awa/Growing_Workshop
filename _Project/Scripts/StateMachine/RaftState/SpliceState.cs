@@ -1,12 +1,13 @@
 using Godot;
-using System;
 
+/// <summary>
+/// 拼接状态：把被认领的游离木筏拉向锚点检测点，到达后重新挂到锚点下面跟随。
+/// </summary>
 public partial class SpliceState : StateBase
 {
     RaftBase raft;
 
     bool canMove = false;
-    Vector2 _target;
 
     public SpliceState(RaftBase raft)
     {
@@ -15,9 +16,7 @@ public partial class SpliceState : StateBase
 
     public override void OnEnter()
     {
-        //进入状态时设置bool触发函数，然后在physicsupdate里调用移动
         canMove = true;
-        
     }
 
     public override void OnExit()
@@ -27,54 +26,68 @@ public partial class SpliceState : StateBase
 
     public override void PhysicsUpdate(double delta)
     {
-        if (canMove)
+        if (!canMove)
         {
-            SpliceRaft(delta);
+            return;
         }
-        
+
+        if (!GodotObject.IsInstanceValid(raft.TargetPoint) || !GodotObject.IsInstanceValid(raft.fatherRaft))
+        {
+            Abort();
+            return;
+        }
+
+        float speed = Mathf.Max(1f, raft.moveSpeed);
+        float step = speed * (float)delta;
+
+        Vector2 target = raft.TargetPoint.GlobalPosition;
+        Vector2 next = raft.GlobalPosition.MoveToward(target, step);
+        raft.GlobalPosition = next;
+
+        // MoveToward 在距离小于步长时会精确返回目标点
+        if (next == target)
+        {
+            Arrive();
+        }
     }
 
     public override void LogicUpdate()
     {
-        
     }
 
-
-    //拼接木筏移动方法
-    void SpliceRaft(double delta)
+    private void Arrive()
     {
-        float step = raft.moveSpeed * (float)delta;
+        RaftBase father = raft.fatherRaft;
 
-        _target = raft.TargetPoint.GlobalPosition;
+        // 保留全局变换，避免换父节点后位置跳变
+        raft.Reparent(father, true);
+        raft.isTouch = false;
+        raft.ChangeCurrentState(EStateType.follow);
+    }
 
-        Vector2 next = raft.GlobalPosition.MoveToward(_target,step);
+    private void Abort()
+    {
+        raft.isTouch = false;
 
-        bool arrived = next == _target;
-
-        raft.GlobalPosition = next;
-        //如果到达，则切换父节点，使之跟随
-        if (arrived)
+        // 连接没有完成，把占用的检测点还原
+        if (GodotObject.IsInstanceValid(raft.SourcePoint))
         {
-            _target = default;
-            ChangeRaftParent();
-
-            //切换状态
-            raft.ChangeCurrentState(EStateType.follow);
+            raft.SourcePoint.SetOccupied(false);
         }
 
+        if (GodotObject.IsInstanceValid(raft.TargetPoint))
+        {
+            raft.TargetPoint.SetOccupied(false);
+        }
 
+        raft.fatherRaft = null;
+        raft.TargetPoint = null;
+        raft.SourcePoint = null;
+        raft.ChangeCurrentState(EStateType.idle);
     }
 
-    //切花父节点方法
-    void ChangeRaftParent()
+    public override void GetPointCheck(CheckPoint point, RaftBase targetraft)
     {
-        raft.Reparent(raft.fatherRaft);
-        raft.TargetPoint.ProcessMode = Node.ProcessModeEnum.Disabled;
+        // 拼接中的木筏不再受理新的连接。
     }
-
-    public override void GetPointCheck(CheckPoint point,RaftBase targetraft)
-    {
-        
-    }
-
 }

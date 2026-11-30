@@ -135,7 +135,8 @@ public partial class RaftBase : LifeCycle,IPoolable
     public EStateType nowState;
 
     public RaftBase fatherRaft{get;set;}//上游木筏
-    public CheckPoint TargetPoint;
+    public CheckPoint TargetPoint;//连接目标：父筏上被占用的检测点（吸附目的位置）
+    public CheckPoint SourcePoint;//连接源：本筏上参与本次连接的检测点
 
     //检测点碰到木筏后，会将其拉入自己的位置，然后将目标木筏的父节点改为自己，这样就能跟随移动
     public bool isTouch = false;//判断是否碰到监测点
@@ -205,6 +206,133 @@ public partial class RaftBase : LifeCycle,IPoolable
 
     }
 
+    /// <summary>
+    /// 是否已经属于玩家主链：中心木筏本身，或已经挂接到主链上的木筏。
+    /// 吸附规则是“已挂接的一方当锚点，游离的一方被拉过去”，
+    /// 这样两个方向的检测点同时触发时会得到同一个结果，不会互相拉扯。
+    /// </summary>
+    public bool IsAnchored =>
+        this is CenterRaft || (fatherRaft != null && GodotObject.IsInstanceValid(fatherRaft));
+
+    /// <summary>按方向取本筏对应的检测点</summary>
+    public CheckPoint GetPoint(EDirection dir)
+    {
+        switch (dir)
+        {
+            case EDirection.Up:
+                return UpPoint;
+            case EDirection.Down:
+                return DownPoint;
+            case EDirection.Left:
+                return LeftPoint;
+            case EDirection.Right:
+                return RightPoint;
+            default:
+                return null;
+        }
+    }
+
+    public static EDirection Opposite(EDirection dir)
+    {
+        switch (dir)
+        {
+            case EDirection.Up:
+                return EDirection.Down;
+            case EDirection.Down:
+                return EDirection.Up;
+            case EDirection.Left:
+                return EDirection.Right;
+            case EDirection.Right:
+                return EDirection.Left;
+            default:
+                return dir;
+        }
+    }
+
+    /// <summary>清空四个检测点的占用状态（回收或重新初始化时调用）</summary>
+    protected void ResetPointOccupancy()
+    {
+        UpPoint?.SetOccupied(false);
+        DownPoint?.SetOccupied(false);
+        LeftPoint?.SetOccupied(false);
+        RightPoint?.SetOccupied(false);
+    }
+
+    /// <summary>
+    /// 检测点触发后的连接判定。
+    /// point 属于当前木筏（owner），other 是撞入的对方木筏。
+    /// 只有“一方已挂接、另一方游离”时才建立连接；锚点固定不动，
+    /// 游离木筏被拉向锚点对应的检测点，并挂到锚点下面跟随移动。
+    /// </summary>
+    public bool TryClaimConnection(CheckPoint point, RaftBase other)
+    {
+        if (point == null || !GodotObject.IsInstanceValid(point))
+        {
+            return false;
+        }
+
+        if (other == null || other == this || !GodotObject.IsInstanceValid(other))
+        {
+            return false;
+        }
+
+        if (raftSelf == null || other.raftSelf == null)
+        {
+            return false;
+        }
+
+        // 两边都是游离状态或都已挂接时不连接：避免两个静止木筏互相吸附、两条链互连成环。
+        if (IsAnchored == other.IsAnchored)
+        {
+            return false;
+        }
+
+        RaftBase loose = IsAnchored ? other : this;
+        RaftBase anchor = IsAnchored ? this : other;
+
+        // 游离木筏必须处于干净的待机状态，避免同一帧被两个锚点重复认领。
+        if (loose.fatherRaft != null || loose.isTouch || loose.nowState != EStateType.idle)
+        {
+            return false;
+        }
+
+        // 方向：从锚点指向游离木筏。point 可能属于锚点，也可能属于游离木筏。
+        EDirection dirToLoose = IsAnchored ? point.PointDir : Opposite(point.PointDir);
+        EDirection dirToAnchor = Opposite(dirToLoose);
+
+        CheckPoint anchorSocket = anchor.GetPoint(dirToLoose);
+        CheckPoint looseSocket = loose.GetPoint(dirToAnchor);
+
+        if (anchorSocket == null || looseSocket == null || anchorSocket == looseSocket)
+        {
+            return false;
+        }
+
+        // 已经被占用（接过别的木筏）的检测点不能再连第二格。
+        if (anchorSocket.IsOccupied || looseSocket.IsOccupied)
+        {
+            return false;
+        }
+
+        // 任意一边是胶水边即可拼接：胶水把两边粘住。
+        if (anchor.raftSelf.GetSide(dirToLoose) != ESideType.glue &&
+            loose.raftSelf.GetSide(dirToAnchor) != ESideType.glue)
+        {
+            return false;
+        }
+
+        loose.isTouch = true;
+        loose.fatherRaft = anchor;
+        loose.TargetPoint = anchorSocket;
+        loose.SourcePoint = looseSocket;
+
+        // 先占住两端的检测点，防止同一帧被其他木筏再次触发。
+        anchorSocket.SetOccupied(true);
+        looseSocket.SetOccupied(true);
+
+        return true;
+    }
+
 
     /// <summary>
     /// 设置状态
@@ -227,7 +355,7 @@ public partial class RaftBase : LifeCycle,IPoolable
     }
 
     //监测点触发则调用这个方法
-    public void GetPointCheck(CheckPoint point,RaftBase raft)=> currentState.GetPointCheck(point,raft);
+    public void GetPointCheck(CheckPoint point,RaftBase raft)=> currentState?.GetPointCheck(point,raft);
 
 
     

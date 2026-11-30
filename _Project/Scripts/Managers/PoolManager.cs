@@ -62,6 +62,9 @@ public partial class PoolManager : LifeCycle
     private const string MetaLayer = "__pool_layer";
     private const string MetaMask = "__pool_mask";
 
+    /// <summary>借出代次：每次取出递增，用来作废旧一轮的延迟回收</summary>
+    private const string MetaGeneration = "__pool_generation";
+
     //__________________________内部数据__________________________________
 
     /// <summary>一条池：一个预制体对应一条</summary>
@@ -92,6 +95,14 @@ public partial class PoolManager : LifeCycle
     public override void Awake()
     {
         base.Awake();
+
+        if (instance != null && instance != this && GodotObject.IsInstanceValid(instance))
+        {
+            GD.PushError("[PoolManager] 场景中存在多个 PoolManager，已移除重复实例");
+            QueueFree();
+            return;
+        }
+
         instance = this;
     }
 
@@ -307,10 +318,22 @@ public partial class PoolManager : LifeCycle
         }
 
         SceneTreeTimer timer = GetTree().CreateTimer(Mathf.Max(0f, delaySeconds));
+        ulong generation = GetMetaGeneration(node);
 
         timer.Timeout += () =>
         {
-            if (GodotObject.IsInstanceValid(node))
+            if (!GodotObject.IsInstanceValid(node))
+            {
+                return;
+            }
+
+            // 计时期间对象可能已经回收并再次借出，此时旧计时器不能回收新一轮的对象。
+            if (GetMetaGeneration(node) != generation)
+            {
+                return;
+            }
+
+            if (node.GetMeta(MetaActive).AsBool())
             {
                 Return(node);
             }
@@ -349,6 +372,11 @@ public partial class PoolManager : LifeCycle
         return node != null && GodotObject.IsInstanceValid(node) && node.HasMeta(MetaPrefab);
     }
 
+    private static ulong GetMetaGeneration(Node node)
+    {
+        return node.HasMeta(MetaGeneration) ? node.GetMeta(MetaGeneration).AsUInt64() : 0UL;
+    }
+
     //__________________________内部方法__________________________________
 
     /// <summary>取一个还活着的空闲实例（可能已被外部 QueueFree，直接丢掉），没有就返回 null</summary>
@@ -385,6 +413,7 @@ public partial class PoolManager : LifeCycle
         SetCollisionEnabled(node, true);
 
         bucket.Active++;
+        node.SetMeta(MetaGeneration, GetMetaGeneration(node) + 1UL);
         node.SetMeta(MetaActive, true);
 
         // 通知对象自己：我上场了

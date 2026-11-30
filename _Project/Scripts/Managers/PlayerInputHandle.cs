@@ -59,6 +59,13 @@ public partial class PlayerInputHandle : Node2D
 
 	public override void _EnterTree()
 	{
+		if (instance != null && instance != this && GodotObject.IsInstanceValid(instance))
+		{
+			GD.PushError("[PlayerInputHandle] 场景中存在重复的输入管理器（Autoload 之外又放了一个），已移除重复节点");
+			QueueFree();
+			return;
+		}
+
 		instance = this;
 
 		// 必须在任何输入读取之前完成注册
@@ -182,24 +189,40 @@ public partial class PlayerInputHandle : Node2D
 
 	/// <summary>
 	/// 注册一个动作并绑定按键。
-	/// 如果项目设置（Input Map）里已经定义了同名动作，则直接沿用，不重复添加。
+	/// 如果项目设置（Input Map）里已经定义了同名动作，则保留已有绑定，只补齐缺失的按键。
 	/// </summary>
 	private static void AddKeyAction(string action, params Key[] keys)
 	{
-		if (InputMap.HasAction(action))
+		if (!InputMap.HasAction(action))
 		{
-			return;
+			InputMap.AddAction(action);
 		}
-
-		InputMap.AddAction(action);
 
 		foreach (Key key in keys)
 		{
+			if (HasKeyEvent(action, key))
+			{
+				continue;
+			}
+
 			InputMap.ActionAddEvent(action, new InputEventKey
 			{
 				PhysicalKeycode = key
 			});
 		}
+	}
+
+	private static bool HasKeyEvent(string action, Key key)
+	{
+		foreach (InputEvent @event in InputMap.ActionGetEvents(action))
+		{
+			if (@event is InputEventKey keyEvent && keyEvent.PhysicalKeycode == key)
+			{
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	//__________________________内部方法__________________________________

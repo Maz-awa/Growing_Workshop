@@ -40,29 +40,8 @@ public partial class IdleState : StateBase
 
     public override void GetPointCheck(CheckPoint point,RaftBase targetraft)
     {
-        
-        GD.Print(111);
-
-        raft.isTouch = true;
-        //设置上游木筏
-        raft.fatherRaft = targetraft;
-
-        switch (point.PointDir)
-        {
-            case EDirection.Up:
-                raft.TargetPoint =targetraft.DownPoint;
-                break;
-            case EDirection.Down:
-                raft.TargetPoint =targetraft.UpPoint;
-                break;
-            case EDirection.Left:
-                raft.TargetPoint =targetraft.RightPoint;
-                break;
-            case EDirection.Right:
-                raft.TargetPoint =targetraft.LeftPoint;
-                break;
-        }
-    
+        // 连接规则统一放在 RaftBase 里：已挂接的一方当锚点，游离的一方被拉过去。
+        raft.TryClaimConnection(point, targetraft);
     }
 
 }
