@@ -1,0 +1,37 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="RelayGame3"
+run/main_scene="uid://bca5ghctvddee"
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
+config/icon="res://_Project/Arts/icon.svg"
+
+[autoload]
+
+PlayerInputHandle="*res://_Project/Scripts/Managers/PlayerInputHandle.cs"
+
+[display]
+
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[dotnet]
+
+project/assembly_name="RelayGame3"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+rendering_device/driver.windows="d3d12"
