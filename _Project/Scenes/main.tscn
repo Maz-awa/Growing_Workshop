@@ -7,7 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://bmp30os8dy1lr" path="res://_Project/Prefabs/normal_raft.tscn" id="5_71upr"]
 [ext_resource type="Script" uid="uid://b01g2caoe72f5" path="res://_Project/Scripts/Managers/PoolManager.cs" id="6_71upr"]
 [ext_resource type="Script" uid="uid://jwqmadxmymqe" path="res://_Project/Scripts/Managers/RaftSpawner.cs" id="7_spawn"]
-[ext_resource type="Script" path="res://_Project/Scripts/Camera/CameraAutoZoom.cs" id="8_autozoom"]
+[ext_resource type="Script" uid="uid://cck3adrff21vb" path="res://_Project/Scripts/Camera/CameraAutoZoom.cs" id="8_autozoom"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_71upr"]
 size = Vector2(9, 10)
