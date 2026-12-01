@@ -6,6 +6,8 @@
 [ext_resource type="Script" uid="uid://cojsatvdcpesf" path="res://_Project/Scripts/Managers/RaftManager.cs" id="4_100g6"]
 [ext_resource type="PackedScene" uid="uid://bmp30os8dy1lr" path="res://_Project/Prefabs/normal_raft.tscn" id="5_71upr"]
 [ext_resource type="Script" uid="uid://b01g2caoe72f5" path="res://_Project/Scripts/Managers/PoolManager.cs" id="6_71upr"]
+[ext_resource type="Script" uid="uid://jwqmadxmymqe" path="res://_Project/Scripts/Managers/RaftSpawner.cs" id="7_spawn"]
+[ext_resource type="Script" path="res://_Project/Scripts/Camera/CameraAutoZoom.cs" id="8_autozoom"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_71upr"]
 size = Vector2(9, 10)
@@ -71,6 +73,9 @@ shape = SubResource("RectangleShape2D_71upr")
 position = Vector2(-0.5, 0)
 shape = SubResource("RectangleShape2D_acbob")
 
+[node name="Camera2D" type="Camera2D" parent="CenterRaft(Player)" unique_id=1490174665]
+script = ExtResource("8_autozoom")
+
 [node name="Managers" type="Node2D" parent="." unique_id=2045532667]
 
 [node name="RaftManager" type="Node2D" parent="Managers" unique_id=711271755]
@@ -83,14 +88,6 @@ attactRaft = ExtResource("5_71upr")
 [node name="PoolManager" type="Node2D" parent="Managers" unique_id=125076154]
 script = ExtResource("6_71upr")
 
-[node name="NormalRaft" parent="." unique_id=1672876928 instance=ExtResource("5_71upr")]
-position = Vector2(747, 248)
-
-[node name="NormalRaft2" parent="." unique_id=1666395949 instance=ExtResource("5_71upr")]
-position = Vector2(385, 383)
-
-[node name="NormalRaft3" parent="." unique_id=459054341 instance=ExtResource("5_71upr")]
-position = Vector2(670, 508)
-
-[node name="NormalRaft4" parent="." unique_id=1025598911 instance=ExtResource("5_71upr")]
-position = Vector2(974, 414)
+[node name="RaftSpawner" type="Node2D" parent="Managers" unique_id=16993270]
+script = ExtResource("7_spawn")
+spawnInterval = 3.0

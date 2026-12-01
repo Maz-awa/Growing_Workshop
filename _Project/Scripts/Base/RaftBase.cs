@@ -259,6 +259,58 @@ public partial class RaftBase : LifeCycle,IPoolable
     }
 
     /// <summary>
+    /// 两块木筏中心允许的最小间距：格子间距是 124，留 6px 容差，
+    /// 小于这个距离说明已经明显叠在一起（而不是正常的相邻格）。
+    /// </summary>
+    private const float MinRaftSpacing = 118f;
+
+    /// <summary>
+    /// 目标格是否已经被占用。
+    /// 只判断“检测点是否被占用”不够：
+    /// 1. 检测点按 124 偏移布置，斜对角的两个槽位会落在同一个世界坐标上；
+    /// 2. 随机生成的游离木筏可能停在目标格附近，被拉过来的木筏会叠在它身上。
+    /// 所以这里按世界坐标再检查一次：附近已有木筏，或附近已有被预定的槽位，都算占用。
+    /// </summary>
+    public bool IsCellTaken(Vector2 cell, RaftBase ignoreA, RaftBase ignoreB, CheckPoint ignorePoint = null)
+    {
+        SceneTree tree = GetTree();
+        if (tree == null)
+        {
+            return false;
+        }
+
+        return ScanCell(tree.Root, cell, ignoreA, ignoreB, ignorePoint);
+    }
+
+    private static bool ScanCell(Node node, Vector2 cell, RaftBase ignoreA, RaftBase ignoreB, CheckPoint ignorePoint)
+    {
+        float minSq = MinRaftSpacing * MinRaftSpacing;
+
+        if (node is CheckPoint point && point != ignorePoint && point.IsOccupied &&
+            point.GlobalPosition.DistanceSquaredTo(cell) < minSq)
+        {
+            return true;
+        }
+
+        if (node is RaftBase raft && raft != ignoreA && raft != ignoreB &&
+            GodotObject.IsInstanceValid(raft) && raft.IsVisibleInTree() &&
+            raft.GlobalPosition.DistanceSquaredTo(cell) < minSq)
+        {
+            return true;
+        }
+
+        foreach (Node child in node.GetChildren())
+        {
+            if (ScanCell(child, cell, ignoreA, ignoreB, ignorePoint))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// 检测点触发后的连接判定。
     /// point 属于当前木筏（owner），other 是撞入的对方木筏。
     /// 只有“一方已挂接、另一方游离”时才建立连接；锚点固定不动，
@@ -310,6 +362,12 @@ public partial class RaftBase : LifeCycle,IPoolable
 
         // 已经被占用（接过别的木筏）的检测点不能再连第二格。
         if (anchorSocket.IsOccupied || looseSocket.IsOccupied)
+        {
+            return false;
+        }
+
+        // 目标格已经有木筏停着（或正被别的连接预定）时不再吸附，避免叠在同一格。
+        if (IsCellTaken(anchorSocket.GlobalPosition, this, other))
         {
             return false;
         }
