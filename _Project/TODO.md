@@ -225,10 +225,10 @@
 > **产物**：`_Project/Prototype/` 下的独立场景，**不碰 `main.tscn` 和任何 `.cs`**。
 
 - [x] `0.6.1` `core.gd`：定时向四个方向各发一颗船内子弹（CD 先写死 1 秒）✅ 2026-12-02
-- [ ] `0.6.2` `bullet_sprite.gd`：圆形贴图，`move_to(pos)` 用 `Tween` 移动，完成时发 `arrived` 信号
-- [ ] `0.6.3` `bullet_manager.gd`：维护 `grid: Dictionary[Vector2i, Raft]`，用 `await` 逐格推进
-- [ ] `0.6.4` `raft.gd`：占一格，`on_bullet_enter(data, in_dir)` 先写死一条规则（比如"上进右出"）
-- [ ] `0.6.5` 跑起来：核心发弹 → 子弹撞到木筏 → 拐弯 → 从边缘飞出
+- [x] `0.6.2` `bullet_sprite.gd`：圆形贴图，`move_to(pos)` 用 `Tween` 移动，完成时发 `arrived` 信号 ✅ 2026-12-02
+- [x] `0.6.3` `bullet_manager.gd`：维护 `grid: Dictionary[Vector2i, Raft]`，用 `await` 逐格推进 ✅ 2026-12-02
+- [x] `0.6.4` `raft.gd`：占一格，`on_bullet_enter(data, in_dir)` 先写死一条规则（比如"上进右出"）✅ 2026-12-02
+- [x] `0.6.5` 跑起来：核心发弹 → 子弹撞到木筏 → 拐弯 → 从边缘飞出 ✅ 2026-12-02
 - [ ] `0.6.6` 记录手感问题：格子 124px 够不够、子弹速度多少看得清、转向要不要停顿
 - [ ] `0.6.7` 骨架移植：把 `_run()` 推进循环 + `grid` 查询 + 职责划分搬进正式项目，替换掉取巧实现
 
