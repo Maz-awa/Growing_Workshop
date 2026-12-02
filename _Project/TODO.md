@@ -27,7 +27,7 @@
 | 阶段 | 内容 | 任务数 | 状态 |
 | --- | --- | --- | --- |
 | 0 | 存档与基线 | 5 | `[ ]` |
-| 1 | 类型地基 | 5 | `[ ]` |
+| 1 | 类型地基 | 6 | `[ ]` |
 | 2 | 检测点 CheckPoint | 5 | `[ ]` |
 | 3 | 输入层 | 5 | `[ ]` |
 | 4 | 木筏核心 + 状态机 | 10 | `[ ]` |
@@ -46,10 +46,10 @@
 > 目的：动手前留下一个明确可回退的点，并用它当验收对照。
 
 - [x] `0.1` 在 git 上打 tag 或开分支 ✅ 2026-12-02 —— 分支 `relay2-gdscript` 已建、切换并推送 `origin`，基线 tag `relay2-csharp-baseline` 指向 `21fa5d3`（纯 C# 可运行版本），已在远程确认
-- [ ] `0.2` 完整跑一次现有 C# 版本，确认基线行为：移动、吸附、跟随、相机缩放、随机生成
-- [ ] `0.3` 录一段 30s 的基线视频/截图，作为阶段 9 的对照物
-- [ ] `0.4` 确认重写策略为"一次性切换"（本清单默认）；若改为逐层切换，需额外维护临时兼容层，并在附录 C 记录
-- [ ] `0.5` 确认 Godot 版本与 `project.godot` 的 `config/features` 一致（当前 `4.7`）
+- [x] `0.2` 完整跑一次现有 C# 版本，确认基线行为：移动、吸附、跟随、相机缩放、随机生成
+- [x] `0.3` 录一段 30s 的基线视频/截图，作为阶段 9 的对照物
+- [x] `0.4` 确认重写策略为"一次性切换"（本清单默认）；若改为逐层切换，需额外维护临时兼容层，并在附录 C 记录
+- [x] `0.5` 确认 Godot 版本与 `project.godot` 的 `config/features` 一致（当前 `4.7`）
 
 ---
 
@@ -59,10 +59,12 @@
 > **理由**：所有脚本都依赖这几个类型，先定死名字和数值，后面才不会反复改。
 
 - [ ] `1.1` `ESideType` / `ERaftType` / `EStateType` → `enums.gd`（`class_name Enums` 或独立文件），枚举值改 UPPER_SNAKE
-- [ ] `1.2` `EDirection` **只保留一份**，数值必须固定 `UP=0, LEFT=1, DOWN=2, RIGHT=3`
-      > 场景里 `PointDir` 存的是整数（Left=1 / Down=2 / Right=3 / Up 靠默认 0），顺序一动四个方向整体错位，见 `D-02`
+- [ ] `1.2` 方向改为位掩码常量 `UP=1, LEFT=2, DOWN=4, RIGHT=8`，放在 `direction.gd`（`class_name Direction`，`extends RefCounted`）
+	  > **0 基改 1 基**：`0` 从此表示“无方向”。场景里 4 个 `PointDir`（原 1/2/3/默认 0）全部失效，阶段 8 必须逐个重设，见 `D-02`
+- [ ] `1.2b` `Direction` 提供 `opposite()` / `has()` / `all()` / `to_string()`；`opposite()` 只接受单 bit，传多位直接 `assert` 拦下
 - [ ] `1.3` 删除 `PlayerInputHandle` 里那份 `EDirection`（`None=0, Up=1, Down=2, Left=3, Right=4`），消除双枚举
-- [ ] `1.4` `RaftUnit` → `Resource`（可 `@export`、可在 Inspector 配），或改成按方向索引的 `Array[ESideType]`；**不要保留 `up, down, left, right` 的参数顺序坑**
+- [ ] `1.4` `RaftUnit` 四面材质合并成一个 `glue_mask: int` 位掩码（`Resource` 或 `RefCounted` 均可）；`is_glue(dir)` → `mask & dir != 0`
+	  > 前提：`ESideType` 永远只有 normal/glue 两态。若以后要加第三类边，位掩码不够用，得退回 `Array[ESideType]`，见 `N-08`
 - [ ] `1.5` 定命名规范并写进项目约定：文件 `snake_case.gd`、类 `PascalCase`、方法/变量 `snake_case`、常量/枚举值 `UPPER_SNAKE`
 
 ---
@@ -98,7 +100,7 @@
 > **注意**：`try_claim_connection()`、`is_cell_taken()`、状态流转图这三块逻辑是对的，**算法原样搬**，只换承载方式。
 
 - [ ] `4.1` `raft_base.gd` 定根节点类型：推荐根直接是 `AnimatableBody2D`（或 `CharacterBody2D`），把 `Sprite2D` + `CollisionShape2D` 放它下面
-      > 现在木筏是 `Node2D` 带一个 `StaticBody2D` 子节点，每帧被父节点带着移动 —— 静态体不该动，见 `D-01`
+	  > 现在木筏是 `Node2D` 带一个 `StaticBody2D` 子节点，每帧被父节点带着移动 —— 静态体不该动，见 `D-01`
 - [ ] `4.2` 删掉 `LifeCycle` 整层：改用 `_ready()` / `_process(delta)` / `_physics_process(delta)`，不设 `Awake`/`Start`/`Update`/`FixedUpdate`
 - [ ] `4.3` 状态机改造：每个状态一个 `Node` 子节点（`states/idle.gd`、`splice.gd`、`follow.gd`），由状态自己开 `_process` / `_physics_process`；或最简用 `match` + enum。**删掉 `StateBase` 抽象类 + `Dictionary` 注册 + 每帧 `currentState.LogicUpdate()` 转发**
 - [ ] `4.4` `change_state()` 加目标状态存在性检查（原 `states[state]` 越界会直接报错）
@@ -106,7 +108,7 @@
 - [ ] `4.6` `is_cell_taken()` 的整树递归改为遍历 `add_to_group("raft")` 的节点，避免每帧全场景扫
 - [ ] `4.7` `move_speed` / `health` 改 `@export` 或 `var` + setter；删 `set_health()` 这类纯 setter 方法
 - [ ] `4.8` 删 `is_glue_side(int i)`，直接 `randi() % 2 == 0`
-- [ ] `4.9` `get_point(dir)` / `opposite(dir)` 保留，改 snake_case
+- [ ] `4.9` `get_point(dir)` / `opposite(dir)` 保留，改 snake_case；`opposite()` 加单 bit 断言
 - [ ] `4.10` 状态节点 `GetPointCheck` 改 `on_point_entered(point, other_raft)`，语义化命名
 
 ---
@@ -118,7 +120,7 @@
 - [ ] `5.1` `center_raft.gd`；中心筏加 `is_center = true` 或 `add_to_group("center_raft")`
 - [ ] `5.2` 移动改成 `_physics_process(delta)` 内完成；用 `CharacterBody2D` 时走 `move_and_slide()`，纯 `Node2D` 时 `position += dir * speed * delta`
 - [ ] `5.3` `normal_raft.gd`；把 `Start` + `OnEnable` 双入口初始化收敛成显式 `reset_for_spawn()`，由生成方在取出后调用
-      > 依据：`_ready` 在移除后重新 `add_child` 时**不会**再调用（引擎文档明确），`_enter_tree` 会，见 `D-04`
+	  > 依据：`_ready` 在移除后重新 `add_child` 时**不会**再调用（引擎文档明确），`_enter_tree` 会，见 `D-04`
 - [ ] `5.4` 初始化函数保持"可重复调用"（原有设计优点，保留）
 - [ ] `5.5` 删掉 `_initialized` 这类 C# 遗留 guard
 
@@ -156,9 +158,10 @@
 > **前提**：所有 `.gd` 已就位 ｜ **这一步做完，项目才算切到 GDScript**
 
 - [ ] `8.1` 重挂脚本：`Scenes/main.tscn` 共 8 处 `ext_resource`（CenterRaft / CheckPoint / RaftManager / normal_raft.tscn / PoolManager / RaftSpawner / CameraAutoZoom），`Prefabs/normal_raft.tscn` 若干处
-      > 在编辑器里重新拖脚本，让 Godot 自己写 `uid`，别手改 `.tscn` 文本
+	  > 在编辑器里重新拖脚本，让 Godot 自己写 `uid`，别手改 `.tscn` 文本
 - [ ] `8.2` 导出属性改名后，逐个在 Inspector 重连：`left_point` / `right_point` / `up_point` / `down_point` / `point_dir` / `owner_raft` / `spawn_interval` 等
-      > 旧名字的赋值会**静默失效**（变 null / 0，不报错），见 `D-05`
+	  > 旧名字的赋值会**静默失效**（变 null / 0，不报错），见 `D-05`
+	  > **`point_dir` 不是改名问题，是数值变了**：4 个点全部从 0 基重设为 1/2/4/8，`PointUP` 尤其不能留空，见 `D-02`
 - [ ] `8.3` `project.godot` → `[autoload]` 指向新的 `.gd`
 - [ ] `8.4` `project.godot` → `config/features` 去掉 `"C#"`
 - [ ] `8.5` `project.godot` → 删掉整个 `[dotnet]` 段
@@ -213,8 +216,9 @@
 **D-01 `StaticBody2D` 当移动中的木筏碰撞体**
 静态体在物理服务器里被当作不动对象，每帧被父节点改变换会持续触发 broadphase 更新，官方也不建议移动它。→ 换 `AnimatableBody2D` 或 `CharacterBody2D`。
 
-**D-02 `PointDir` 存的是整数**
-`PointLeft=1`、`PointRight=3`、`PointDown=2`、`PointUP` 未写（默认 0 = Up）。GDScript 枚举仍是 int，顺序必须锁定 `UP=0, LEFT=1, DOWN=2, RIGHT=3`，否则方向整体错位。
+**D-02 `PointDir` 存的是整数，改位掩码后全部要重配**
+原值：`PointLeft=1`、`PointRight=3`、`PointDown=2`、`PointUP` 未写（默认 0 = Up）。
+改成 `UP=1, LEFT=2, DOWN=4, RIGHT=8` 后**旧值一个都不能用**：`1` 会变成 Up、`2` 变成 Left、`3` 变成 UP|LEFT、`0` 变成“无方向”（`PointUP` 因此彻底失效）。阶段 8 必须逐个重设四个点的 `point_dir`。
 
 **D-03 `class_name` 循环引用**
 C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GDScript 里三者互相做类型标注容易解析失败。→ 放宽类型为 `Node2D`/`Area2D`、用 `get_parent()` 取、或用 `inner class` 破环。
@@ -234,6 +238,10 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 **D-08 `LifeCycle` 让所有木筏常驻 `_process`**
 只要脚本重写了 `_Process`，Godot 就给该节点开 idle 处理。原设计里所有木筏每帧都在跑空转发。→ 状态节点自行开关 process。
 
+**D-09 位掩码的两个语义陷阱**
+1. `0` 从“Up”变成“无方向”，任何未初始化字段都会静默读成“无方向”；
+2. `opposite()` 只对单一位有定义，传入 `UP|DOWN` 这类组合值必须 `assert` 拦下，否则会返回错误方向。
+
 ---
 
 ## 附录 C · 变更记录
@@ -243,6 +251,7 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 日期 | 变更 | 影响条目 |
 | --- | --- | --- |
 | 2026-12-02 | 首版建立：基于交接文档 + 全量代码审计 | 全部 |
+| 2026-12-02 | 方向改为位掩码方案：`1.2`/`1.2b` 重写、`1.4` 改用 `glue_mask`、`D-02` 更新、新增 `D-09`、`8.2` 补重配要求 | 1.2 / 1.2b / 1.4 / 8.2 / D-02 / D-09 |
 
 ---
 
@@ -257,3 +266,4 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 - [ ] `N-05` 是否需要输入缓冲（等 `3.4` 的决定）
 - [ ] `N-06` 物理层是否需要命名分层（现在全部 layer 1）
 - [ ] `N-07` 是否给接龙后一棒留一个可玩的新机制
+- [ ] `N-08` 边类型（`ESideType`）是否只保留 normal/glue 两态？若以后要加锁定/传送/单向边，`glue_mask` 方案必须退回 `Array[ESideType]`
