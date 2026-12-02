@@ -59,9 +59,9 @@
 > **理由**：所有脚本都依赖这几个类型，先定死名字和数值，后面才不会反复改。
 
 - [x] `1.1` `ESideType` / `ERaftType` / `EStateType` → `enums.gd`（`class_name Enums` 或独立文件），枚举值改 UPPER_SNAKE
-- [ ] `1.2` 方向改为位掩码常量 `UP=1, LEFT=2, DOWN=4, RIGHT=8`，放在 `direction.gd`（`class_name Direction`，`extends RefCounted`）
+- [x] `1.2` 方向改为位掩码常量 `UP=1, LEFT=2, DOWN=4, RIGHT=8`，放在 `direction.gd`（`class_name Direction`，`extends RefCounted`）
 	  > **0 基改 1 基**：`0` 从此表示“无方向”。场景里 4 个 `PointDir`（原 1/2/3/默认 0）全部失效，阶段 8 必须逐个重设，见 `D-02`
-- [ ] `1.2b` `Direction` 提供常量 `ALL` 和 `opposite()` / `has()` / `to_str()`（**别用 `to_string`，会覆盖 `Object.to_string()`**）；`opposite()` 只收单 bit
+- [x] `1.2b` `Direction` 提供常量 `ALL` 和 `opposite()` / `has()` / `to_str()`（**别用 `to_string`，会覆盖 `Object.to_string()`**）；`opposite()` 只收单 bit
 - [ ] `1.3` 删除 `PlayerInputHandle` 里那份 `EDirection`（`None=0, Up=1, Down=2, Left=3, Right=4`），消除双枚举
 - [ ] `1.4` `RaftUnit` 四面材质合并成一个 `glue_mask: int` 位掩码（`Resource` 或 `RefCounted` 均可）；`is_glue(dir)` → `mask & dir != 0`
 	  > 前提：`ESideType` 永远只有 normal/glue 两态。若以后要加第三类边，位掩码不够用，得退回 `Array[ESideType]`，见 `N-08`
