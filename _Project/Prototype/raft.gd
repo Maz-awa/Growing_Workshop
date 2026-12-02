@@ -4,7 +4,7 @@ extends Node2D
 const CELL_SIZE := 124
 
 @export var cell: Vector2i = Vector2i.ZERO
-@export var out_dir: int = Direction.UP
+@export_enum("UP:1", "LEFT:2", "DOWN:4", "RIGHT:8") var out_dir: int = Direction.UP
 
 
 func _ready() -> void:
