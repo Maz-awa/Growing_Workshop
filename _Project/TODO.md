@@ -446,7 +446,9 @@
 
 **D-02 `PointDir` 存的是整数，改位掩码后全部要重配**
 原值：`PointLeft=1`、`PointRight=3`、`PointDown=2`、`PointUP` 未写（默认 0 = Up）。
-改成 `UP=1, LEFT=2, DOWN=4, RIGHT=8` 后**旧值一个都不能用**：`1` 会变成 Up、`2` 变成 Left、`3` 变成 UP|LEFT、`0` 变成“无方向”（`PointUP` 因此彻底失效）。阶段 8 必须逐个重设四个点的 `point_dir`。
+**当前方向值已改为顺时针排列**：`UP=1, RIGHT=2, DOWN=4, LEFT=8`（原先是 `UP=1, LEFT=2, DOWN=4, RIGHT=8`，为了让旋转能用"索引相加"）。
+旧值一个都不能用：`1` 仍是 Up、`2` 现在变成 Right、`3` 变成 UP|RIGHT、`0` 变成“无方向”（`PointUP` 因此彻底失效）。阶段 8 必须逐个重设四个点的 `point_dir`。
+**连带影响**：任何 `@export_enum("UP:1","LEFT:2","DOWN:4","RIGHT:8")` 或 `@export_flags("UP","LEFT","DOWN","RIGHT")` 都必须同步成新顺序，否则下拉框选“左”实际开出“右”，而且**不报错**。
 
 **D-03 `class_name` 循环引用**
 C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GDScript 里三者互相做类型标注容易解析失败。→ 放宽类型为 `Node2D`/`Area2D`、用 `get_parent()` 取、或用 `inner class` 破环。

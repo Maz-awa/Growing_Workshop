@@ -1,3 +1,4 @@
+class_name BulletSprite
 extends Node2D
 
 signal bullet_arrived
@@ -22,6 +23,15 @@ func move_to(target: Vector2) -> void:
 	_movement_tween = create_tween()
 	_movement_tween.tween_property(self, "position", target, move_time)
 	_movement_tween.finished.connect(_on_movement_tween_finished, CONNECT_ONE_SHOT)
+
+
+func launch() -> void:
+	print("Bullet launch!")
+	die()
+
+
+func die() -> void:
+	queue_free()
 
 
 func _on_movement_tween_finished() -> void:

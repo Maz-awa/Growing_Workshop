@@ -2,19 +2,51 @@ class_name Direction
 extends RefCounted
 ## 处理以“位掩码”为格式的int类型方向数值，仅作为工具类使用
 ## 具体的: 0001 => UP, 0010 => LEFT, 0100 => DOWN, 1000 => RIGHT
+## 叠加旋转时，会将 UP 视作零方向进行计算
+## 我们约定：普通的单一方向使用 dir 称呼；表示旋转的单一方向使用 rot 称呼；拥有多个方向的位掩码用 mask称呼
 
-## 虽然不知道会不会用到，但还是提供一下基本的方向常量
-## 因为不想让这几个方向作为某个枚举类型声明，所以直接用const了
+## 基本的方向常量
 const UP: int = 1
-const LEFT: int = 2
+const RIGHT: int = 2
 const DOWN: int = 4
-const RIGHT: int = 8
+const LEFT: int = 8
 const ALL: int = 15
-const NONE: int = 0	# 真的会用到这个吗
+const NONE: int = 0
+## 所有方向的集合
+const DIRECTIONS := [UP, RIGHT, DOWN, LEFT]
+
+## 用于计算方向旋转的辅助常量，索引等价于加在原方向上的旋转步数
+## 本质和 DIRECTIONS 没有区别，但为了逻辑上区分一下还是单独分了出来
+const _CW_ORDER := [UP, RIGHT, DOWN, LEFT]
 
 
-## 对输入的方向进行取反
-## 若输入的数据不是单个方向，返回0（无方向）
+## 根据第二个 rot 参数，对输入的 dir 进行旋转
+## 可以理解为将方向转化为以 UP 为初始边的角，并将角度进行相加后的方向
+## 因为满足交换律，所以其实参数顺序无所谓（
+## 输入非法时返回0（无方向）
+static func dir_rotate(dir: int, rot: int) -> int:
+	var from := _CW_ORDER.find(dir)
+	var to := _CW_ORDER.find(rot)
+	
+	if from == -1 or to == -1:	# 输入不合规的情况
+		return NONE
+	
+	return _CW_ORDER[(from + to) % 4]
+
+
+## 根据第二个 rot 参数，对输入的 mask 进行旋转
+static func mask_rotate(mask: int, rot: int) -> int:
+	var rotated_mask: int = Direction.NONE
+	
+	for dir in Direction.DIRECTIONS:
+		if Direction.has(mask, dir):
+			rotated_mask |= dir_rotate(dir, rot)
+	
+	return rotated_mask
+
+
+## 对输入的 dir 进行取反
+## 若输入的数据不是可识别的 dir 格式，返回0（无方向）
 static func opposite(dir: int) -> int:
 	match dir:
 		UP:
@@ -28,13 +60,15 @@ static func opposite(dir: int) -> int:
 	return NONE
 
 
-## 判断某个掩码是否包含指定的方向
+## 判断某个 mask 是否包含指定的 dir
 ## 因为没有作输入的合法性检查，因此输入参数非法时可能会有一些奇奇怪怪的问题
+## 懒得管了，就当埋地雷了
+## 我是地雷男.jpg
 static func has(mask: int, dir: int) -> bool:
 	return mask & dir != 0
 
 
-## 将方向值转化成字符串方便阅读
+## 将 mask 转化成字符串方便阅读
 ## ds叫我写的，我也不知道为什么要写（
 static func to_str(mask: int) -> String:
 	if mask == ALL:
@@ -55,7 +89,8 @@ static func to_str(mask: int) -> String:
 	return ret if ret != "" else "NONE"
 
 
-static func to_vec2(dir: int) -> Vector2:
+## 将 dir 转化为对应方向的 Vector2 单位向量
+static func dir_to_vec2(dir: int) -> Vector2:
 	match dir:
 		UP:
 			return Vector2.UP

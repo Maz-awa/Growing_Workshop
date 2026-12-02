@@ -5,11 +5,8 @@ signal core_fired(dir: int)
 
 const FIRE_INTERVAL := 1.0
 
-var _cooldown := 0.0
+var _cooldown := 1.0
 
-
-#func _ready() -> void:
-	#core_fired.connect(func(d): print("fire ", Direction.to_str(d)))
 
 func _physics_process(delta: float) -> void:
 	_cooldown -= delta
@@ -17,5 +14,5 @@ func _physics_process(delta: float) -> void:
 		return
 	_cooldown = FIRE_INTERVAL
 	
-	for dir: int in [Direction.UP, Direction.LEFT, Direction.DOWN, Direction.RIGHT]:
+	for dir: int in Direction.DIRECTIONS:
 		core_fired.emit(dir)
