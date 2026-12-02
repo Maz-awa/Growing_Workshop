@@ -16,22 +16,23 @@ const NONE: int = 0	# 真的会用到这个吗
 ## 对输入的方向进行取反
 ## 若输入的数据不是单个方向，返回0（无方向）
 static func opposite(dir: int) -> int:
-	var ret: int = 0
 	match dir:
 		UP:
-			ret = DOWN
+			return DOWN
 		LEFT:
-			ret = RIGHT
+			return RIGHT
 		DOWN:
-			ret = UP
+			return UP
 		RIGHT:
-			ret = LEFT
-	return ret
+			return LEFT
+	return NONE
+
 
 ## 判断某个掩码是否包含指定的方向
 ## 因为没有作输入的合法性检查，因此输入参数非法时可能会有一些奇奇怪怪的问题
 static func has(mask: int, dir: int) -> bool:
 	return mask & dir != 0
+
 
 ## 将方向值转化成字符串方便阅读
 ## ds叫我写的，我也不知道为什么要写（
@@ -52,3 +53,16 @@ static func to_str(mask: int) -> String:
 	
 	ret = ret.strip_edges()
 	return ret if ret != "" else "NONE"
+
+
+static func to_vec2(dir: int) -> Vector2:
+	match dir:
+		UP:
+			return Vector2.UP
+		LEFT:
+			return Vector2.LEFT
+		DOWN:
+			return Vector2.DOWN
+		RIGHT:
+			return Vector2.RIGHT
+	return Vector2.ZERO
