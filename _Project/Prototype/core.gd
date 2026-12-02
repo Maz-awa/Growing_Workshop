@@ -14,5 +14,5 @@ func _physics_process(delta: float) -> void:
 		return
 	_cooldown = FIRE_INTERVAL
 	
-	for dir: int in Direction.DIRECTIONS:
+	for dir: int in [Direction.UP]:
 		core_fired.emit(dir)

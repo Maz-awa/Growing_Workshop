@@ -21,16 +21,18 @@ const _CW_ORDER := [UP, RIGHT, DOWN, LEFT]
 
 
 ## 根据第二个 rot 参数，对输入的 dir 进行旋转
+## 可以通过第三个参数决定旋转的方向，默认为正向旋转（即根据 rot 顺时针旋转）
 ## 可以理解为将方向转化为以 UP 为初始边的角，并将角度进行相加后的方向
-## 因为满足交换律，所以其实参数顺序无所谓（
 ## 输入非法时返回0（无方向）
-static func dir_rotate(dir: int, rot: int) -> int:
+static func dir_rotate(dir: int, rot: int, reverse: bool = false) -> int:
 	var from := _CW_ORDER.find(dir)
 	var to := _CW_ORDER.find(rot)
 	
 	if from == -1 or to == -1:	# 输入不合规的情况
 		return NONE
 	
+	if reverse:
+		return _CW_ORDER[(from - to + 4) % 4]
 	return _CW_ORDER[(from + to) % 4]
 
 

@@ -7,13 +7,23 @@ var move_time := 1.0
 
 var _movement_tween: Tween
 
-#func _ready() -> void:
-	#bullet_arrived.connect(func(): print("arrived ", position))
-	#move_to(position + Vector2(124, 0))
+var bullet_data: BulletData
+
+
+func _ready() -> void:
+	if bullet_data != null:
+		bullet_data.data_changed.connect(queue_redraw)
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, 6.0, Color(1.0,0.85, 0.3))
+	if bullet_data == null:
+		push_warning("绘制子弹时未发现配置文件！")
+		return
+	
+	if bullet_data.damage > 1:
+		draw_circle(Vector2.ZERO, 6.0, Color(1.0,0.3, 0.3))
+	else:
+		draw_circle(Vector2.ZERO, 6.0, Color(1.0,0.85, 0.3))
 
 
 func move_to(target: Vector2) -> void:
@@ -26,7 +36,7 @@ func move_to(target: Vector2) -> void:
 
 
 func launch() -> void:
-	print("Bullet launch!")
+	print("Bullet launch! Damage is: %s" % bullet_data.damage)
 	die()
 
 

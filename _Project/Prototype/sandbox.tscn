@@ -2,22 +2,39 @@
 
 [ext_resource type="Script" uid="uid://cm8nmxvxittvw" path="res://_Project/Prototype/core.gd" id="1_fvegi"]
 [ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/Prototype/raft.gd" id="2_impbo"]
+[ext_resource type="Script" uid="uid://cmr1u24xpp0xe" path="res://_Project/Prototype/split_raft.gd" id="2_k8twi"]
+[ext_resource type="Script" uid="uid://6ffm1bwvgiv2" path="res://_Project/Prototype/damage_buff_raft.gd" id="3_impbo"]
 [ext_resource type="Script" uid="uid://gy0mpu0t7tm1" path="res://_Project/Prototype/bullet_manager.gd" id="3_ld1w1"]
 
-[node name="Core" type="Node2D" unique_id=172756732]
+[node name="Core" type="Node2D" unique_id=978980614]
 script = ExtResource("1_fvegi")
+metadata/_custom_type_script = "uid://cm8nmxvxittvw"
 
-[node name="Raft" type="Node2D" parent="." unique_id=2093094143]
+[node name="SplitRaft" type="Node2D" parent="." unique_id=947977172]
+script = ExtResource("2_k8twi")
+cell = Vector2i(0, -1)
+metadata/_custom_type_script = "uid://cmr1u24xpp0xe"
+
+[node name="Raft" type="Node2D" parent="." unique_id=2056405004]
+script = ExtResource("2_impbo")
+cell = Vector2i(1, -1)
+metadata/_custom_type_script = "uid://d1qjv6bvl30kq"
+
+[node name="Raft2" type="Node2D" parent="." unique_id=859992234]
 script = ExtResource("2_impbo")
 cell = Vector2i(1, 0)
-ports_mask = 7
-
-[node name="Raft2" type="Node2D" parent="." unique_id=16526754]
-script = ExtResource("2_impbo")
-cell = Vector2i(-1, 0)
-ports_mask = 3
+ports_mask = 6
 raft_rot = 2
-out_dir = 2
+out_dir = 4
+metadata/_custom_type_script = "uid://d1qjv6bvl30kq"
+
+[node name="DamageBuffRaft" type="Node2D" parent="." unique_id=1450208548]
+script = ExtResource("3_impbo")
+cell = Vector2i(-1, -1)
+ports_mask = 12
+raft_rot = 4
+out_dir = 4
+metadata/_custom_type_script = "uid://6ffm1bwvgiv2"
 
 [node name="BulletManager" type="Node" parent="." unique_id=834273009 node_paths=PackedStringArray("core")]
 script = ExtResource("3_ld1w1")

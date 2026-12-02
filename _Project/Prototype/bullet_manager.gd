@@ -2,7 +2,6 @@ extends Node
 
 const CELL_SIZE := 124
 const MAX_STEPS := 8
-const BULLET_SCRIPT := preload("res://_Project/Prototype/bullet_sprite.gd")
 
 @export var core: Core
 
@@ -26,18 +25,21 @@ func _init_rafts_grid() -> void:
 		grid[raft.cell] = raft
 
 
-func _spawn_bullet_sprite(cell: Vector2i, dir: int) -> void:
+func _spawn_bullet_sprite(cell: Vector2i, dir: int, data: BulletData = null) -> void:
 	var sprite := BulletSprite.new()
+	if data == null:
+		data = BulletData.new() 
 	
 	sprite.position = cell_to_world(cell)
+	sprite.bullet_data = data
 	sprite.move_time = bullet_move_time * 0.5	# 移动是按每半个竹筏移动一次
 	add_child(sprite)
 	
-	_run(sprite, cell, dir)
+	_run(sprite, data, cell, dir)
 
 
 ## 控制 bullet_sprite 的行为
-func _run(sprite: BulletSprite, cell: Vector2i, dir: int) -> void:
+func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> void:
 	for _i in MAX_STEPS:
 		var next_cell := cell + Vector2i(Direction.dir_to_vec2(dir))
 		var offset := Direction.dir_to_vec2(dir) * CELL_SIZE
@@ -65,12 +67,16 @@ func _run(sprite: BulletSprite, cell: Vector2i, dir: int) -> void:
 		# 3 到达中心点时
 		cell = next_cell
 		
-		var res := next_raft.on_bullet_reached_center(Direction.opposite(dir))
-		if not res.get(&"is_passable", true):
+		var res := next_raft.on_bullet_reached_center(data, Direction.opposite(dir))
+		for spawned_bullet in res.spawned_bullets:
+			if next_raft.has_port(spawned_bullet.dir):
+				_spawn_bullet_sprite(cell, spawned_bullet.dir, spawned_bullet.data if spawned_bullet.data else data.duplicate())
+		
+		if not res.is_passable:
 			sprite.die()
 			return
 		
-		dir = res.get(&"out_dir", dir)
+		dir = res.out_dir
 	
 	sprite.die()
 

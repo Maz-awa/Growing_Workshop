@@ -19,24 +19,35 @@ func _ready() -> void:
 	add_to_group(&"raft")
 
 
-## 返回世界方向下指定的方向是否有端口
+## 返回世界方向下指定的 dir 是否有端口
 func has_port(dir: int) -> bool:
 	return Direction.has(_get_world_ports(), dir)
 
 
 ## 子弹到达此木筏中心点时触发
-func on_bullet_reached_center(_in_dir: int) -> Dictionary:
-	var world_out_dir := Direction.dir_rotate(out_dir, raft_rot)
-	print(Direction.to_str(world_out_dir))
-	assert(has_port(world_out_dir), "木筏 %s 的出口没有对应端口" % name)	# 从ds那抄的
-	return {
-		&"is_passable": true,
-		&"out_dir": world_out_dir,
-	}
+## 因为全局方向与木筏本地方向的一大堆问题，子类不得直接重写此方法
+## 若想在子类中更改子弹到达中心时的行为，请覆写 _handle_bullet 函数
+func on_bullet_reached_center(data: BulletData, in_dir: int) -> BulletCenterResult:
+	# 把 in_dir 这个世界方向转成本地方向并丢给 _handle_bullet 获取返回值
+	var res := _handle_bullet(data, Direction.dir_rotate(in_dir, raft_rot, true))
+	
+	# 把 res 里的本地方向全部转回世界方向
+	res.rotate_all(raft_rot)
+
+	return res
 
 
 ## 获得考虑了木筏旋转的端口 mask
 ## 我只是觉得这么封装一下很好看而已（
 func _get_world_ports() -> int:
-	print(Direction.to_str(Direction.mask_rotate(ports_mask, raft_rot)))
 	return Direction.mask_rotate(ports_mask, raft_rot)
+
+
+## 在 on_bullet_reached_center 内部被调用
+## 此函数内的所有涉及的 dir 均为相对木筏的输入方向
+## 子类可以通过覆写此函数、更改返回的 BulletCenterResult 属性更改木筏对子弹的行为
+func _handle_bullet(_data:BulletData, _in_dir: int) -> BulletCenterResult:
+	var res := BulletCenterResult.new()
+	res.out_dir = out_dir
+	assert(has_port(Direction.dir_rotate(out_dir, raft_rot)), "木筏 %s 的出口没有对应端口" % name)
+	return res
