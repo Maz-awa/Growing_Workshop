@@ -27,7 +27,8 @@
 | 阶段 | 内容 | 任务数 | 状态 |
 | --- | --- | --- | --- |
 | 0 | 存档与基线 | 5 | `[ ]` |
-| 0.5 | 玩法设计与架构调整 | 28 | `[ ]` |
+| 0.5 | 玩法设计与架构调整 | 33 | `[ ]` |
+| 0.6 | 沙盒原型（子弹路由） | 6 | `[ ]` |
 | 1 | 类型地基 | 6 | `[ ]` |
 | 2 | 检测点 CheckPoint | 5 | `[ ]` |
 | 3 | 输入层 | 5 | `[ ]` |
@@ -218,6 +219,23 @@
 
 ---
 
+## 阶段 0.6 · 沙盒原型
+
+> **目标**：验证「子弹路由」手感。不接 UI、不接战斗、不接数值。
+> **产物**：`_Project/Prototype/` 下的独立场景，**不碰 `main.tscn` 和任何 `.cs`**。
+
+- [ ] `0.6.1` `core.gd`：定时向四个方向各发一颗船内子弹（CD 先写死 1 秒）
+- [ ] `0.6.2` `bullet_sprite.gd`：圆形贴图，`move_to(pos)` 用 `Tween` 移动，完成时发 `arrived` 信号
+- [ ] `0.6.3` `raft.gd`：占一格，`on_bullet_enter(data, in_dir)` 先写死一条规则（比如"上进右出"）
+- [ ] `0.6.4` `bullet_manager.gd`：维护 `grid: Dictionary[Vector2i, Raft]`，用 `await` 逐格推进
+- [ ] `0.6.5` 跑起来：核心发弹 → 子弹撞到木筏 → 拐弯 → 从边缘飞出
+- [ ] `0.6.6` 记录手感问题：格子 124px 够不够、子弹速度多少看得清、转向要不要停顿
+
+> **验收标准**：不要求好看，只要**子弹真的被拐弯了**，核心机制就成立。
+> **不要做**：拼船 UI、旋转操作、敌人、伤害、阶段切换。
+
+---
+
 ## 阶段 1 · 类型地基
 
 > **依赖**：无 ｜ **产物**：`Scripts/Core/`（或现有 `Scripts/Base`）下一组 `.gd`
@@ -231,15 +249,11 @@
 	  > **为什么现在不能做**：`PlayerInputHandle.cs` 里那份 `EDirection` 被同文件 **27 处**引用（`Directions` 数组、两个 `event`、缓冲队列、`ToActionName`、`ToVector`、`_Input` 里的循环全靠它）。删掉或注释掉 → C# 编译失败 → autoload 加载失败 → 游戏直接起不来。
 	  > **到阶段 3 怎么做**：写 `player_input.gd` 时，方向一律用 `Direction.UP` 这类位常量，**不要再定义第二份枚举**；C# 的 `PlayerInputHandle.cs` 不单独删枚举，而是等阶段 8 随文件整体删除。
 	  > **验收**：全项目搜索 `EDirection`，结果只应出现在待删的 `.cs` 文件里；`.gd` 文件中零命中。
-- [ ] `1.4` 新建 `raft_unit.gd`，用位掩码存「四面哪些边是胶水」
-	  > **输入**：`Scripts/Base/RaftBase.cs` 里的 `RaftUnit` 类。它现在有 5 个字段：`thisRaftType`、`upSide`、`rightSide`、`leftSide`、`downSide`，构造参数顺序还是 `up, down, left, right`（和字段声明顺序不一致，原版最容易踩的坑）。
-	  > **输出**：`Scripts/base_classes/raft_unit.gd`。
-	  > **步骤 1**：`class_name RaftUnit` + `extends Resource`（以后想拖进 Inspector 配置就用这个）或 `extends RefCounted`（不需要配置就用这个）。
-	  > **步骤 2**：字段只留两个——`var raft_type: Enums.ERaftType` 和 `var glue_mask: int = 0`。
-	  > **步骤 3**：初始化用 `_init(type: Enums.ERaftType, mask: int)`，或者干脆不写构造函数、让调用方直接赋值。**不要再出现 4 个边参数的顺序问题**。
-	  > **步骤 4**：`func is_glue(dir: int) -> bool: return Direction.has(glue_mask, dir)`。
-	  > **步骤 5**（可选兼容层）：`func get_side(dir: int) -> Enums.ESideType`，内部按 `is_glue` 返回 `GLUED` / `NORMAL`，方便还没迁移的旧调用先跑。
-	  > **验收**：`RaftUnit.new(Enums.ERaftType.NORMAL_RAFT, Direction.UP | Direction.LEFT)` 之后，`is_glue(Direction.UP)` 为 `true`、`is_glue(Direction.DOWN)` 为 `false`。
+- [ ] `1.4` **（暂缓，等阶段 0.6 原型跑完再写）** 定义木筏数据 `RaftData`（`extends Resource`）
+	  > **旧版 `RaftUnit` 作废**：它存的是"四面胶水"，新玩法里没有胶水，只有"子弹进→出"，所以 `glue_mask` 这套设计不再适用。
+	  > **大致字段**（原型跑完再定稿）：`raft_type`（`Enums.ERaftType`）、`rotation_steps`（0~3，对应 90° 倍数）、`params`（效果参数，如 `+N` 伤害）。
+	  > **大致方法**：`in_to_out(in_dir: int) -> int`，按 `rotation_steps` 把输入方向旋成输出方向。
+	  > **为什么先写原型**：木筏到底需要哪些字段，取决于子弹路由跑起来之后的手感，现在定等于拍脑袋。
 	  > 前提：`ESideType` 永远只有 normal/glue 两态。若以后要加第三类边，位掩码不够用，得退回 `Array[ESideType]`，见 `N-08`
 - [ ] `1.5` 定命名规范并写进项目约定：文件 `snake_case.gd`、类 `PascalCase`、方法/变量 `snake_case`、常量/枚举值 `UPPER_SNAKE`
 
