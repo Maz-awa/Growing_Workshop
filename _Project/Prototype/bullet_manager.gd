@@ -6,7 +6,7 @@ const BULLET_SCRIPT := preload("res://_Project/Prototype/bullet_sprite.gd")
 
 @export var core: Core
 
-var grid: Dictionary[Vector2i, Node2D] = {}
+var grid: Dictionary[Vector2i, Raft] = {}
 
 
 func _ready() -> void:

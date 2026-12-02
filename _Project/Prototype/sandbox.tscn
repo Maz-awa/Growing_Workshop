@@ -12,6 +12,10 @@ script = ExtResource("1_fvegi")
 script = ExtResource("2_impbo")
 cell = Vector2i(1, 0)
 
+[node name="Raft2" type="Node2D" parent="." unique_id=16526754]
+script = ExtResource("2_impbo")
+cell = Vector2i(-1, 0)
+
 [node name="BulletManager" type="Node" parent="." unique_id=834273009 node_paths=PackedStringArray("core")]
 script = ExtResource("3_ld1w1")
 core = NodePath("..")

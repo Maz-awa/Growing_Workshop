@@ -2,7 +2,7 @@ extends Node2D
 
 signal bullet_arrived
 
-var move_time := 0.12
+var move_time := 1.0
 
 var _movement_tween: Tween
 
