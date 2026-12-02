@@ -62,8 +62,19 @@
 - [x] `1.2` 方向改为位掩码常量 `UP=1, LEFT=2, DOWN=4, RIGHT=8`，放在 `direction.gd`（`class_name Direction`，`extends RefCounted`）
 	  > **0 基改 1 基**：`0` 从此表示“无方向”。场景里 4 个 `PointDir`（原 1/2/3/默认 0）全部失效，阶段 8 必须逐个重设，见 `D-02`
 - [x] `1.2b` `Direction` 提供常量 `ALL` 和 `opposite()` / `has()` / `to_str()`（**别用 `to_string`，会覆盖 `Object.to_string()`**）；`opposite()` 只收单 bit
-- [ ] `1.3` 删除 `PlayerInputHandle` 里那份 `EDirection`（`None=0, Up=1, Down=2, Left=3, Right=4`），消除双枚举
-- [ ] `1.4` `RaftUnit` 四面材质合并成一个 `glue_mask: int` 位掩码（`Resource` 或 `RefCounted` 均可）；`is_glue(dir)` → `mask & dir != 0`
+- [ ] `1.3` **（推迟到阶段 3 执行，现在别动）** 消除双方向枚举
+	  > **为什么现在不能做**：`PlayerInputHandle.cs` 里那份 `EDirection` 被同文件 **27 处**引用（`Directions` 数组、两个 `event`、缓冲队列、`ToActionName`、`ToVector`、`_Input` 里的循环全靠它）。删掉或注释掉 → C# 编译失败 → autoload 加载失败 → 游戏直接起不来。
+	  > **到阶段 3 怎么做**：写 `player_input.gd` 时，方向一律用 `Direction.UP` 这类位常量，**不要再定义第二份枚举**；C# 的 `PlayerInputHandle.cs` 不单独删枚举，而是等阶段 8 随文件整体删除。
+	  > **验收**：全项目搜索 `EDirection`，结果只应出现在待删的 `.cs` 文件里；`.gd` 文件中零命中。
+- [ ] `1.4` 新建 `raft_unit.gd`，用位掩码存「四面哪些边是胶水」
+	  > **输入**：`Scripts/Base/RaftBase.cs` 里的 `RaftUnit` 类。它现在有 5 个字段：`thisRaftType`、`upSide`、`rightSide`、`leftSide`、`downSide`，构造参数顺序还是 `up, down, left, right`（和字段声明顺序不一致，原版最容易踩的坑）。
+	  > **输出**：`Scripts/base_classes/raft_unit.gd`。
+	  > **步骤 1**：`class_name RaftUnit` + `extends Resource`（以后想拖进 Inspector 配置就用这个）或 `extends RefCounted`（不需要配置就用这个）。
+	  > **步骤 2**：字段只留两个——`var raft_type: Enums.ERaftType` 和 `var glue_mask: int = 0`。
+	  > **步骤 3**：初始化用 `_init(type: Enums.ERaftType, mask: int)`，或者干脆不写构造函数、让调用方直接赋值。**不要再出现 4 个边参数的顺序问题**。
+	  > **步骤 4**：`func is_glue(dir: int) -> bool: return Direction.has(glue_mask, dir)`。
+	  > **步骤 5**（可选兼容层）：`func get_side(dir: int) -> Enums.ESideType`，内部按 `is_glue` 返回 `GLUED` / `NORMAL`，方便还没迁移的旧调用先跑。
+	  > **验收**：`RaftUnit.new(Enums.ERaftType.NORMAL_RAFT, Direction.UP | Direction.LEFT)` 之后，`is_glue(Direction.UP)` 为 `true`、`is_glue(Direction.DOWN)` 为 `false`。
 	  > 前提：`ESideType` 永远只有 normal/glue 两态。若以后要加第三类边，位掩码不够用，得退回 `Array[ESideType]`，见 `N-08`
 - [ ] `1.5` 定命名规范并写进项目约定：文件 `snake_case.gd`、类 `PascalCase`、方法/变量 `snake_case`、常量/枚举值 `UPPER_SNAKE`
 
