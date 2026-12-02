@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="RelayGame3"
+config/name="RelayGame2"
 run/main_scene="uid://bca5ghctvddee"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://_Project/Arts/icon.svg"
