@@ -7,20 +7,20 @@ const BULLET_SCRIPT := preload("res://_Project/Prototype/bullet_sprite.gd")
 @export var core: Core
 
 ## 子弹移动一个木筏距离需要的时间
-var bullet_move_time: int = 1
+var bullet_move_time := 1.0
 var grid: Dictionary[Vector2i, Raft] = {}
 
 
 func _ready() -> void:
 	core.core_fired.connect(_on_core_fired)
-	_init_rafts_gird.call_deferred()
+	_init_rafts_grid.call_deferred()
 
 
 func cell_to_world(cell: Vector2i) -> Vector2:
 	return Vector2(cell) * CELL_SIZE
 
 
-func _init_rafts_gird() -> void:
+func _init_rafts_grid() -> void:
 	grid.clear()
 	for raft: Raft in get_tree().get_nodes_in_group(&"raft"):
 		grid[raft.cell] = raft
@@ -29,7 +29,6 @@ func _init_rafts_gird() -> void:
 func _spawn_bullet_sprite(cell: Vector2i, dir: int) -> void:
 	var sprite := BulletSprite.new()
 	
-	sprite.set_script(BULLET_SCRIPT)
 	sprite.position = cell_to_world(cell)
 	sprite.move_time = bullet_move_time * 0.5	# 移动是按每半个竹筏移动一次
 	add_child(sprite)
@@ -51,11 +50,13 @@ func _run(sprite: BulletSprite, cell: Vector2i, dir: int) -> void:
 		var next_raft: Raft = grid.get(next_cell)
 		if next_raft == null:
 			_launch(sprite, cell, dir)
+			return
 		
 		# 2 进入新木筏时
 		# 因为“进入右边的竹筏”等于“从竹筏的左边进入”，为了转化一下参考系对方向取了个反
-		if next_raft != null and not next_raft.has_port(Direction.opposite(dir)):
+		if not next_raft.has_port(Direction.opposite(dir)):
 			sprite.die()
+			return
 		
 		# 2.5 进入新木筏
 		sprite.move_to(cell_to_world(next_cell))
@@ -67,6 +68,7 @@ func _run(sprite: BulletSprite, cell: Vector2i, dir: int) -> void:
 		var res := next_raft.on_bullet_reached_center(Direction.opposite(dir))
 		if not res.get(&"is_passable", true):
 			sprite.die()
+			return
 		
 		dir = res.get(&"out_dir", dir)
 	
