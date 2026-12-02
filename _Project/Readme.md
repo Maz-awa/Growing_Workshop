@@ -99,10 +99,10 @@
 ```csharp
 public class RaftUnit
 {
-    public ERaftType thisRaftType;                                  // 木筏种类
-    public ESideType upSide, rightSide, leftSide, downSide;         // 四面材质（注意字段声明顺序）
-    public RaftUnit(ERaftType type, ESideType up, ESideType down, ESideType left, ESideType right);
-    public ESideType GetSide(EDirection dir);                        // 按方向取边的材质，越界返回 normal
+	public ERaftType thisRaftType;                                  // 木筏种类
+	public ESideType upSide, rightSide, leftSide, downSide;         // 四面材质（注意字段声明顺序）
+	public RaftUnit(ERaftType type, ESideType up, ESideType down, ESideType left, ESideType right);
+	public ESideType GetSide(EDirection dir);                        // 按方向取边的材质，越界返回 normal
 }
 ```
 
@@ -113,8 +113,8 @@ public class RaftUnit
 ```csharp
 public interface IPoolable
 {
-    void OnEnable();    // 从池里取出、挂回场景之后调用
-    void OnDisable();   // 回收进池之前调用（此时还挂在原父节点下）
+	void OnEnable();    // 从池里取出、挂回场景之后调用
+	void OnDisable();   // 回收进池之前调用（此时还挂在原父节点下）
 }
 ```
 
@@ -140,10 +140,10 @@ public interface IPoolable
 ```csharp
 public partial class MyThing : LifeCycle
 {
-    public override void Awake()   { /* 建状态机、缓存引用 */ }
-    public override void Start()   { /* 依赖其它节点的初始化 */ }
-    public override void Update()  { /* 每帧逻辑 */ }
-    public override void FixedUpdate(double delta) { /* 物理 / 位移 */ }
+	public override void Awake()   { /* 建状态机、缓存引用 */ }
+	public override void Start()   { /* 依赖其它节点的初始化 */ }
+	public override void Update()  { /* 每帧逻辑 */ }
+	public override void FixedUpdate(double delta) { /* 物理 / 位移 */ }
 }
 ```
 
@@ -469,8 +469,8 @@ point.SetOccupied(true);
 ```
 Area2D.BodyEntered
   → CheckPoint.OnBodyEntered(body)
-      - 未激活 / 已占用 / ownerRaft 无效 → 直接返回
-      - body as RaftBase ?? body.GetParent() as RaftBase → 找到对方木筏
+	  - 未激活 / 已占用 / ownerRaft 无效 → 直接返回
+	  - body as RaftBase ?? body.GetParent() as RaftBase → 找到对方木筏
   → ownerRaft.GetPointCheck(this, otherRaft)
   → currentState.GetPointCheck(point, otherRaft)
   → idle / follow 状态里都调 raft.TryClaimConnection(point, otherRaft)
@@ -487,11 +487,11 @@ Area2D.BodyEntered
 ```csharp
 public abstract class StateBase
 {
-    public abstract void OnEnter();                                  // 进入状态
-    public abstract void LogicUpdate();                              // 每帧逻辑（RaftBase.Update）
-    public abstract void PhysicsUpdate(double delta);                 // 每物理帧（RaftBase.FixedUpdate）
-    public abstract void OnExit();                                   // 离开状态
-    public abstract void GetPointCheck(CheckPoint point, RaftBase targetraft);   // 检测点触发
+	public abstract void OnEnter();                                  // 进入状态
+	public abstract void LogicUpdate();                              // 每帧逻辑（RaftBase.Update）
+	public abstract void PhysicsUpdate(double delta);                 // 每物理帧（RaftBase.FixedUpdate）
+	public abstract void OnExit();                                   // 离开状态
+	public abstract void GetPointCheck(CheckPoint point, RaftBase targetraft);   // 检测点触发
 }
 ```
 
@@ -515,14 +515,14 @@ public abstract class StateBase
 ### 8.3 状态流转
 
 ```
-         isTouch = true
+		 isTouch = true
   idle ─────────────────► splice
    ▲  ▲                     │
    │  └──── Abort ──────────┤
    └────────────────────────┘
-                           │ Arrive
-                           ▼
-                        follow ──GetPointCheck──► TryClaimConnection（继续接新的游离木筏）
+						   │ Arrive
+						   ▼
+						follow ──GetPointCheck──► TryClaimConnection（继续接新的游离木筏）
 ```
 
 ### 8.4 新增状态的步骤
@@ -671,7 +671,7 @@ GlobalPosition += dir * moveSpeed * (float)GetPhysicsProcessDeltaTime();
 // ② 格子步进：消费一次就动一格
 if (PlayerInputHandle.instance.TryConsumeDirection(out var step))
 {
-    MoveOneCell(PlayerInputHandle.ToVector(step));
+	MoveOneCell(PlayerInputHandle.ToVector(step));
 }
 
 // ③ 轮询按住状态
@@ -691,8 +691,8 @@ PoolManager.instance.Prewarm(ERaftType.normalRaft, 20);
 
 for (int i = 0; i < 6; i++)
 {
-    Vector2 local = spawnRoot.ToLocal(RandomPointAroundPlayer());
-    PoolManager.instance.Get(ERaftType.normalRaft, spawnRoot, local);
+	Vector2 local = spawnRoot.ToLocal(RandomPointAroundPlayer());
+	PoolManager.instance.Get(ERaftType.normalRaft, spawnRoot, local);
 }
 
 // —— 生成一个一次性特效（位置是父节点局部坐标） ——
@@ -702,16 +702,16 @@ PoolManager.instance.ReturnLater(effect, 0.8f);
 // —— 物理回调里回收（避免在回调中改树） ——
 private void OnBodyExited(Node2D body)
 {
-    if (body is RaftBase raft && PoolManager.IsFromPool(raft))
-    {
-        PoolManager.instance.ReturnLater(raft, 0f);
-    }
+	if (body is RaftBase raft && PoolManager.IsFromPool(raft))
+	{
+		PoolManager.instance.ReturnLater(raft, 0f);
+	}
 }
 
 // —— 手动让一块木筏连到另一块上 ——
 if (anchor.TryClaimConnection(anchor.GetPoint(EDirection.Right), loose))
 {
-    // 连接意图已建立，loose 会在下一帧自己切到 splice
+	// 连接意图已建立，loose 会在下一帧自己切到 splice
 }
 
 // —— 判断并读取状态 ——
