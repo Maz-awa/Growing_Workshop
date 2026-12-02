@@ -1,0 +1,259 @@
+# TODO · GDScript 重写与去 Unity 化
+
+> **本项目**：Godot 游戏接龙 · 第二棒
+> **来源**：`_Project/Readme.md` 交接文档 + `_Project/Scripts` 全量 `*.cs` 代码审计
+> **目标**：用 GDScript 全量重写，同时拆掉前一位作者堆的 Unity 风格封装，回到 Godot 原生写法
+> **原则**：翻译时**顺手**按原生重写，不要先 1:1 平移再重构（等于写两遍）；算法逻辑（拼接判定、相机取景）本身是干净的，原样搬
+
+---
+
+## 0 · 怎么用这份文档
+
+1. **勾选推进**：`- [ ]` → `- [x]`，完成后在行尾补 `✅ yyyy-mm-dd`。
+2. **ID 规则**：`阶段.序号`（如 `4.3`），全文档唯一，方便在附录 C 里引用"本次改动影响 4.3"。
+3. **追加规则**：
+   - 新发现的**坑 / 约束** → 追加到 [附录 B](#附录-b--地雷清单)，编号 `D-xx`；
+   - **没想好归到哪个阶段**的想法 → 追加到 [附录 D](#附录-d--待定--未排期)，编号 `N-xx`；
+   - 每次批量修改 → 在 [附录 C](#附录-c--变更记录) 记一行。
+4. **不要重排阶段编号**。阶段顺序本身就是依赖顺序，插队请用 `4.5b` 这种子编号，别改号。
+5. **交接约定**：第三棒接手时，未勾选项即"已知欠账"，附录 B / D 即"已知风险与待定项"。
+
+**图例**：`[ ]` 未开始 ｜ `[~]` 进行中 ｜ `[x]` 已完成 ｜ `[!]` 阻塞
+
+---
+
+## 1 · 进度速览
+
+| 阶段 | 内容 | 任务数 | 状态 |
+| --- | --- | --- | --- |
+| 0 | 存档与基线 | 5 | `[ ]` |
+| 1 | 类型地基 | 5 | `[ ]` |
+| 2 | 检测点 CheckPoint | 5 | `[ ]` |
+| 3 | 输入层 | 5 | `[ ]` |
+| 4 | 木筏核心 + 状态机 | 10 | `[ ]` |
+| 5 | 具体木筏 | 5 | `[ ]` |
+| 6 | 管理器（池 / 生成） | 8 | `[ ]` |
+| 7 | 相机 | 4 | `[ ]` |
+| 8 | 场景重挂 + 去 C# | 8 | `[ ]` |
+| 9 | 验收 | 6 | `[ ]` |
+
+> 阶段 2~7 属于"代码就位但还没接线"，期间项目**可能不可运行**，这是预期。全部 `.gd` 写完后由阶段 8 一次性切换，别逐层换一半。
+
+---
+
+## 阶段 0 · 存档与基线
+
+> 目的：动手前留下一个明确可回退的点，并用它当验收对照。
+
+- [ ] `0.1` 在 git 上打 tag 或开分支（建议 `relay2-gdscript`）
+- [ ] `0.2` 完整跑一次现有 C# 版本，确认基线行为：移动、吸附、跟随、相机缩放、随机生成
+- [ ] `0.3` 录一段 30s 的基线视频/截图，作为阶段 9 的对照物
+- [ ] `0.4` 确认重写策略为"一次性切换"（本清单默认）；若改为逐层切换，需额外维护临时兼容层，并在附录 C 记录
+- [ ] `0.5` 确认 Godot 版本与 `project.godot` 的 `config/features` 一致（当前 `4.7`）
+
+---
+
+## 阶段 1 · 类型地基
+
+> **依赖**：无 ｜ **产物**：`Scripts/Core/`（或现有 `Scripts/Base`）下一组 `.gd`
+> **理由**：所有脚本都依赖这几个类型，先定死名字和数值，后面才不会反复改。
+
+- [ ] `1.1` `ESideType` / `ERaftType` / `EStateType` → `enums.gd`（`class_name Enums` 或独立文件），枚举值改 UPPER_SNAKE
+- [ ] `1.2` `EDirection` **只保留一份**，数值必须固定 `UP=0, LEFT=1, DOWN=2, RIGHT=3`
+      > 场景里 `PointDir` 存的是整数（Left=1 / Down=2 / Right=3 / Up 靠默认 0），顺序一动四个方向整体错位，见 `D-02`
+- [ ] `1.3` 删除 `PlayerInputHandle` 里那份 `EDirection`（`None=0, Up=1, Down=2, Left=3, Right=4`），消除双枚举
+- [ ] `1.4` `RaftUnit` → `Resource`（可 `@export`、可在 Inspector 配），或改成按方向索引的 `Array[ESideType]`；**不要保留 `up, down, left, right` 的参数顺序坑**
+- [ ] `1.5` 定命名规范并写进项目约定：文件 `snake_case.gd`、类 `PascalCase`、方法/变量 `snake_case`、常量/枚举值 `UPPER_SNAKE`
+
+---
+
+## 阶段 2 · 检测点 CheckPoint
+
+> **依赖**：阶段 1 ｜ **产物**：`Scripts/Others/check_point.gd`（`extends Area2D`）
+
+- [ ] `2.1` 迁移 `set_edge()` / `set_occupied()`；`monitoring`、`monitorable`、`CollisionShape2D.disabled` 继续用 `set_deferred()`（物理回调里改状态必须延迟，这是**原生正确做法**，不是历史包袱）
+- [ ] `2.2` 保留"隐藏节点 ≠ 停止 Area2D 触发"这个结论，失活必须同时关显隐 + 监测 + 形状
+- [ ] `2.3` `owner_raft` 改用 `get_parent().get_parent()` 或放宽类型为 `Node2D`，避免与 `RaftBase` 形成 `class_name` 循环引用（见 `D-03`）
+- [ ] `2.4` `body_entered` 改为 `body_entered.connect(_on_body_entered)`
+- [ ] `2.5` 去掉 `ownerRaft` 的 NodePath 手配依赖（当前 `.tscn` 里写死 `"../.."`）
+
+---
+
+## 阶段 3 · 输入层
+
+> **依赖**：阶段 1 ｜ **产物**：`Scripts/Managers/player_input.gd`（autoload）
+> **理由**：`CenterRaft.Move()` 直接依赖它，必须先于阶段 5 定稿。
+
+- [ ] `3.1` 动作改到 `project.godot` 的 `[input]` 段里配置（编辑器 → 项目设置 → 输入映射）；也可直接复用内置 `ui_left/right/up/down`、`ui_accept`、`ui_cancel`
+- [ ] `3.2` 删掉运行时 `InputMap.AddAction` 那套注册逻辑（`register_actions()` / `add_key_action()` / `has_key_event()` 全部作废）
+- [ ] `3.3` 查询接口收敛成三样：`move_vector()`（`Input.get_vector()`）、`is_held(dir)`、`is_just_pressed(dir)`；`confirm` / `cancel` 同理
+- [ ] `3.4` 删掉 4 条上限的方向缓冲队列与 C# `event Action<T>`；若确实需要输入缓冲，用 `Array` + `signal` 重做，并写清为什么需要
+- [ ] `3.5` 事件接收从 `_input` 改成 `_unhandled_input`（别抢 UI 输入）；需要拦截时 `get_viewport().set_input_as_handled()`
+
+---
+
+## 阶段 4 · 木筏核心 + 状态机
+
+> **依赖**：阶段 1、2、3 ｜ **产物**：`raft_base.gd` + `states/*.gd`
+> **注意**：`try_claim_connection()`、`is_cell_taken()`、状态流转图这三块逻辑是对的，**算法原样搬**，只换承载方式。
+
+- [ ] `4.1` `raft_base.gd` 定根节点类型：推荐根直接是 `AnimatableBody2D`（或 `CharacterBody2D`），把 `Sprite2D` + `CollisionShape2D` 放它下面
+      > 现在木筏是 `Node2D` 带一个 `StaticBody2D` 子节点，每帧被父节点带着移动 —— 静态体不该动，见 `D-01`
+- [ ] `4.2` 删掉 `LifeCycle` 整层：改用 `_ready()` / `_process(delta)` / `_physics_process(delta)`，不设 `Awake`/`Start`/`Update`/`FixedUpdate`
+- [ ] `4.3` 状态机改造：每个状态一个 `Node` 子节点（`states/idle.gd`、`splice.gd`、`follow.gd`），由状态自己开 `_process` / `_physics_process`；或最简用 `match` + enum。**删掉 `StateBase` 抽象类 + `Dictionary` 注册 + 每帧 `currentState.LogicUpdate()` 转发**
+- [ ] `4.4` `change_state()` 加目标状态存在性检查（原 `states[state]` 越界会直接报错）
+- [ ] `4.5` `is_anchored` 不再用 `is CenterRaft` 判断，改给中心筏打 `is_center` 标记或加 `center_raft` 组
+- [ ] `4.6` `is_cell_taken()` 的整树递归改为遍历 `add_to_group("raft")` 的节点，避免每帧全场景扫
+- [ ] `4.7` `move_speed` / `health` 改 `@export` 或 `var` + setter；删 `set_health()` 这类纯 setter 方法
+- [ ] `4.8` 删 `is_glue_side(int i)`，直接 `randi() % 2 == 0`
+- [ ] `4.9` `get_point(dir)` / `opposite(dir)` 保留，改 snake_case
+- [ ] `4.10` 状态节点 `GetPointCheck` 改 `on_point_entered(point, other_raft)`，语义化命名
+
+---
+
+## 阶段 5 · 具体木筏
+
+> **依赖**：阶段 4 ｜ **产物**：`center_raft.gd` / `normal_raft.gd`
+
+- [ ] `5.1` `center_raft.gd`；中心筏加 `is_center = true` 或 `add_to_group("center_raft")`
+- [ ] `5.2` 移动改成 `_physics_process(delta)` 内完成；用 `CharacterBody2D` 时走 `move_and_slide()`，纯 `Node2D` 时 `position += dir * speed * delta`
+- [ ] `5.3` `normal_raft.gd`；把 `Start` + `OnEnable` 双入口初始化收敛成显式 `reset_for_spawn()`，由生成方在取出后调用
+      > 依据：`_ready` 在移除后重新 `add_child` 时**不会**再调用（引擎文档明确），`_enter_tree` 会，见 `D-04`
+- [ ] `5.4` 初始化函数保持"可重复调用"（原有设计优点，保留）
+- [ ] `5.5` 删掉 `_initialized` 这类 C# 遗留 guard
+
+---
+
+## 阶段 6 · 管理器（池 / 生成）
+
+> **依赖**：阶段 4、5
+
+- [ ] `6.1` `raft_manager.gd` 简化为 `const PREFABS := { ... preload(...) }` 或 `match`；删 `attactRaft` 拼写错误，删 `center_raft` 未配的占位
+- [ ] `6.2` **先做取舍决策**：场上木筏 ≤ 20 块，评估是否真的需要对象池。若不需要 → `instantiate()` + `queue_free()`，`PoolManager` 整个删掉
+- [ ] `6.3` 若保留池：用 `Array` 存"不在树上"的实例（`remove_child` 后就不 process、不碰撞）；删掉 `__pool_prefab` / `__pool_active` / `__pool_layer` / `__pool_mask` / `__pool_generation` 五个 meta 键、碰撞层清零、代次计数
+- [ ] `6.4` `return_later()` 改 `await get_tree().create_timer(t).timeout`，代次作废逻辑整段删除
+- [ ] `6.5` 静态单例 `public static instance` → autoload（真全局）或 `get_first_node_in_group()`；场景内节点不要自建单例
+- [ ] `6.6` `raft_spawner.gd`：开局生成用 `await get_tree().process_frame` 或 `call_deferred()`，替代"等到第一次 Update 才刷"的绕法
+- [ ] `6.7` `player` 目标改用 `@export` 节点引用或 `player` 组，删掉 `"CenterRaft(Player)"` 字符串查找
+- [ ] `6.8` `_draw()` / `queue_redraw()` 写法保留（原生），只改函数名与命名规范
+
+---
+
+## 阶段 7 · 相机
+
+> **依赖**：阶段 1、4 ｜ **产物**：`camera_auto_zoom.gd`
+> **说明**：这块算法是干净的，基本 1:1 翻译。
+
+- [ ] `7.1` 迁移包围盒收缩放 + 取景中心 + 帧率无关指数平滑（`1 - exp(-k * dt)`）
+- [ ] `7.2` `chain_root` 改 `@export` 或 `get_parent()`，删掉字符串兜底查找
+- [ ] `7.3` `_process(delta)` 直接用 `delta` 参数，删 `get_process_delta_time()`
+- [ ] `7.4` 核对 `position_smoothing_enabled = false`、`zoom` / `offset` 语义未变
+
+---
+
+## 阶段 8 · 场景重挂 + 去 C#
+
+> **前提**：所有 `.gd` 已就位 ｜ **这一步做完，项目才算切到 GDScript**
+
+- [ ] `8.1` 重挂脚本：`Scenes/main.tscn` 共 8 处 `ext_resource`（CenterRaft / CheckPoint / RaftManager / normal_raft.tscn / PoolManager / RaftSpawner / CameraAutoZoom），`Prefabs/normal_raft.tscn` 若干处
+      > 在编辑器里重新拖脚本，让 Godot 自己写 `uid`，别手改 `.tscn` 文本
+- [ ] `8.2` 导出属性改名后，逐个在 Inspector 重连：`left_point` / `right_point` / `up_point` / `down_point` / `point_dir` / `owner_raft` / `spawn_interval` 等
+      > 旧名字的赋值会**静默失效**（变 null / 0，不报错），见 `D-05`
+- [ ] `8.3` `project.godot` → `[autoload]` 指向新的 `.gd`
+- [ ] `8.4` `project.godot` → `config/features` 去掉 `"C#"`
+- [ ] `8.5` `project.godot` → 删掉整个 `[dotnet]` 段
+- [ ] `8.6` 删除 `RelayGame3.csproj`、`RelayGame3.sln`、全部 `.cs` 与 `.cs.uid`
+- [ ] `8.7` 删 `.godot/mono/`（或整个 `.godot/` 让它重建）
+- [ ] `8.8` 打开编辑器，确认无 `unknown uid`、`missing script`、`Could not resolve class` 报错
+
+---
+
+## 阶段 9 · 验收
+
+- [ ] `9.1` 移动、吸附、跟随、链不散 —— 对照阶段 0 的基线
+- [ ] `9.2` 相机缩放与取景偏移正确，链长出去玩家不被挤到边缘
+- [ ] `9.3` 随机生成不叠、不贴脸；走远后回收（若保留池）
+- [ ] `9.4` 物理回调里回收/改父节点不报错
+- [ ] `9.5` 性能抽查：idle / follow 状态木筏不跑 process
+- [ ] `9.6` 已知问题、未做事项分别落到附录 B / D
+
+---
+
+## 附录 A · C# 封装 → GDScript 原生 速查
+
+> 新增行请按现有格式追加，不用编号。
+
+| C# 写法 | GDScript |
+| --- | --- |
+| `LifeCycle.Awake/Start/Update/FixedUpdate` | `_ready()` / `_process(delta)` / `_physics_process(delta)` |
+| `IPoolable.OnEnable/OnDisable` | `signal` / `has_method()` / 不用池 |
+| `PoolManager.instance.Get(...)` | autoload 名直呼 / `get_first_node_in_group()` |
+| `ReturnLater` + 代次 meta | `await get_tree().create_timer(t).timeout` |
+| `GodotObject.IsInstanceValid(x)` | `is_instance_valid(x)` |
+| `GD.PushError / PushWarning / Print` | `push_error() / push_warning() / print()` |
+| `node.GetMeta(k).AsBool()` | `node.get_meta(k, false)` |
+| `QueueFree / QueueRedraw / SetProcess` | `queue_free / queue_redraw / set_process` |
+| `GetNodeOrNull<T>()` / `FindChild()` | `get_node_or_null()` / `find_child()` |
+| `GetProcessDeltaTime()` | 回调的 `delta` 参数 |
+| `Random.Shared.NextDouble()` | `randf()` / `randf_range()` |
+| `Mathf.Tau / Sqrt / Lerp / Clamp / Min / Max / Exp` | `TAU / sqrt / lerp / clampf / minf / maxf / exp` |
+| `Vector2.Zero / One / Normalized()` | `Vector2.ZERO / ONE / normalized()` |
+| `SetDeferred(Area2D.PropertyName.Monitoring, v)` | `set_deferred("monitoring", v)` |
+| `[Export] public float x` | `@export var x` |
+| `[ExportGroup("…")]` | `@export_group("…")` |
+| `Stack<Node>` + `Pop()` | `Array` + `pop_back()` |
+| PascalCase 方法名 | `snake_case` |
+
+---
+
+## 附录 B · 地雷清单
+
+> 编号 `D-xx` 固定不复用。每条注明"为什么"和"怎么绕"。
+
+**D-01 `StaticBody2D` 当移动中的木筏碰撞体**
+静态体在物理服务器里被当作不动对象，每帧被父节点改变换会持续触发 broadphase 更新，官方也不建议移动它。→ 换 `AnimatableBody2D` 或 `CharacterBody2D`。
+
+**D-02 `PointDir` 存的是整数**
+`PointLeft=1`、`PointRight=3`、`PointDown=2`、`PointUP` 未写（默认 0 = Up）。GDScript 枚举仍是 int，顺序必须锁定 `UP=0, LEFT=1, DOWN=2, RIGHT=3`，否则方向整体错位。
+
+**D-03 `class_name` 循环引用**
+C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GDScript 里三者互相做类型标注容易解析失败。→ 放宽类型为 `Node2D`/`Area2D`、用 `get_parent()` 取、或用 `inner class` 破环。
+
+**D-04 `_ready` 不会因池复用重跑**
+移除后重新 `add_child`，`_ready` 不再调用；`_enter_tree` 会再调用。所以"取出即重置"必须写成显式方法，不能挂在生命周期上。
+
+**D-05 导出属性名与 `.tscn` 是字符串绑定**
+改名后场景里的旧赋值静默失效，不报错、不提示。→ 重挂脚本时逐个 Inspector 核对。
+
+**D-06 C# 一个文件塞多个类型**
+`RaftBase.cs` 里有 4 个 enum + `RaftUnit` + `RaftBase`；GDScript 一个文件只能一个 `class_name`。→ 拆文件，或统一收进一个枚举/常量脚本。
+
+**D-07 `_tscn` 的 uid + path 双写**
+只改 `path` 不改 `uid`，编辑器会先报未知 uid 再回退。→ 一切重挂在编辑器里做。
+
+**D-08 `LifeCycle` 让所有木筏常驻 `_process`**
+只要脚本重写了 `_Process`，Godot 就给该节点开 idle 处理。原设计里所有木筏每帧都在跑空转发。→ 状态节点自行开关 process。
+
+---
+
+## 附录 C · 变更记录
+
+> 每次批量修改追加一行：`| 日期 | 改了什么 | 影响条目 |`
+
+| 日期 | 变更 | 影响条目 |
+| --- | --- | --- |
+| 2026-12-02 | 首版建立：基于交接文档 + 全量代码审计 | 全部 |
+
+---
+
+## 附录 D · 待定 / 未排期
+
+> 想法、疑点、以后再说的事，编号 `N-xx`，想清楚后再挪进正式阶段。
+
+- [ ] `N-01` 是否需要 `GlueRaft` / `ProduceRaft` / `AttackRaft`？目前三者都指向 `normal_raft.tscn`，是空占位
+- [ ] `N-02` 网格尺寸 124 / 木筏 128 / 生成最小间距 150 三者是否要统一（关系到随机生成的疏密手感）
+- [ ] `N-03` `health` 目前只写不读，是否加入战斗系统
+- [ ] `N-04` 对象池是否保留（等 `6.2` 的评估结论）
+- [ ] `N-05` 是否需要输入缓冲（等 `3.4` 的决定）
+- [ ] `N-06` 物理层是否需要命名分层（现在全部 layer 1）
+- [ ] `N-07` 是否给接龙后一棒留一个可玩的新机制
