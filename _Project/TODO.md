@@ -350,6 +350,18 @@
 - [ ] 等待醒来后先 `is_alive()`，再判 `is_occupied`
 - [ ] 验收：卡着停留结束的子弹能被“放进来”，而不是必死
 
+### 0.7.9 物理帧计时改造（消除漂移）
+
+> **问题**：移动用 `Tween`、停留用 `SceneTreeTimer`，两者都在渲染帧更新，完成回调落在帧边界，多段累加会产生 0~64ms 漂移；漂移会传给下一颗子弹，导致排队时间逐颗增长。
+> **目标**：参数正确时结果必须正确，逻辑误差不允许累积。
+
+- [ ] `BulletSprite.move_to(target, duration)` 改为 `_physics_process` 插值，删掉 `Tween`
+- [ ] 插值必须"每帧从 `_from` 重算"，不能"从上一帧位置继续"（否则误差会传递）
+- [ ] `BulletManager` 新增 `_wait_physics(seconds)`：`physics_frame` + `get_physics_process_delta_time()` 递减
+- [ ] 停留改用 `_wait_physics(res.stay_time)`
+- [ ] `_move_sprite_to` 显式传 `sprite.move_time`
+- [ ] 验收：连续 20 颗以上，`开始等待 → 等待结束` 的间隔恒定（0~1 帧），不再逐颗增长
+
 ---
 
 ## 阶段 1 · 类型地基
