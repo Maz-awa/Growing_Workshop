@@ -348,7 +348,7 @@
 - [x] `BulletManager` 加 `const COYOTE_TIME := 0.08` ✅ 2026-12-03
 - [x] 被占用时进入 `WAITING`，物理帧轮询到释放或超时（**不是死等固定时长**）✅ 2026-12-03
 - [x] 等待中检查 `is_alive()` / `is_instance_valid` ✅ 2026-12-03
-- [ ] 验收：卡着停留结束的子弹能被放进来（待跑）
+- [x] 验收：停留期间到达边界的子弹能等到释放后进入，不再因帧漂移误判 ✅ 2026-12-03
 
 ### 0.7.9 物理帧计时改造（消除漂移）
 
@@ -361,7 +361,7 @@
 - [x] `BulletManager` 新增 `_wait_physics(seconds)` ✅ 2026-12-03
 - [x] 停留改用 `_wait_physics(res.stay_time)` ✅ 2026-12-03
 - [x] `_move_sprite_to` 显式传 `sprite.move_time` ✅ 2026-12-03
-- [ ] 验收：连续 20 颗以上，`开始等待 → 等待结束` 的间隔恒定（0~1 帧），不再逐颗增长（待跑）
+- [x] 验收通过：计时改为整数帧后停留恒为 30 帧，等待不再逐颗增长 ✅ 2026-12-03
 - [ ] **视觉平滑（方案 C）后置**：逻辑留在 `_physics_process`，表现用 `Engine.get_physics_interpolation_fraction()` 在 `_process` 插值，见 `N-11`
 
 ---

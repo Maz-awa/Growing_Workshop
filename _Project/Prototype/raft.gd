@@ -81,9 +81,9 @@ func _resolve_out_dir() -> int:
 		return out_dir
 
 	var fallback := Direction.NONE
-	for d in Direction.DIRECTIONS:
-		if Direction.has(config.out_ports_mask, d):
-			fallback = d
+	for direction in Direction.DIRECTIONS:
+		if Direction.has(config.out_ports_mask, direction):
+			fallback = direction
 			break
 
 	push_warning("木筏 %s：默认出口 %s 不在准出口 %s 里，已回退为 %s" % [

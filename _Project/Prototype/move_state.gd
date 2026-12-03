@@ -2,7 +2,6 @@ class_name MoveState
 extends RefCounted
 ## 进行一次按帧移动时的状态数据
 ## 通过线性插值的方式计算当前坐标，保证动画表现与逻辑完全吻合
-## 用整数帧计数而非浮点秒，避免 "0.4999 < 0.5" 导致每段多跑一帧
 
 
 ## 此次移动的进行状态，false 表示暂停计算
@@ -18,7 +17,7 @@ var end_position := Vector2.ZERO
 
 
 ## 开始一次新的移动并初始化移动数据
-## duration 单位为秒，内部换算成物理帧数（四舍五入）
+## duration 单位为秒，内部会四舍五入成物理帧数
 func start(start_pos: Vector2, end_pos: Vector2, duration: float) -> void:
 	start_position = start_pos
 	end_position = end_pos

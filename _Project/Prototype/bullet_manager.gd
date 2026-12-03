@@ -3,9 +3,8 @@ extends Node
 
 ## 单个木筏节点的边长
 const CELL_SIZE: float = 124.0
-## 前方木筏被占用时子弹的最长等待帧数（约 0.08s @ 60Hz）
-## 用整数帧而不是秒，避免浮点累加误差
-## 不要问我为什么名字是土狼时间，问就是之前跟着平台跳跃教程搞得我路径依赖了
+## 前方木筏被占用时子弹的最长等待帧数（注意单位是物理帧数不是秒）
+## 不要问我为什么名字用的是土狼时间，问就是之前跟着平台跳跃教程搞得我路径依赖了
 const COYOTE_FRAMES: int = 5
 ## 子弹最多允许经过的木筏数
 const MAX_STEPS: int = 8
@@ -61,7 +60,7 @@ func _spawn_bullet_sprite(cell: Vector2i, dir: int, data: BulletData = null) -> 
 
 ## 控制 bullet_sprite 的行为
 func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> void:
-	for _i in MAX_STEPS:
+	for _step in MAX_STEPS:
 		var new_cell := cell + Vector2i(Direction.dir_to_vec2(dir))
 		var offset := Direction.dir_to_vec2(dir) * CELL_SIZE
 		
@@ -137,11 +136,12 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 	sprite.die()
 
 
-## 协程函数：按物理帧等待指定时长
-## duration 换算成整数帧（四舍五入），不会因为浮点累加多跑一帧
+## 协程函数
+## 按物理帧等待指定时长
+## duration 单位为秒，内部会四舍五入成物理帧数
 func _wait_physics(duration: float) -> void:
 	var frames := maxi(int(round(duration * Engine.physics_ticks_per_second)), 1)
-	for i in frames:
+	for _frame in frames:
 		await get_tree().physics_frame
 		if not is_instance_valid(self):
 			return
