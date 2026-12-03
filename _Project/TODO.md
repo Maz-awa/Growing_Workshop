@@ -29,6 +29,7 @@
 | 0 | 存档与基线 | 5 | `[ ]` |
 | 0.5 | 玩法设计与架构调整 | 33 | `[ ]` |
 | 0.6 | 沙盒原型（子弹路由） | 10 | `[ ]` |
+| 0.7 | 原型第二迭代（状态/组件/场景化） | 25 | `[ ]` |
 | 1 | 类型地基 | 6 | `[ ]` |
 | 2 | 检测点 CheckPoint | 5 | `[ ]` |
 | 3 | 输入层 | 5 | `[ ]` |
@@ -250,7 +251,7 @@
 - [x] `0.6.8` 子弹三段式生命周期：`enter`（交界处）→ `center`（加成生效）→ `exit`（离开始下一格）✅ 2026-12-02
 	  > 每段都能接出去做判断；`center` 是"加成实际生效"的唯一位置，保证视觉和逻辑对齐
 - [x] `0.6.9` 无端口时在交界处销毁：tween 只走到半格位置再消失 ✅ 2026-12-02
-- [ ] `0.6.10` 骨架移植：把 `_run()` 推进循环 + `grid` 查询 + 职责划分搬进正式项目，替换掉取巧实现
+- [ ] `0.6.10` 骨架移植（**推迟到阶段 0.7 完成后**）：把 `_run()` 推进循环 + `grid` 查询 + 职责划分搬进正式项目，替换掉取巧实现
 
 > **实际执行顺序**：`0.6.2` → `0.6.1` → `0.6.3` → `0.6.4`。先把表现跑通，再接逻辑，不然不好排查。
 
@@ -263,6 +264,57 @@
 > - **替换**：动态 `new()` → `PackedScene` + 对象池；硬编码 `CELL_SIZE` → 共享常量；写死的 `on_bullet_enter` → 数据驱动 `RaftData`；裸 `await` → 加 `is_instance_valid` 保护
 > - **新增**：`BulletData`、真实 `Bullet`、敌人、阶段机
 > - 结论：正式版不是从零写，是从原型移植骨架 + 换掉取巧实现
+
+---
+
+## 阶段 0.7 · 原型第二迭代（状态 / 组件 / 场景化）
+
+> **目标**：把「子弹状态」「伤害组件」「可换贴图的子弹场景」落到原型里
+> **依赖**：阶段 0.6 完成 ｜ **产物**：仍在 `_Project/Prototype/`，不碰正式项目
+> **顺序**：`0.7.5`（场景化）→ `0.7.1` → `0.7.2` → `0.7.3` → `0.7.6` → `0.7.4`。先换掉画圆，后面就不用反复改绘制代码。
+
+### 0.7.1 子弹状态枚举
+
+- [ ] `BulletSprite` 加 `enum State { ENTERING, STAYING, LEAVING }` 和 `var state: State`
+- [ ] 每段移动开始 / 结束时由 manager 更新状态
+- [ ] 提供 `is_staying() -> bool` 给外部查询
+
+### 0.7.2 中心占用与进入冲突
+
+- [ ] `BulletManager` 维护 `_center_occupied: Dictionary[Vector2i, BulletSprite]`
+- [ ] 到达中心时登记，离开 / 销毁时注销
+- [ ] 进入检查时：若目标格有 `STAYING` 的子弹 → 当前子弹在交界处销毁
+- [ ] **状态查询走 manager 的表，不要靠木筏遍历场景**
+
+### 0.7.3 die() 唤醒 + 全局清理
+
+- [ ] `BulletSprite.die()`：置 `_dead` → emit `bullet_arrived` → `queue_free`
+- [ ] `_run` 每个 await 后检查 `sprite.is_alive()`（等待 timer 后也要查）
+- [ ] 子弹加入 `ship_bullet` 组
+- [ ] `clear_all_ship_bullets()`：遍历组调 `die()`
+- [ ] 场景切换前调用
+
+### 0.7.4 伤害组件化（白值固定 + modifier）
+
+- [ ] `BulletData.base_damage` 只在创建时定，之后只读
+- [ ] 新增 `BulletModifier`（`Resource`）：`kind`（ADD / MUL / 特殊）、`value`、`tag`
+- [ ] `BulletData.modifiers: Array[BulletModifier]`
+- [ ] `BulletData.get_damage() -> float`：先加算、再按 tag 分乘区
+- [ ] **复制子弹必须 `duplicate(true)` 深拷贝 modifiers**（浅拷贝会共享同一批对象）
+
+### 0.7.5 BulletSprite 场景化
+
+- [ ] 新建 `bullet_sprite.tscn`：根 `Node2D`（挂 `bullet_sprite.gd`）+ `Sprite2D`
+- [ ] 删掉 `_draw()` 画圆
+- [ ] manager 改为 `preload` 场景 + `instantiate()`，再用 `as BulletSprite`
+- [ ] 贴图放 `Sprite2D.texture`，以后换图只改场景
+
+### 0.7.6 停留（stay_time）
+
+- [ ] `BulletCenterResult` 加 `stay_time: float = 0.0`
+- [ ] manager 在中心阶段 `await create_timer(stay_time).timeout`
+- [ ] 木筏可设置；0 表示不停留
+- [ ] timer 醒来后检查 `is_alive()`
 
 ---
 
