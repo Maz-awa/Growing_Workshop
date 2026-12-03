@@ -46,7 +46,7 @@ func _spawn_bullet_sprite(cell: Vector2i, dir: int, data: BulletData = null) -> 
 ## 控制 bullet_sprite 的行为
 func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> void:
 	for _i in MAX_STEPS:
-		var next_cell := cell + Vector2i(Direction.dir_to_vec2(dir))
+		var new_cell := cell + Vector2i(Direction.dir_to_vec2(dir))
 		var offset := Direction.dir_to_vec2(dir) * CELL_SIZE
 		
 		# 1 离开旧木筏
@@ -55,37 +55,44 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		await sprite.bullet_arrived
 		
 		# 1.5 离开旧木筏时：
-		var next_raft: Raft = grid.get(next_cell)
-		if next_raft == null:
+		var new_raft: Raft = grid.get(new_cell)
+		if new_raft == null:
 			_launch(sprite, cell, dir)
 			return
 		
 		# 2 进入新木筏时
 		sprite.state = BulletSprite.State.ENTERING
 		# 因为“进入右边的竹筏”等于“从竹筏的左边进入”，为了转化一下参考系对方向取了个反
-		if not next_raft.can_enter(Direction.opposite(dir)):
+		if not new_raft.can_enter(Direction.opposite(dir)):
+			sprite.die()
+			return
+		if new_raft.is_occupied:
 			sprite.die()
 			return
 		
 		# 2.5 进入新木筏
-		sprite.move_to(cell_to_world(next_cell))
+		sprite.move_to(cell_to_world(new_cell))
 		await sprite.bullet_arrived
 		
 		# 3 到达中心点时
 		sprite.state = BulletSprite.State.PROCESSING
-		cell = next_cell
+		cell = new_cell
 		
-		var res := next_raft.on_bullet_reached_center(data, Direction.opposite(dir))
+		var res := new_raft.on_bullet_reached_center(data, Direction.opposite(dir))
 		
 		# 3.25 （可能的）在中心停留时
 		if res.stay_time > 0.0:
 			sprite.state = BulletSprite.State.STAYING
+			new_raft.is_occupied = true
+			
 			await get_tree().create_timer(res.stay_time).timeout
+			
 			sprite.state = BulletSprite.State.PROCESSING
+			new_raft.is_occupied = false
 		
 		# 3.5 停留结束后
 		for spawned_bullet in res.spawned_bullets:
-			if next_raft.can_exit(spawned_bullet.dir):
+			if new_raft.can_exit(spawned_bullet.dir):
 				_spawn_bullet_sprite(cell, spawned_bullet.dir, spawned_bullet.data if spawned_bullet.data else data.duplicate())
 		
 		if not res.is_passable:

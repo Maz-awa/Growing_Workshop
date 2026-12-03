@@ -16,10 +16,12 @@ metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 
 [sub_resource type="Resource" id="Resource_ew5kl"]
 script = ExtResource("5_jedh5")
+stay_time = 2.0
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 
 [sub_resource type="Resource" id="Resource_r1wm6"]
 script = ExtResource("5_jedh5")
+out_ports_mask = 8
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 
 [node name="Core" type="Node2D" unique_id=978980614]
@@ -29,6 +31,7 @@ metadata/_custom_type_script = "uid://cm8nmxvxittvw"
 [node name="SplitRaft" type="Node2D" parent="." unique_id=947977172]
 script = ExtResource("2_k8twi")
 cell = Vector2i(1, -1)
+raft_rot = 2
 metadata/_custom_type_script = "uid://cmr1u24xpp0xe"
 
 [node name="Raft" type="Node2D" parent="." unique_id=2056405004]
@@ -47,7 +50,7 @@ metadata/_custom_type_script = "uid://d1qjv6bvl30kq"
 [node name="DamageBuffRaft" type="Node2D" parent="." unique_id=1450208548]
 script = ExtResource("3_impbo")
 config = SubResource("Resource_r1wm6")
-cell = Vector2i(-1, -1)
+cell = Vector2i(1, -2)
 metadata/_custom_type_script = "uid://6ffm1bwvgiv2"
 
 [node name="BulletManager" type="Node" parent="." unique_id=834273009 node_paths=PackedStringArray("core")]

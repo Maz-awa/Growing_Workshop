@@ -342,6 +342,14 @@
 - [ ] `BulletManager` 的发射源改用 `core.cell`，不再硬编码 `Vector2i.ZERO`
 - [ ] 验收：核心能在 `grid` 里查到，子弹仍然从核心格出发；从外面绕回来的子弹进不了核心
 
+### 0.7.8 土狼时间（边界容错）
+
+- [ ] `BulletSprite.State` 加 `WAITING`（在边界等待占用释放）
+- [ ] `BulletManager` 加 `const COYOTE_TIME := 0.08`（建议 0.05 ~ 0.15 之间调）
+- [ ] 进入检查：`can_enter` 失败直接死；`is_occupied` 为真则进入 `WAITING`，等 `COYOTE_TIME` 再查一次
+- [ ] 等待醒来后先 `is_alive()`，再判 `is_occupied`
+- [ ] 验收：卡着停留结束的子弹能被“放进来”，而不是必死
+
 ---
 
 ## 阶段 1 · 类型地基

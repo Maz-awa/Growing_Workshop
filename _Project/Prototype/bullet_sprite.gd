@@ -16,6 +16,7 @@ enum State {
 
 var move_time: float = 1.0
 var state: State = State.LEAVING	# 因为最开始是从核心木筏发射出去
+var _is_dead := false
 var current_raft: Raft
 
 var _movement_tween: Tween
@@ -25,17 +26,6 @@ var bullet_data: BulletData
 func _ready() -> void:
 	if bullet_data != null:
 		bullet_data.data_changed.connect(_on_data_changed)
-
-
-#func _draw() -> void:
-	#if bullet_data == null:
-		#push_warning("绘制子弹时未发现配置文件！")
-		#return
-	#
-	#if bullet_data.damage > 1:
-		#draw_circle(Vector2.ZERO, 6.0, Color(1.0,0.3, 0.3))
-	#else:
-		#draw_circle(Vector2.ZERO, 6.0, Color(1.0,0.85, 0.3))
 
 
 func move_to(target: Vector2) -> void:
@@ -53,11 +43,24 @@ func launch() -> void:
 
 
 func die() -> void:
+	if not is_alive():
+		return
+	_is_dead = true
+	
+	if is_instance_valid(current_raft):
+		if state == State.STAYING:
+			current_raft.is_occupied = false
+		current_raft = null
+	
 	queue_free()
 
 
 func is_staying() -> bool:
 	return state == State.STAYING
+
+
+func is_alive() -> bool:
+	return not _is_dead
 
 
 ## 完成一次移动（通常是走完半格木筏）时触发
