@@ -17,6 +17,11 @@ func _ready() -> void:
 	_init_rafts_grid.call_deferred()
 
 
+func clear_all_ship_bullets() -> void:
+	for sprite: BulletSprite in get_tree().get_nodes_in_group(&"ship_bullet"):
+		sprite.die()
+
+
 func cell_to_world(cell: Vector2i) -> Vector2:
 	return Vector2(cell) * CELL_SIZE
 
@@ -39,6 +44,7 @@ func _spawn_bullet_sprite(cell: Vector2i, dir: int, data: BulletData = null) -> 
 	sprite.position = cell_to_world(cell)
 	sprite.current_raft = grid.get(cell)
 	sprite.move_time = bullet_move_time * 0.5	# 移动是按每半个竹筏移动一次
+	sprite.add_to_group(&"ship_bullet")
 	
 	add_child(sprite)
 	
@@ -53,8 +59,8 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		
 		# 1 离开旧木筏
 		sprite.state = BulletSprite.State.LEAVING
-		sprite.move_to(cell_to_world(cell) + offset * 0.5)
-		await sprite.bullet_arrived
+		if not await _move_sprite_to(sprite, cell_to_world(cell) + offset * 0.5):
+			return
 		
 		# 1.5 离开旧木筏时：
 		var new_raft: Raft = grid.get(new_cell)
@@ -74,8 +80,8 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			return
 		
 		# 2.5 进入新木筏
-		sprite.move_to(cell_to_world(new_cell))
-		await sprite.bullet_arrived
+		if not await _move_sprite_to(sprite, cell_to_world(new_cell)):
+			return
 		
 		# 3 到达中心点时
 		sprite.state = BulletSprite.State.PROCESSING
@@ -109,6 +115,14 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		dir = res.out_dir
 	
 	sprite.die()
+
+
+## 调用并等待指定 BulletSprite 对象的 move_to 方法
+## 返回其移动结束时的生死状态
+func _move_sprite_to(sprite: BulletSprite, target: Vector2) -> bool:
+	sprite.move_to(target)
+	await sprite.bullet_arrived
+	return sprite.is_alive()
 
 
 ## 将真的子弹发射出去
