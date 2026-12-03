@@ -122,3 +122,8 @@ static func dir_to_vec2(dir: int) -> Vector2:
 			return Vector2.RIGHT
 	
 	return Vector2.ZERO
+
+
+## 将 dir 转为弧度制角度
+static func dir_to_angle(dir: int) -> float:
+	return dir_to_vec2(dir).angle()
