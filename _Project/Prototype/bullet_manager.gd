@@ -1,7 +1,9 @@
+class_name BulletManager
 extends Node
 
-const CELL_SIZE := 124
-const MAX_STEPS := 8
+const CELL_SIZE: float = 124.0
+const MAX_STEPS: int = 8
+const BULLET_SCENE := preload("res://_Project/Prototype/bullet_sprite.tscn")
 
 @export var core: Core
 
@@ -26,7 +28,10 @@ func _init_rafts_grid() -> void:
 
 
 func _spawn_bullet_sprite(cell: Vector2i, dir: int, data: BulletData = null) -> void:
-	var sprite := BulletSprite.new()
+	var sprite := BULLET_SCENE.instantiate() as BulletSprite
+	if sprite == null:
+		push_error("兄啊，你这 bullet_sprite.tscn 怎么没挂脚本啊")
+		return
 	if data == null:
 		data = BulletData.new() 
 	

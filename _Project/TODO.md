@@ -275,8 +275,9 @@
 
 ### 0.7.1 子弹状态枚举
 
-- [ ] `BulletSprite` 加 `enum State { ENTERING, STAYING, LEAVING }` 和 `var state: State`
-- [ ] 每段移动开始 / 结束时由 manager 更新状态
+- [ ] `BulletSprite` 加 `enum State { LEAVING, ENTERING, PROCESSING, STAYING }` 和 `var state: State`
+- [ ] 状态流转：`LEAVING`（走前半格）→ `ENTERING`（走后半格）→ `PROCESSING`（木筏逻辑处理中）→ `STAYING`（有意停留，可选）→ `LEAVING`
+- [ ] `PROCESSING` 只覆盖"调用木筏 `on_bullet_reached_center`"这段同步代码，正常只存在不到一帧；它和 `STAYING` 的区别是"无意/有意"
 - [ ] 提供 `is_staying() -> bool` 给外部查询
 
 ### 0.7.2 中心占用与进入冲突
