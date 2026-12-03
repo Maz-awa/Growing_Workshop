@@ -20,8 +20,9 @@ var state: State = State.LEAVING	# 因为最开始是从核心木筏发射出去
 var _is_dead := false
 var current_raft: Raft
 
-var _movement_tween: Tween
 var bullet_data: BulletData
+
+var _move := MoveState.new()
 
 
 func _ready() -> void:
@@ -29,13 +30,20 @@ func _ready() -> void:
 		bullet_data.data_changed.connect(_on_data_changed)
 
 
-func move_to(target: Vector2) -> void:
-	if _movement_tween and _movement_tween.is_valid():
-		_movement_tween.kill()
-	
-	_movement_tween = create_tween()
-	_movement_tween.tween_property(self, "position", target, move_time)
-	_movement_tween.finished.connect(_on_movement_tween_finished, CONNECT_ONE_SHOT)
+func move_to(target: Vector2, duration: float = -1.0) -> void:
+	_move.start(position, target, duration if duration > 0.0 else move_time)
+
+
+func _physics_process(delta: float) -> void:
+	if not _move.is_active:
+		return
+
+	_move.tick(delta)
+	position = _move.current()
+
+	if _move.finished():
+		_move.stop()
+		bullet_arrived.emit()
 
 
 func launch() -> void:
@@ -63,11 +71,6 @@ func is_staying() -> bool:
 
 func is_alive() -> bool:
 	return not _is_dead
-
-
-## 完成一次移动（通常是走完半格木筏）时触发
-func _on_movement_tween_finished() -> void:
-	bullet_arrived.emit()
 
 
 ## bullet_data 发生数据更新时触发

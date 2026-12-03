@@ -108,7 +108,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			sprite.state = BulletSprite.State.STAYING
 			new_raft.is_occupied = true
 			
-			await get_tree().create_timer(res.stay_time).timeout
+			await _wait_physics(res.stay_time)
 			
 			if not is_instance_valid(sprite):
 				return
@@ -131,11 +131,22 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 	sprite.die()
 
 
+## 协程函数：按物理帧等待指定秒数
+## get_physics_process_delta_time() 恒为 1/physics_ticks_per_second，递减不会漂移
+func _wait_physics(seconds: float) -> void:
+	var remaining := seconds
+	while remaining > 0.0:
+		await get_tree().physics_frame
+		if not is_instance_valid(self):
+			return
+		remaining -= get_physics_process_delta_time()
+
+
 ## 协程函数
 ## 调用并等待指定 BulletSprite 对象的 move_to 方法
 ## 返回其移动结束时的生死状态
 func _move_sprite_to(sprite: BulletSprite, target: Vector2) -> bool:
-	sprite.move_to(target)
+	sprite.move_to(target, sprite.move_time)
 	await sprite.bullet_arrived
 	return sprite.is_alive()
 
