@@ -35,9 +35,11 @@ func _spawn_bullet_sprite(cell: Vector2i, dir: int, data: BulletData = null) -> 
 	if data == null:
 		data = BulletData.new() 
 	
-	sprite.position = cell_to_world(cell)
 	sprite.bullet_data = data
+	sprite.position = cell_to_world(cell)
+	sprite.current_raft = grid.get(cell)
 	sprite.move_time = bullet_move_time * 0.5	# 移动是按每半个竹筏移动一次
+	
 	add_child(sprite)
 	
 	_run(sprite, data, cell, dir)
@@ -62,6 +64,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		
 		# 2 进入新木筏时
 		sprite.state = BulletSprite.State.ENTERING
+		sprite.current_raft = new_raft
 		# 因为“进入右边的竹筏”等于“从竹筏的左边进入”，为了转化一下参考系对方向取了个反
 		if not new_raft.can_enter(Direction.opposite(dir)):
 			sprite.die()
@@ -76,7 +79,6 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		
 		# 3 到达中心点时
 		sprite.state = BulletSprite.State.PROCESSING
-		sprite.current_raft = new_raft
 		cell = new_cell
 		
 		var res := new_raft.on_bullet_reached_center(data, Direction.opposite(dir))
@@ -88,14 +90,12 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			
 			await get_tree().create_timer(res.stay_time).timeout
 			
-			# 等待期间子弹可能被外部销毁（比如 clear_all_ship_bullets）
 			if not is_instance_valid(sprite):
 				return
 			
 			sprite.state = BulletSprite.State.PROCESSING
 			if is_instance_valid(new_raft):
 				new_raft.is_occupied = false
-			sprite.current_raft = null
 		
 		# 3.5 停留结束后
 		for spawned_bullet in res.spawned_bullets:
