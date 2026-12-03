@@ -29,7 +29,7 @@ func _run() -> void:
 
 func _check(sprite: BulletSprite) -> void:
 	var raft: Raft = sprite.current_raft
-	var raft_name := raft.name if raft != null else "null"
+	var raft_name: String = str(raft.name) if raft != null else "null"
 	print("[测试] 抓住停留中的子弹，占用木筏 = %s" % raft_name)
 
 	# 关键：走 die()，不是直接 queue_free
