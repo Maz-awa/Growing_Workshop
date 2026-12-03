@@ -338,10 +338,11 @@
 
 ### 0.7.7 Core 改为继承 Raft
 
-- [ ] `Core` 改为 `extends Raft`，`_ready()` 里先调 `super()` 完成注册
-- [ ] 新建 `core_config.tres`：`in_ports_mask = 0`（核心不接受子弹进入）、`out_ports_mask = Direction.ALL`（四面发射）
-- [ ] `BulletManager` 的发射源改用 `core.cell`，不再硬编码 `Vector2i.ZERO`
-- [ ] 验收：核心能在 `grid` 里查到，子弹仍然从核心格出发；从外面绕回来的子弹进不了核心
+- [x] `CoreRaft` 改为 `extends Raft`，`_ready()` 里调 `super()` ✅ 2026-12-04
+- [x] 新建 `core_config.tres`：`in_ports_mask = 0`、`out_ports_mask = 15` ✅ 2026-12-04
+- [x] `BulletManager` 的发射源改用 `core.cell` ✅ 2026-12-04
+- [x] 文件与类名从 `Core` 改为 `CoreRaft` ✅ 2026-12-04
+- [ ] 验收：核心能在 `grid` 里查到；绕回来的子弹进不了核心（待跑）
 
 ### 0.7.8 土狼时间（边界容错）
 

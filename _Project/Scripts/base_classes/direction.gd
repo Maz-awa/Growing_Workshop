@@ -20,6 +20,14 @@ const DIRECTIONS := [UP, RIGHT, DOWN, LEFT]
 ## 本质和 DIRECTIONS 没有区别，但为了逻辑上区分一下还是单独分了出来
 const _CW_ORDER := [UP, RIGHT, DOWN, LEFT]
 
+## 单个方向 → 可读名称，供 to_str 使用
+const _DIR_NAMES := {
+	UP: "UP",
+	RIGHT: "RIGHT",
+	DOWN: "DOWN",
+	LEFT: "LEFT",
+}
+
 
 ## 根据第二个 rot 参数，对输入的 dir 进行旋转
 ## 可以通过第三个参数决定旋转的方向，默认为正向旋转（即根据 rot 顺时针旋转）
@@ -75,24 +83,17 @@ static func has(mask: int, dir: int) -> bool:
 
 ## 将 mask 转化成字符串方便阅读
 ## 当然 dir 也是支持的
-## ds叫我写的，我也不知道为什么要写（
+## 输出顺序与 DIRECTIONS 一致，用 " | " 分隔
 static func to_str(mask: int) -> String:
 	if mask == ALL:
 		return "ALL"
-	
-	var ret: String = ""
-	
-	if mask & UP != 0:
-		ret += "UP "
-	if mask & LEFT != 0:
-		ret += "LEFT "
-	if mask & DOWN != 0:
-		ret += "DOWN "
-	if mask & RIGHT != 0:
-		ret += "RIGHT "
-	
-	ret = ret.strip_edges()
-	return ret if ret != "" else "NONE"
+	if mask == NONE:
+		return "NONE"
+
+	var names: PackedStringArray = []
+	for direction in mask_to_dirs(mask):
+		names.append(_DIR_NAMES[direction])
+	return " | ".join(names)
 
 
 ## 将 mask 转化为 dir 的数组
