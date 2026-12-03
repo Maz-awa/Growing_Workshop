@@ -52,6 +52,7 @@ func die() -> void:
 			current_raft.is_occupied = false
 		current_raft = null
 	
+	bullet_arrived.emit()
 	queue_free()
 
 
