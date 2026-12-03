@@ -66,7 +66,8 @@ func _physics_process(_delta: float) -> void:
 
 
 ## 给当前 BulletSprite 宰了
-## 要记得传 DeathCause 的参数，
+## 要记得传 DeathCause 的参数，不然视效会失效
+## （这里其实是一个谐音冷笑话）
 func die(death_cause: DeathCause = DeathCause.UNKNOWN) -> void:
 	if death_cause == DeathCause.UNKNOWN:
 		push_warning("喂喂喂，为什么这里会有一个不知道自己 DeathCause 的 BulletSprite 啊")

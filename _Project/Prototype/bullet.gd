@@ -25,6 +25,12 @@ func _physics_process(delta: float) -> void:
 	position += Vector2.from_angle(angle) * data.move_speed * delta
 
 
+func setup(p_data: BulletData, p_angle: float, p_position: Vector2) -> void:
+	data = p_data
+	angle = p_angle
+	position = p_position
+
+
 func die() -> void:
 	queue_free()
 

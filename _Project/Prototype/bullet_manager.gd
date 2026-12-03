@@ -1,5 +1,5 @@
 class_name BulletManager
-extends Node
+extends Node2D
 
 ## 单个木筏节点的边长
 const CELL_SIZE: float = 124.0
@@ -13,8 +13,10 @@ const BULLET_SPRITE_SCENE := preload("res://_Project/Prototype/bullet_sprite.tsc
 ## 真实子弹的场景文件
 const BULLET_SCENE = preload("res://_Project/Prototype/bullet.tscn")
 
-
+## 核心木筏节点
 @export var core: CoreRaft
+## 世界层节点，用于挂载真实子弹或者别的船外的东西
+@export var world_node: Node2D
 
 ## 子弹移动一个木筏距离需要的时间
 var bullet_move_time := 1.0
@@ -28,8 +30,18 @@ func _ready() -> void:
 
 func clear_all_ship_bullets() -> void:
 	for sprite: BulletSprite in get_tree().get_nodes_in_group(&"ship_bullet"):
-		if sprite is BulletSprite:
-			sprite.die(BulletSprite.DeathCause.CLEARED)
+		if sprite is not BulletSprite:
+			continue
+		
+		sprite.die(BulletSprite.DeathCause.CLEARED)
+
+
+func clear_all_world_bullets() -> void:
+	for bullet: Bullet in get_tree().get_nodes_in_group(&"world_bullet"):
+		if bullet is not Bullet:
+			continue
+		
+		bullet.die()
 
 
 func cell_to_world(cell: Vector2i) -> Vector2:
@@ -88,15 +100,12 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		if new_raft.is_occupied:
 			# 2.25 等待木筏释放
 			sprite.state = BulletSprite.State.WAITING
-			var t_wait := Time.get_ticks_usec()
 
 			if not await _wait_for_center_free(sprite, new_raft):
-				print("[等] 超时，耗时 %.2fms" % [(Time.get_ticks_usec() - t_wait) / 1000.0])
 				if is_instance_valid(sprite):
 					sprite.die(BulletSprite.DeathCause.OCCUPIED)
 				return
 
-			print("[等] 放行，耗时 %.2fms" % [(Time.get_ticks_usec() - t_wait) / 1000.0])
 			sprite.state = BulletSprite.State.ENTERING
 		
 		# 2.5 进入新木筏
@@ -113,10 +122,8 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			# 3.25 在中心停留时
 			sprite.state = BulletSprite.State.STAYING
 			new_raft.is_occupied = true
-			var t_stay := Time.get_ticks_usec()
 
 			await _wait_physics(res.stay_time)
-			print("[停] 停留 %.2fms（配置 %.2fs）" % [(Time.get_ticks_usec() - t_stay) / 1000.0, res.stay_time])
 			
 			if not is_instance_valid(sprite):
 				return
@@ -192,8 +199,15 @@ func _wait_for_center_free(sprite: BulletSprite, raft: Raft) -> bool:
 
 
 ## 将真的子弹发射出去
-func _launch(sprite: BulletSprite, _cell: Vector2i, _dir: int) -> void:
-	# 这里之后应该有一段生成子弹的代码
+func _launch(sprite: BulletSprite, _cell: Vector2i, dir: int) -> void:
+	var bullet := BULLET_SCENE.instantiate() as Bullet
+	bullet.setup(sprite.bullet_data, Direction.dir_to_angle(dir), sprite.position)
+	
+	bullet.add_to_group(&"world_bullet")
+	
+	var parent := world_node if world_node != null else get_tree().current_scene
+	parent.add_child(bullet)
+	
 	sprite.die(BulletSprite.DeathCause.LAUNCHED)
 
 

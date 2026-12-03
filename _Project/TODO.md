@@ -370,34 +370,37 @@
 
 ## 阶段 0.8 · 战斗闭环
 
-> 原型目前只能“子弹在船内走”，没有“打出去”。这一阶段补最小可玩循环：发射 → 命中 → 敌人扣血。
-> 木筏数据驱动改造顺延到本阶段之后。
+> 已跑通：船内子弹 → 飞出 → 命中敌人 → 扣血消失。
 
 ### 0.8.1 真实子弹 Bullet
 
-- [ ] 新建 `bullet.tscn`：`Area2D` + `CollisionShape2D`（`CircleShape2D`，radius 6）+ `Sprite2D`
-- [ ] `BulletData` 加 `speed: float = 900.0`（飞行速度属于配置，不属于运行时状态）
-- [ ] `bullet.gd`：用 `angle: float`（弧度）表示飞行方向，`_physics_process` 里 `position += Vector2.from_angle(angle) * data.speed * delta`
-- [ ] **持有碰撞形状引用**：`@onready var hit_shape: CollisionShape2D = $CollisionShape2D`，供修改碰撞箱的 buff 使用
-- [ ] `body_entered` 里判断 `body is Enemy`，调 `take_damage` 后 `queue_free`
+- [x] 新建 `bullet.tscn`：`Area2D` + `CollisionShape2D`（`CircleShape2D`）+ `Sprite2D` ✅ 2026-12-04
+- [x] `BulletData.move_speed: float = 900.0` ✅ 2026-12-04
+- [x] `bullet.gd`：`angle: float`（弧度）+ `_physics_process` 直线飞行 ✅ 2026-12-04
+- [x] 持有 `hit_shape: CollisionShape2D` 引用，供碰撞箱 buff 使用 ✅ 2026-12-04
+- [x] 命中检测用 **`area_entered`**（`Enemy` 也是 `Area2D`，`body_entered` 不会触发）✅ 2026-12-04
 
 ### 0.8.2 敌人 Enemy
 
-- [ ] 新建 `enemy.tscn`：`CharacterBody2D` + `CollisionShape2D` + `Sprite2D`
-- [ ] `enemy.gd`：`hp: float`、`take_damage(amount: float)`、死亡 `queue_free`
-- [ ] 临时移动逻辑：朝船体缓慢前进
+- [x] 新建 `enemy.tscn`：`Area2D` + `CollisionShape2D` + `Sprite2D` ✅ 2026-12-04
+- [x] `enemy.gd`：`hp`、`take_damage`、`die` ✅ 2026-12-04
+- [ ] 临时移动逻辑：朝船体缓慢前进（暂时不需要，敌人静止也能测）
 
 ### 0.8.3 发射接驳
 
-- [ ] `Direction` 加 `dir_to_angle(dir: int) -> float`
-- [ ] `BulletManager._launch`：`BULLET_SCENE.instantiate()`，传 `data`、`angle`、`position`
-- [ ] **不要 `duplicate()`**：船内子弹即将销毁，数据直接交接
+- [x] `Direction.dir_to_angle(dir)` ✅ 2026-12-04
+- [x] `BulletManager._launch` 生成真实子弹 ✅ 2026-12-04
+- [x] `BulletManager` 改为 `Node2D`，船内子弹有明确坐标系 ✅ 2026-12-04
+- [x] 真实子弹挂到 `world_node`（世界层），不挂在船体下 ✅ 2026-12-04
+- [x] `world_node` 为空时兜底 `get_tree().current_scene` ✅ 2026-12-04
+- [x] 真实子弹加入 `world_bullet` 组，`clear_all_world_bullets()` 统一清理 ✅ 2026-12-04
+- [x] 数据直接交接，不 `duplicate()` ✅ 2026-12-04
 
 ### 0.8.4 验收
 
-- [ ] 子弹从船体边缘飞出并直线飞行
-- [ ] 撞到敌人后敌人扣血、死亡消失
-- [ ] `body_entered` 不触发时检查三件事：`Bullet` 是 `Area2D`、`Enemy` 是 `CharacterBody2D`、碰撞层/掩码没有互相排除
+- [x] 子弹从船体边缘飞出并直线飞行 ✅ 2026-12-04
+- [x] 撞到敌人后敌人扣血、死亡消失 ✅ 2026-12-04
+- [x] `area_entered` 正常触发 ✅ 2026-12-04
 
 ---
 
