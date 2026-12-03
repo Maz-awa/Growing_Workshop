@@ -85,12 +85,15 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		if new_raft.is_occupied:
 			# 2.25 等待木筏释放
 			sprite.state = BulletSprite.State.WAITING
-			
+			var t_wait := Time.get_ticks_usec()
+
 			if not await _wait_for_center_free(sprite, new_raft):
+				print("[等] 超时，耗时 %.2fms" % [(Time.get_ticks_usec() - t_wait) / 1000.0])
 				if is_instance_valid(sprite):
 					sprite.die()
 				return
-			
+
+			print("[等] 放行，耗时 %.2fms" % [(Time.get_ticks_usec() - t_wait) / 1000.0])
 			sprite.state = BulletSprite.State.ENTERING
 		
 		# 2.5 进入新木筏
@@ -107,8 +110,10 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			# 3.25 在中心停留时
 			sprite.state = BulletSprite.State.STAYING
 			new_raft.is_occupied = true
-			
+			var t_stay := Time.get_ticks_usec()
+
 			await _wait_physics(res.stay_time)
+			print("[停] 停留 %.2fms（配置 %.2fs）" % [(Time.get_ticks_usec() - t_stay) / 1000.0, res.stay_time])
 			
 			if not is_instance_valid(sprite):
 				return
