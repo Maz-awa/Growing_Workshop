@@ -3,9 +3,10 @@ extends Node
 
 ## 单个木筏节点的边长
 const CELL_SIZE: float = 124.0
-## 前方木筏被占用时子弹的最长等待时间
+## 前方木筏被占用时子弹的最长等待帧数（约 0.08s @ 60Hz）
+## 用整数帧而不是秒，避免浮点累加误差
 ## 不要问我为什么名字是土狼时间，问就是之前跟着平台跳跃教程搞得我路径依赖了
-const COYOTE_TIME: float = 0.08
+const COYOTE_FRAMES: int = 5
 ## 子弹最多允许经过的木筏数
 const MAX_STEPS: int = 8
 ## 船内子弹的场景文件
@@ -136,15 +137,14 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 	sprite.die()
 
 
-## 协程函数：按物理帧等待指定秒数
-## get_physics_process_delta_time() 恒为 1/physics_ticks_per_second，递减不会漂移
-func _wait_physics(seconds: float) -> void:
-	var remaining := seconds
-	while remaining > 0.0:
+## 协程函数：按物理帧等待指定时长
+## duration 换算成整数帧（四舍五入），不会因为浮点累加多跑一帧
+func _wait_physics(duration: float) -> void:
+	var frames := maxi(int(round(duration * Engine.physics_ticks_per_second)), 1)
+	for i in frames:
 		await get_tree().physics_frame
 		if not is_instance_valid(self):
 			return
-		remaining -= get_physics_process_delta_time()
 
 
 ## 协程函数
@@ -160,9 +160,9 @@ func _move_sprite_to(sprite: BulletSprite, target: Vector2) -> bool:
 ## 在木筏进入处等待木筏释放
 ## 返回狼跳时间结束前是否被放入
 func _wait_for_center_free(sprite: BulletSprite, raft: Raft) -> bool:
-	var coyote_timer: float = 0.0
+	var elapsed_frames := 0
 	
-	while coyote_timer < COYOTE_TIME and raft.is_occupied:
+	while elapsed_frames < COYOTE_FRAMES and raft.is_occupied:
 		await get_tree().physics_frame
 		
 		# 如果 sprite 似了
@@ -172,7 +172,7 @@ func _wait_for_center_free(sprite: BulletSprite, raft: Raft) -> bool:
 		if not is_instance_valid(raft):
 			return false
 		
-		coyote_timer += get_physics_process_delta_time()
+		elapsed_frames += 1
 	
 	# 如果 sprite 似了
 	if not is_instance_valid(sprite) or not sprite.is_alive():

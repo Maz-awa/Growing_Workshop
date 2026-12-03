@@ -37,11 +37,11 @@ func move_to(target: Vector2, duration: float = -1.0) -> void:
 
 ## 主要用于更新移动数据
 ## 后续会把这坨东西连到 _process 里并进行优化，但现在就先这样吧
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if not _current_move_state.is_active:
 		return
 
-	_current_move_state.tick(delta)
+	_current_move_state.tick()
 	position = _current_move_state.get_current_position()
 
 	if _current_move_state.is_finished():
