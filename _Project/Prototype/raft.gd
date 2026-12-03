@@ -46,12 +46,6 @@ func on_bullet_reached_center(data: BulletData, in_dir: int) -> BulletCenterResu
 	return res
 
 
-## 获得考虑了木筏旋转的端口 mask
-## 我只是觉得这么封装一下很好看而已（
-func _get_world_ports(ports_mask: int) -> int:
-	return Direction.mask_rotate(ports_mask, raft_rot)
-
-
 ## 在 on_bullet_reached_center 内部被调用
 ## 此函数内的所有涉及的 dir 均为相对木筏的输入方向
 ## 子类可以通过覆写此函数、更改返回的 BulletCenterResult 属性更改木筏对子弹的行为
@@ -66,9 +60,18 @@ func _handle_bullet(data:BulletData, in_dir: int) -> BulletCenterResult:
 
 ## 根据木筏的 config 数据配置子弹的 data 数据，并更改 res 的信息
 ## 如果要覆写此函数，最好在开头调用 super 配置一下默认数据，不然bro鱼脑发力少写东西就老实了
-func _apply_bullet_config(_data: BulletData, res: BulletCenterResult) -> void:
+func _apply_bullet_config(data: BulletData, res: BulletCenterResult) -> void:
 	res.stay_time = config.stay_time
 	res.out_dir = _resolve_out_dir()
+	
+	for buff in config.buffs:
+		data.buffs.append(buff.duplicate(true))
+
+
+## 根据特殊逻辑配置子弹的 data 数据，并更改 res 的信息
+## 子类木筏的特殊行为代码就在这里覆写
+func _apply_bullet_special(_data: BulletData, _res: BulletCenterResult, _in_dir: int) -> void:
+	pass
 
 
 # ↓ 这玩意是ai写的 ↓
@@ -95,7 +98,7 @@ func _resolve_out_dir() -> int:
 	return fallback
 
 
-## 根据特殊逻辑配置子弹的 data 数据，并更改 res 的信息
-## 子类木筏的特殊行为代码就在这里覆写
-func _apply_bullet_special(_data: BulletData, _res: BulletCenterResult, _in_dir: int) -> void:
-	pass
+## 获得考虑了木筏旋转的端口 mask
+## 我只是觉得这么封装一下很好看而已（
+func _get_world_ports(ports_mask: int) -> int:
+	return Direction.mask_rotate(ports_mask, raft_rot)

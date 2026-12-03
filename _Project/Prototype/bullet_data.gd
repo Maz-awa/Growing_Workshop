@@ -10,9 +10,20 @@ enum Factions {
 	ENEMY,
 }
 
-@export var damage: int = DEFAULT_DAMAGE:
-	set(v):
-		damage = v
-		data_changed.emit()
-		
+#@export var damage: int = DEFAULT_DAMAGE:
+	#set(v):
+		#damage = v
+		#data_changed.emit()
+
+## 子弹的基础攻击力，仅在子弹创建时更改，后续只读
+@export var base_damage: float = 1.0
+## 子弹所挂载的 buff 列表
+@export var buffs: Array[BulletBuff] = []
+## 子弹阵营
 @export var faction: Factions = Factions.PLAYER
+
+
+## 获得考虑了 buff 影响的最终伤害
+func get_damage() -> float:
+	# 占个位先，后面再写
+	return base_damage

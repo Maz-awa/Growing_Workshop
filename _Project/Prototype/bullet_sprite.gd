@@ -50,7 +50,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func launch() -> void:
-	print("Bullet launch! Damage is: %s" % bullet_data.damage)
+	print("Bullet launch! Damage = %.1f, Buffs = %d" % [bullet_data.get_damage(), bullet_data.buffs.size()])
 	die()
 
 
@@ -79,4 +79,4 @@ func is_alive() -> bool:
 ## bullet_data 发生数据更新时触发
 ## 用于更新子弹的绘制表现
 func _on_data_changed() -> void:
-	modulate = Color.RED if bullet_data.damage > 1 else Color.WHITE
+	modulate = Color.RED if bullet_data.get_damage() > 1.0 else Color.WHITE

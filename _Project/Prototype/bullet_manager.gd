@@ -125,7 +125,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		# 3.5 停留结束后
 		for spawned_bullet in res.spawned_bullets:
 			if new_raft.can_exit(spawned_bullet.dir):
-				_spawn_bullet_sprite(cell, spawned_bullet.dir, spawned_bullet.data if spawned_bullet.data else data.duplicate())
+				_spawn_bullet_sprite(cell, spawned_bullet.dir, spawned_bullet.data if spawned_bullet.data else data.duplicate(true))
 		
 		if not res.is_passable:
 			sprite.die()
