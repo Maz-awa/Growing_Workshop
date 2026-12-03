@@ -8,6 +8,7 @@ signal bullet_arrived
 ## 舱内子弹的当前状态
 ## 因为只会用于外部获取状态，不参与行为，就直接用枚举标了
 enum State {
+	WAITING,	# 等待进入木筏，仅用于狼跳时间容错
 	ENTERING,	# 正在进入木筏
 	PROCESSING,	# 正在木筏中央处理逻辑 
 	STAYING,	# 正在木筏中央停留
