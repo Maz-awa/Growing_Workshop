@@ -7,7 +7,7 @@
 [ext_resource type="Script" uid="uid://gy0mpu0t7tm1" path="res://_Project/Prototype/bullet_manager.gd" id="3_ld1w1"]
 [ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/Prototype/bullet_buff.gd" id="4_v0gqg"]
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/Prototype/raft_config.gd" id="5_jedh5"]
-[ext_resource type="Script" path="res://_Project/Prototype/test_clear.gd" id="6_test"]
+[ext_resource type="Script" uid="uid://dg0c50m6pspps" path="res://_Project/Prototype/test_clear.gd" id="6_test"]
 
 [sub_resource type="Resource" id="Resource_k8twi"]
 script = ExtResource("5_jedh5")

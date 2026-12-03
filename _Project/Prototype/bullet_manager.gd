@@ -76,6 +76,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		
 		# 3 到达中心点时
 		sprite.state = BulletSprite.State.PROCESSING
+		sprite.current_raft = new_raft
 		cell = new_cell
 		
 		var res := new_raft.on_bullet_reached_center(data, Direction.opposite(dir))
@@ -89,6 +90,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			
 			sprite.state = BulletSprite.State.PROCESSING
 			new_raft.is_occupied = false
+			sprite.current_raft = null
 		
 		# 3.5 停留结束后
 		for spawned_bullet in res.spawned_bullets:
