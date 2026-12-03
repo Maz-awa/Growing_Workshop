@@ -1,5 +1,5 @@
 class_name BulletSprite
-extends Node2D
+extends Sprite2D
 
 signal bullet_arrived
 
