@@ -88,8 +88,13 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			
 			await get_tree().create_timer(res.stay_time).timeout
 			
+			# 等待期间子弹可能被外部销毁（比如 clear_all_ship_bullets）
+			if not is_instance_valid(sprite):
+				return
+			
 			sprite.state = BulletSprite.State.PROCESSING
-			new_raft.is_occupied = false
+			if is_instance_valid(new_raft):
+				new_raft.is_occupied = false
 			sprite.current_raft = null
 		
 		# 3.5 停留结束后
