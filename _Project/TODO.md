@@ -560,3 +560,4 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 - [ ] `N-06` 物理层是否需要命名分层（现在全部 layer 1）
 - [ ] `N-07` 是否给接龙后一棒留一个可玩的新机制
 - [ ] `N-08` 边类型（`ESideType`）是否只保留 normal/glue 两态？若以后要加锁定/传送/单向边，`glue_mask` 方案必须退回 `Array[ESideType]`
+- [ ] `N-09` `out_dir` 在 Inspector 里的合法性约束：可用 `_validate_property()` 按 `out_ports_mask` 动态生成下拉，配合 `_get_configuration_warnings()` 兜底。**低优先级**——运行时已经有 `assert`，编辑器体验可以后补
