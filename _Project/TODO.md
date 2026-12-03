@@ -561,3 +561,4 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 - [ ] `N-07` 是否给接龙后一棒留一个可玩的新机制
 - [ ] `N-08` 边类型（`ESideType`）是否只保留 normal/glue 两态？若以后要加锁定/传送/单向边，`glue_mask` 方案必须退回 `Array[ESideType]`
 - [ ] `N-09` `out_dir` 在 Inspector 里的合法性约束：可用 `_validate_property()` 按 `out_ports_mask` 动态生成下拉，配合 `_get_configuration_warnings()` 兜底。**低优先级**——运行时已经有 `assert`，编辑器体验可以后补
+- [ ] `N-10` 船体结构从 `BulletManager` 剥离：之后把 `grid` 移到独立的 `ShipGrid`（或 `Boat` 聚合根），`BulletManager` 只依赖最小接口。**推荐依赖 `ShipGrid` 而不是 `Boat`**，避免 `Boat` 变上帝对象；`Boat` 若要通知发射，用信号而不是持有 `BulletManager`，否则两个 `class_name` 互相引用会循环。原型阶段先把 `grid.get()` 收成一个 `get_raft()` 方法即可

@@ -63,7 +63,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		# 2 进入新木筏时
 		sprite.state = BulletSprite.State.ENTERING
 		# 因为“进入右边的竹筏”等于“从竹筏的左边进入”，为了转化一下参考系对方向取了个反
-		if not next_raft.has_port(Direction.opposite(dir)):
+		if not next_raft.can_enter(Direction.opposite(dir)):
 			sprite.die()
 			return
 		
@@ -77,12 +77,15 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		
 		var res := next_raft.on_bullet_reached_center(data, Direction.opposite(dir))
 		
+		# 3.25 （可能的）在中心停留时
 		if res.stay_time > 0.0:
 			sprite.state = BulletSprite.State.STAYING
 			await get_tree().create_timer(res.stay_time).timeout
+			sprite.state = BulletSprite.State.PROCESSING
 		
+		# 3.5 停留结束后
 		for spawned_bullet in res.spawned_bullets:
-			if next_raft.has_port(spawned_bullet.dir):
+			if next_raft.can_exit(spawned_bullet.dir):
 				_spawn_bullet_sprite(cell, spawned_bullet.dir, spawned_bullet.data if spawned_bullet.data else data.duplicate())
 		
 		if not res.is_passable:

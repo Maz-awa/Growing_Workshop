@@ -1,5 +1,7 @@
 class_name BulletCenterResult
 extends RefCounted
+## 木筏接受子弹后需要告诉 BulletManager 的信息
+
 
 ## 原子弹是否可继续传递
 var is_passable: bool = true

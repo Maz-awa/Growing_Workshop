@@ -3,6 +3,6 @@ extends Raft
 
 const DAMAGE_ADD := 1
 
-func _handle_bullet(data: BulletData, in_dir: int) -> BulletCenterResult:
+func _apply_bullet_config(data: BulletData, res: BulletCenterResult) -> void:
+	super(data, res)
 	data.damage += DAMAGE_ADD
-	return super(data, in_dir)

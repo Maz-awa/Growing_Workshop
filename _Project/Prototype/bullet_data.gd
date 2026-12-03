@@ -14,4 +14,5 @@ enum Factions {
 	set(v):
 		damage = v
 		data_changed.emit()
+		
 @export var faction: Factions = Factions.PLAYER

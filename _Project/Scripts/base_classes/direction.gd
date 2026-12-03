@@ -1,9 +1,10 @@
 class_name Direction
 extends RefCounted
 ## 处理以“位掩码”为格式的int类型方向数值，仅作为工具类使用
-## 具体的: 0001 => UP, 0010 => LEFT, 0100 => DOWN, 1000 => RIGHT
+## 具体的: 0001 => UP, 0010 => RIGHT, 0100 => DOWN, 1000 => LEFT
 ## 叠加旋转时，会将 UP 视作零方向进行计算
 ## 我们约定：普通的单一方向使用 dir 称呼；表示旋转的单一方向使用 rot 称呼；拥有多个方向的位掩码用 mask称呼
+## 一般认为，以 mask 作为输入的函数可以向下兼容 dir 或 rot 作为参数
 
 ## 基本的方向常量
 const UP: int = 1
