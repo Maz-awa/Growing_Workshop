@@ -22,7 +22,7 @@ var current_raft: Raft
 
 var bullet_data: BulletData
 
-var _move := MoveState.new()
+var _current_move_state := MoveState.new()
 
 
 func _ready() -> void:
@@ -30,19 +30,22 @@ func _ready() -> void:
 		bullet_data.data_changed.connect(_on_data_changed)
 
 
+## 根据参数开始一次新的 MoveState 移动
 func move_to(target: Vector2, duration: float = -1.0) -> void:
-	_move.start(position, target, duration if duration > 0.0 else move_time)
+	_current_move_state.start(position, target, duration if duration > 0.0 else move_time)
 
 
+## 主要用于更新移动数据
+## 后续会把这坨东西连到 _process 里并进行优化，但现在就先这样吧
 func _physics_process(delta: float) -> void:
-	if not _move.is_active:
+	if not _current_move_state.is_active:
 		return
 
-	_move.tick(delta)
-	position = _move.current()
+	_current_move_state.tick(delta)
+	position = _current_move_state.get_current_position()
 
-	if _move.finished():
-		_move.stop()
+	if _current_move_state.is_finished():
+		_current_move_state.stop()
 		bullet_arrived.emit()
 
 
