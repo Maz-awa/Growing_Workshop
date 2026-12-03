@@ -19,7 +19,8 @@ func _ready() -> void:
 
 func clear_all_ship_bullets() -> void:
 	for sprite: BulletSprite in get_tree().get_nodes_in_group(&"ship_bullet"):
-		sprite.die()
+		if sprite is BulletSprite:
+			sprite.die()
 
 
 func cell_to_world(cell: Vector2i) -> Vector2:

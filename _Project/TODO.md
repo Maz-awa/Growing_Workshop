@@ -293,11 +293,11 @@
 
 ### 0.7.3 die() 唤醒 + 全局清理
 
-- [ ] `BulletSprite.die()`：置 `_dead` → emit `bullet_arrived` → `queue_free`
-- [ ] `_run` 每个 await 后检查 `sprite.is_alive()`（等待 timer 后也要查）
-- [ ] 子弹加入 `ship_bullet` 组
-- [ ] `clear_all_ship_bullets()`：遍历组调 `die()`
-- [ ] 场景切换前调用
+- [x] `BulletSprite.die()`：置 `_is_dead` → emit `bullet_arrived` → `queue_free` ✅ 2026-12-03
+- [x] `_move_sprite_to()` 封装"移动 + await + `is_alive` 检查" ✅ 2026-12-03
+- [x] 子弹加入 `ship_bullet` 组 ✅ 2026-12-03
+- [x] `clear_all_ship_bullets()`：遍历组调 `die()`，带 `is BulletSprite` 防御 ✅ 2026-12-03
+- [x] 验收通过：停留中调用清理 → 不报错、`is_occupied` 归零、无残留子弹 ✅ 2026-12-03
 
 ### 0.7.4 木筏配置化 + 伤害组件
 
