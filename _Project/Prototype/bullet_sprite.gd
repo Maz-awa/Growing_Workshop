@@ -16,9 +16,9 @@ enum State {
 
 var move_time: float = 1.0
 var state: State = State.LEAVING	# 因为最开始是从核心木筏发射出去
+var current_raft: Raft
 
 var _movement_tween: Tween
-
 var bullet_data: BulletData
 
 

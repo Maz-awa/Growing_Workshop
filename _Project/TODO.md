@@ -283,11 +283,13 @@
 ### 0.7.2 中心占用与进入冲突
 
 - [ ] `Raft` 加运行时字段 `is_occupied: bool = false`（**不 `@export`**，纯运行时状态）
+- [ ] `BulletSprite` 加 `_dead: bool` + `is_alive()`，让 `die()` **幂等**
 - [ ] `BulletSprite` 加 `occupying_raft: Raft`，`die()` 里检查 `is_instance_valid` 后释放占用
 - [ ] 进入检查：`next_raft.is_occupied` 为真 → 当前子弹在交界处销毁
 - [ ] 停留开始时占用、停留结束时释放；`PROCESSING` 期间不占用（同步代码，不会冲突）
 - [ ] **占用状态跟着木筏走，manager 不维护额外字典**；将来 `ShipGrid` 接管后只需 `get_raft(cell)`
 - [ ] 关键：子弹在停留期间被外部清理时，`die()` 必须把 `is_occupied` 置回 false，否则木筏会被永久占用
+- [ ] 注意：此时 `die()` **先不发 `bullet_arrived`**，协程唤醒留给 `0.7.3`
 
 ### 0.7.3 die() 唤醒 + 全局清理
 

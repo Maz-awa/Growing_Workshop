@@ -12,6 +12,9 @@ const DEFAULT_CONFIG := preload("res://_Project/Prototype/basic_raft_config.tres
 ## 木筏朝向，UP 视作未旋转方向
 @export_enum("UP:1", "RIGHT:2", "DOWN:4", "LEFT:8") var raft_rot: int = Direction.UP
 
+## 是否被子弹占用
+var is_occupied: bool = false
+
 
 func _ready() -> void:
 	if config == null:
