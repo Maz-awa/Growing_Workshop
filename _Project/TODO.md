@@ -368,6 +368,39 @@
 
 ---
 
+## 阶段 0.8 · 战斗闭环
+
+> 原型目前只能“子弹在船内走”，没有“打出去”。这一阶段补最小可玩循环：发射 → 命中 → 敌人扣血。
+> 木筏数据驱动改造顺延到本阶段之后。
+
+### 0.8.1 真实子弹 Bullet
+
+- [ ] 新建 `bullet.tscn`：`Area2D` + `CollisionShape2D`（`CircleShape2D`，radius 6）+ `Sprite2D`
+- [ ] `BulletData` 加 `speed: float = 900.0`（飞行速度属于配置，不属于运行时状态）
+- [ ] `bullet.gd`：用 `angle: float`（弧度）表示飞行方向，`_physics_process` 里 `position += Vector2.from_angle(angle) * data.speed * delta`
+- [ ] **持有碰撞形状引用**：`@onready var hit_shape: CollisionShape2D = $CollisionShape2D`，供修改碰撞箱的 buff 使用
+- [ ] `body_entered` 里判断 `body is Enemy`，调 `take_damage` 后 `queue_free`
+
+### 0.8.2 敌人 Enemy
+
+- [ ] 新建 `enemy.tscn`：`CharacterBody2D` + `CollisionShape2D` + `Sprite2D`
+- [ ] `enemy.gd`：`hp: float`、`take_damage(amount: float)`、死亡 `queue_free`
+- [ ] 临时移动逻辑：朝船体缓慢前进
+
+### 0.8.3 发射接驳
+
+- [ ] `Direction` 加 `dir_to_angle(dir: int) -> float`
+- [ ] `BulletManager._launch`：`BULLET_SCENE.instantiate()`，传 `data`、`angle`、`position`
+- [ ] **不要 `duplicate()`**：船内子弹即将销毁，数据直接交接
+
+### 0.8.4 验收
+
+- [ ] 子弹从船体边缘飞出并直线飞行
+- [ ] 撞到敌人后敌人扣血、死亡消失
+- [ ] `body_entered` 不触发时检查三件事：`Bullet` 是 `Area2D`、`Enemy` 是 `CharacterBody2D`、碰撞层/掩码没有互相排除
+
+---
+
 ## 阶段 1 · 类型地基
 
 > **依赖**：无 ｜ **产物**：`Scripts/Core/`（或现有 `Scripts/Base`）下一组 `.gd`

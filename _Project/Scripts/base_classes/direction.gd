@@ -81,6 +81,7 @@ static func has(mask: int, dir: int) -> bool:
 	return mask & dir != 0
 
 
+# 这玩意 ai 写的，我也不知道运行逻辑
 ## 将 mask 转化成字符串方便阅读
 ## 当然 dir 也是支持的
 ## 输出顺序与 DIRECTIONS 一致，用 " | " 分隔
