@@ -195,5 +195,5 @@ func _launch(sprite: BulletSprite, _cell: Vector2i, _dir: int) -> void:
 
 
 func _on_core_fired(dir: int) -> void:
-	_spawn_bullet_sprite(Vector2i.ZERO, dir)
+	_spawn_bullet_sprite(core.cell, dir)
 	
