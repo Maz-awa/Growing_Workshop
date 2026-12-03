@@ -14,6 +14,7 @@ const CELL_SIZE := 124
 @export_enum("UP:1", "RIGHT:2", "DOWN:4", "LEFT:8") var out_dir: int = Direction.UP
 
 
+
 func _ready() -> void:
 	position = Vector2(cell) * CELL_SIZE
 	add_to_group(&"raft")
@@ -48,6 +49,9 @@ func _get_world_ports() -> int:
 ## 子类可以通过覆写此函数、更改返回的 BulletCenterResult 属性更改木筏对子弹的行为
 func _handle_bullet(_data:BulletData, _in_dir: int) -> BulletCenterResult:
 	var res := BulletCenterResult.new()
+	
+	res.stay_time = 1.0
 	res.out_dir = out_dir
 	assert(has_port(Direction.dir_rotate(out_dir, raft_rot)), "木筏 %s 的出口没有对应端口" % name)
+	
 	return res

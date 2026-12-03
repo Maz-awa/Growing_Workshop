@@ -3,6 +3,8 @@ extends RefCounted
 
 ## 原子弹是否可继续传递
 var is_passable: bool = true
+## 原子弹在木筏中央的停留时间
+var stay_time: float = 0.0
 ## 原子弹的出口方向
 var out_dir: int = Direction.NONE
 ## 额外生成的子弹的数组

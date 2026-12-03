@@ -50,6 +50,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		var offset := Direction.dir_to_vec2(dir) * CELL_SIZE
 		
 		# 1 离开旧木筏
+		sprite.state = BulletSprite.State.LEAVING
 		sprite.move_to(cell_to_world(cell) + offset * 0.5)
 		await sprite.bullet_arrived
 		
@@ -60,6 +61,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			return
 		
 		# 2 进入新木筏时
+		sprite.state = BulletSprite.State.ENTERING
 		# 因为“进入右边的竹筏”等于“从竹筏的左边进入”，为了转化一下参考系对方向取了个反
 		if not next_raft.has_port(Direction.opposite(dir)):
 			sprite.die()
@@ -70,9 +72,15 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		await sprite.bullet_arrived
 		
 		# 3 到达中心点时
+		sprite.state = BulletSprite.State.PROCESSING
 		cell = next_cell
 		
 		var res := next_raft.on_bullet_reached_center(data, Direction.opposite(dir))
+		
+		if res.stay_time > 0.0:
+			sprite.state = BulletSprite.State.STAYING
+			await get_tree().create_timer(res.stay_time).timeout
+		
 		for spawned_bullet in res.spawned_bullets:
 			if next_raft.has_port(spawned_bullet.dir):
 				_spawn_bullet_sprite(cell, spawned_bullet.dir, spawned_bullet.data if spawned_bullet.data else data.duplicate())

@@ -271,7 +271,7 @@
 
 > **目标**：把「子弹状态」「伤害组件」「可换贴图的子弹场景」落到原型里
 > **依赖**：阶段 0.6 完成 ｜ **产物**：仍在 `_Project/Prototype/`，不碰正式项目
-> **顺序**：`0.7.5`（场景化）→ `0.7.1`（状态）→ `0.7.6`（停留）→ `0.7.2`（中心占用）→ `0.7.3`（清理）→ `0.7.4`（伤害组件）。先换掉画圆；**停留要早于中心占用**，否则 `0.7.2` 没有 `STAYING` 状态可测。
+> **顺序**：`0.7.5`（场景化）→ `0.7.1`（状态）→ `0.7.4a`（木筏配置化）→ `0.7.6`（停留）→ `0.7.2`（中心占用）→ `0.7.3`（清理）→ `0.7.4b`（伤害组件）。先换掉画圆；**配置化要早于停留**，否则 `stay_time` 要写两遍；**停留要早于中心占用**，否则 `0.7.2` 没有 `STAYING` 状态可测。
 
 ### 0.7.1 子弹状态枚举
 
@@ -295,13 +295,25 @@
 - [ ] `clear_all_ship_bullets()`：遍历组调 `die()`
 - [ ] 场景切换前调用
 
-### 0.7.4 伤害组件化（白值固定 + modifier）
+### 0.7.4 木筏配置化 + 伤害组件
+
+**前半：配置化（先做）**
+
+- [ ] 新建 `RaftConfig`（`Resource`）：`in_ports_mask` / `out_ports_mask` / `out_dir` / `buffs` / `stay_time`
+- [ ] 新建 `BulletBuff`（`Resource`）：先只占个类型，内部待定
+- [ ] `Raft` 改为持有 `config: RaftConfig`；**`raft_rot` 留在节点上**（玩家行为，不属于数据配置）
+- [ ] 端口拆成 `can_enter()` / `can_exit()`，两者都是本地方向，查询时按 `raft_rot` 换算
+- [ ] `_apply_config(data, res)`：可覆写，负责把 `config.buffs` 挂到 `data.buffs`、写入 `stay_time` / `out_dir`
+- [ ] `_apply_special(data, in_dir, res)`：可覆写，基类空实现；分裂这类行为放这里
+- [ ] 端口语义：同一个方向两个 mask 都勾 = 可进可出，和现有行为一致
+- [ ] `out_dir` 必须在 `out_ports_mask` 内，否则 assert
+
+**后半：伤害组件（最后做）**
 
 - [ ] `BulletData.base_damage` 只在创建时定，之后只读
-- [ ] 新增 `BulletModifier`（`Resource`）：`kind`（ADD / MUL / 特殊）、`value`、`tag`
-- [ ] `BulletData.modifiers: Array[BulletModifier]`
-- [ ] `BulletData.get_damage() -> float`：先加算、再按 tag 分乘区
-- [ ] **复制子弹必须 `duplicate(true)` 深拷贝 modifiers**（浅拷贝会共享同一批对象）
+- [ ] `BulletData.buffs: Array[BulletBuff]`，`get_damage()` 先只返回 `base_damage`
+- [ ] buff 内部实现待定（加成 / 乘算 / 特殊效果）
+- [ ] **复制子弹必须 `duplicate(true)` 深拷贝 buff**（浅拷贝会共享同一批对象）
 
 ### 0.7.5 BulletSprite 场景化
 
@@ -314,6 +326,7 @@
 ### 0.7.6 停留（stay_time）
 
 - [ ] `BulletCenterResult` 加 `stay_time: float = 0.0`
+- [ ] `RaftConfig.stay_time` 经 `_apply_config` 写入 `res.stay_time`
 - [ ] manager 在中心阶段 `await create_timer(stay_time).timeout`
 - [ ] 木筏可设置；0 表示不停留
 - [ ] timer 醒来后检查 `is_alive()`

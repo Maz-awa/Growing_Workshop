@@ -1,12 +1,21 @@
 class_name BulletSprite
 extends Sprite2D
-## 仅在逻辑与画面表现上存在的“预备子弹”节点
+## 仅在逻辑与画面表现上存在的“舱内子弹”节点
 ## 仅处理子弹贴图与数据传递，具体行为由 bullet_manager 决定
-
 
 signal bullet_arrived
 
-var move_time := 1.0
+## 舱内子弹的当前状态
+## 因为只会用于外部获取状态，不参与行为，就直接用枚举标了
+enum State {
+	ENTERING,	# 正在进入木筏
+	PROCESSING,	# 正在木筏中央处理逻辑 
+	STAYING,	# 正在木筏中央停留
+	LEAVING,	# 正在离开木筏
+}
+
+var move_time: float = 1.0
+var state: State = State.LEAVING	# 因为最开始是从核心木筏发射出去
 
 var _movement_tween: Tween
 
@@ -45,6 +54,10 @@ func launch() -> void:
 
 func die() -> void:
 	queue_free()
+
+
+func is_staying() -> bool:
+	return state == State.STAYING
 
 
 ## 完成一次移动（通常是走完半格木筏）时触发
