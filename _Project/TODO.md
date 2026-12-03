@@ -321,19 +321,19 @@
 
 ### 0.7.5 BulletSprite 场景化
 
-- [ ] `BulletSprite` 改为 `extends Sprite2D`（不再是 `Node2D`），省掉一层子节点
-- [ ] 新建 `bullet_sprite.tscn`：根节点就是 `Sprite2D`（挂 `bullet_sprite.gd`），`texture` 直接设在这里
-- [ ] 删掉 `_draw()` 画圆，颜色改用 `modulate`（`Sprite2D` 自动重绘，不需要 `queue_redraw`）
-- [ ] manager 改为 `preload` 场景 + `instantiate()`，再用 `as BulletSprite`
-- [ ] 贴图放 `Sprite2D.texture`，以后换图只改场景
+- [x] `BulletSprite` 改为 `extends Sprite2D` ✅ 2026-12-03
+- [x] 新建 `bullet_sprite.tscn`：根节点就是 `Sprite2D` ✅ 2026-12-03
+- [x] 删掉 `_draw()` 画圆，颜色改用 `modulate` ✅ 2026-12-03
+- [x] manager 改为 `preload` + `instantiate()` + `as BulletSprite` ✅ 2026-12-03
+- [x] 贴图放 `Sprite2D.texture` ✅ 2026-12-03
 
 ### 0.7.6 停留（stay_time）
 
-- [ ] `BulletCenterResult` 加 `stay_time: float = 0.0`
-- [ ] `RaftConfig.stay_time` 经 `_apply_config` 写入 `res.stay_time`
-- [ ] manager 在中心阶段 `await create_timer(stay_time).timeout`
-- [ ] 木筏可设置；0 表示不停留
-- [ ] timer 醒来后检查 `is_alive()`
+- [x] `BulletCenterResult` 加 `stay_time` ✅ 2026-12-03
+- [x] `RaftConfig.stay_time` 经 `_apply_config` 写入 `res.stay_time` ✅ 2026-12-03
+- [x] manager 用 `_wait_physics(stay_time)` 停留（**已不是 `create_timer`，统一物理帧**）✅ 2026-12-03
+- [x] 木筏可设置；0 表示不停留 ✅ 2026-12-03
+- [x] 醒来后检查实例有效性 ✅ 2026-12-03
 
 ### 0.7.7 Core 改为继承 Raft
 
@@ -344,23 +344,24 @@
 
 ### 0.7.8 土狼时间（边界容错）
 
-- [ ] `BulletSprite.State` 加 `WAITING`（在边界等待占用释放）
-- [ ] `BulletManager` 加 `const COYOTE_TIME := 0.08`（建议 0.05 ~ 0.15 之间调）
-- [ ] 进入检查：`can_enter` 失败直接死；`is_occupied` 为真则进入 `WAITING`，等 `COYOTE_TIME` 再查一次
-- [ ] 等待醒来后先 `is_alive()`，再判 `is_occupied`
-- [ ] 验收：卡着停留结束的子弹能被“放进来”，而不是必死
+- [x] `BulletSprite.State` 加 `WAITING` ✅ 2026-12-03
+- [x] `BulletManager` 加 `const COYOTE_TIME := 0.08` ✅ 2026-12-03
+- [x] 被占用时进入 `WAITING`，物理帧轮询到释放或超时（**不是死等固定时长**）✅ 2026-12-03
+- [x] 等待中检查 `is_alive()` / `is_instance_valid` ✅ 2026-12-03
+- [ ] 验收：卡着停留结束的子弹能被放进来（待跑）
 
 ### 0.7.9 物理帧计时改造（消除漂移）
 
 > **问题**：移动用 `Tween`、停留用 `SceneTreeTimer`，两者都在渲染帧更新，完成回调落在帧边界，多段累加会产生 0~64ms 漂移；漂移会传给下一颗子弹，导致排队时间逐颗增长。
 > **目标**：参数正确时结果必须正确，逻辑误差不允许累积。
 
-- [ ] `BulletSprite.move_to(target, duration)` 改为 `_physics_process` 插值，删掉 `Tween`
-- [ ] 插值必须"每帧从 `_from` 重算"，不能"从上一帧位置继续"（否则误差会传递）
-- [ ] `BulletManager` 新增 `_wait_physics(seconds)`：`physics_frame` + `get_physics_process_delta_time()` 递减
-- [ ] 停留改用 `_wait_physics(res.stay_time)`
-- [ ] `_move_sprite_to` 显式传 `sprite.move_time`
-- [ ] 验收：连续 20 颗以上，`开始等待 → 等待结束` 的间隔恒定（0~1 帧），不再逐颗增长
+- [x] `BulletSprite.move_to(target, duration)` 改为 `_physics_process` 插值，删掉 `Tween` ✅ 2026-12-03
+- [x] 插值"每帧从 `start_position` 重算"，不累积 ✅ 2026-12-03
+- [x] `MoveState` 封装移动状态（`is_active` / `elapsed_time` / `total_duration_time` / `start_position` / `end_position`）✅ 2026-12-03
+- [x] `BulletManager` 新增 `_wait_physics(seconds)` ✅ 2026-12-03
+- [x] 停留改用 `_wait_physics(res.stay_time)` ✅ 2026-12-03
+- [x] `_move_sprite_to` 显式传 `sprite.move_time` ✅ 2026-12-03
+- [ ] 验收：连续 20 颗以上，`开始等待 → 等待结束` 的间隔恒定（0~1 帧），不再逐颗增长（待跑）
 - [ ] **视觉平滑（方案 C）后置**：逻辑留在 `_physics_process`，表现用 `Engine.get_physics_interpolation_fraction()` 在 `_process` 插值，见 `N-11`
 
 ---
