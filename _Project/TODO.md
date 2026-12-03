@@ -404,41 +404,51 @@
 
 ---
 
-## 阶段 0.9 · 敌人反击与船体血量
+### 0.8.5 行为基类与敌人反击
 
-> 0.8 让“船能打敌人”，这一阶段补“敌人能打船”，构成失败条件。
-> 只有“打不死敌人就会被敌人打死”，战斗才成立。
+> 先建立“行为”这层结构，再补“敌人能打船”。
+> `Behavior` 只作标记，不提供多态：三类行为（敌人 / 子弹 / 木筏）的 `update` 参数不同。
 
-### 0.9.1 敌人移动与攻击
+**行为基类**
 
-- [ ] `Enemy` 向船体移动（沿 Y 轴靠近核心）
+- [ ] `behavior.gd`：`class_name Behavior extends Resource`，空壳，仅用于分类与 `is Behavior` 判断
+- [ ] `enemy_behavior.gd`：`class_name EnemyBehavior extends Behavior`，定义 `update(enemy: Enemy, delta: float)`
+- [ ] `straight_chase_behavior.gd`：直线冲向 `enemy.get_ship_position()`
+- [ ] 行为**不持有运行时状态**（`Resource` 会被共享），计时/目标放 `Enemy` 上
+
+**敌人接行为**
+
+- [ ] `Enemy` 加 `@export var behavior: EnemyBehavior`
+- [ ] `Enemy` 加 `@export var move_speed: float = 60.0`
+- [ ] `Enemy._physics_process` 调 `behavior.update(self, delta)`
+- [ ] `Enemy.get_ship_position()` 返回 `Vector2.ZERO`（核心永远在原点）
+
+**敌人攻击**
+
 - [ ] `Enemy` 加 `attack_interval_frames: int`（整数帧，和全局时钟一致）
 - [ ] 进入攻击距离后按间隔对核心造成伤害
-- [ ] 攻击距离用 `Area2D` 的碰撞检测或简单的坐标差判断
+- [ ] 攻击距离用坐标差或 `Area2D` 检测
 
-### 0.9.2 船体血量
+**船体血量**
 
-- [ ] `CoreRaft` 加 `hp: float`（原型阶段先放核心，以后视复杂抽 `ShipHealth`）
-- [ ] `take_damage(amount: float)`，归零后进入战败状态
-- [ ] 战败时停止发射 + 打印日志（UI 后面再做）
+- [ ] `CoreRaft` 加 `hp: float`
+- [ ] `take_damage(amount: float)`，归零后停止发射
+- [ ] 战败时打印日志（UI 后面再做）
 
-### 0.9.3 验收
+**验收**
 
-- [ ] 敌人靠近后核心血量下降
+- [ ] 敌人直线靠近船体
+- [ ] 靠近后核心血量下降
 - [ ] 血量归零后核心停止发射
 - [ ] 打死敌人后血量不再下降
 
----
+### 0.8.6 拼船阶段
 
-## 阶段 0.10 · 拼船阶段
+> 待 0.8.5 完成后细化：拖拽、旋转、装配、进入战斗的切换。
 
-> 待 0.9 完成后细化：拖拽、旋转、装配、进入战斗的切换。
+### 0.8.7 木筏数据驱动改造
 
----
-
-## 阶段 0.11 · 木筏数据驱动改造
-
-> 待 0.10 完成后细化：`BulletBuff` 内部实现、`RaftBehavior` 组件、删除 `SplitRaft` / `DamageBuffRaft`。
+> 待 0.8.6 完成后细化：`BulletBuff` 内部实现、`RaftBehavior` 组件、删除 `SplitRaft` / `DamageBuffRaft`。
 
 ---
 
