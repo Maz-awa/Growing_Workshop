@@ -404,16 +404,25 @@
 
 ---
 
-### 0.8.5 行为基类与敌人反击
+### 0.8.5 Ship 基类、行为基类与敌人反击
 
-> 先建立“行为”这层结构，再补“敌人能打船”。
-> `Behavior` 只作标记，不提供多态：三类行为（敌人 / 子弹 / 木筏）的 `update` 参数不同。
+> 先抽 `Ship` 作为“可被攻击实体”的统一基类，再建立行为结构，最后补“敌人能打船”。
+> `CoreRaft` 不是根节点，它是船上的一个特殊木筏，**不**继承 `Ship`。
+
+**前置：Ship 基类与场景根改造**
+
+- [ ] `ship.gd`：`class_name Ship extends Area2D`，含 `max_hp`、`hp`、`take_damage(amount)`、`target_position`、`died` 信号
+- [ ] `player_ship.gd`：`class_name PlayerShip extends Ship`，代表玩家船，作为场景根节点
+- [ ] `sandbox.tscn` 根节点改为 `PlayerShip`，`CoreRaft`、`BulletManager`、`WorldLayer` 等挂为其子节点
+- [ ] `BulletManager.core` 的 `NodePath` 改成指向 `../CoreRaft`
+- [ ] `Enemy extends Ship`，`ship: Ship` 指向 `PlayerShip`
+- [ ] `CoreRaft` 保持 `extends Raft`，**不**继承 `Ship`
 
 **行为基类**
 
 - [ ] `behavior.gd`：`class_name Behavior extends Resource`，空壳，仅用于分类与 `is Behavior` 判断
 - [ ] `enemy_behavior.gd`：`class_name EnemyBehavior extends Behavior`，定义 `update(enemy: Enemy, delta: float)`
-- [ ] `straight_chase_behavior.gd`：直线冲向 `enemy.get_ship_position()`
+- [ ] `straight_chase_behavior.gd`：直线冲向 `enemy.target_position`
 - [ ] 行为**不持有运行时状态**（`Resource` 会被共享），计时/目标放 `Enemy` 上
 
 **敌人接行为**
@@ -421,24 +430,22 @@
 - [ ] `Enemy` 加 `@export var behavior: EnemyBehavior`
 - [ ] `Enemy` 加 `@export var move_speed: float = 60.0`
 - [ ] `Enemy._physics_process` 调 `behavior.update(self, delta)`
-- [ ] `Enemy.get_ship_position()` 返回 `Vector2.ZERO`（核心永远在原点）
+- [ ] `Enemy.target_position` 每帧同步为 `ship.target_position`，外部可改写它来“吸引火力”
 
 **敌人攻击**
 
 - [ ] `Enemy` 加 `attack_interval_frames: int`（整数帧，和全局时钟一致）
-- [ ] 进入攻击距离后按间隔对核心造成伤害
-- [ ] 攻击距离用坐标差或 `Area2D` 检测
+- [ ] 进入攻击距离后按间隔对 `ship` 造成伤害
+- [ ] 攻击距离用坐标差判断
 
 **船体血量**
 
-- [ ] `CoreRaft` 加 `hp: float`
-- [ ] `take_damage(amount: float)`，归零后停止发射
-- [ ] 战败时打印日志（UI 后面再做）
+- [ ] `PlayerShip` 实现 `die()`：停止发射 + 停止木筏逻辑 + 打印日志（UI 后面再做）
 
 **验收**
 
 - [ ] 敌人直线靠近船体
-- [ ] 靠近后核心血量下降
+- [ ] 靠近后 `PlayerShip` 血量下降
 - [ ] 血量归零后核心停止发射
 - [ ] 打死敌人后血量不再下降
 
