@@ -34,7 +34,8 @@ static func dir_rotate(dir: int, rot: int, reverse: bool = false) -> int:
 	
 	if reverse:
 		return _CW_ORDER[(from - to + 4) % 4]
-	return _CW_ORDER[(from + to) % 4]
+	else:
+		return _CW_ORDER[(from + to) % 4]
 
 
 ## 根据第二个 rot 参数，对输入的 mask 进行旋转
@@ -60,6 +61,7 @@ static func opposite(dir: int) -> int:
 			return UP
 		RIGHT:
 			return LEFT
+	
 	return NONE
 
 
@@ -72,6 +74,7 @@ static func has(mask: int, dir: int) -> bool:
 
 
 ## 将 mask 转化成字符串方便阅读
+## 当然 dir 也是支持的
 ## ds叫我写的，我也不知道为什么要写（
 static func to_str(mask: int) -> String:
 	if mask == ALL:
@@ -92,6 +95,18 @@ static func to_str(mask: int) -> String:
 	return ret if ret != "" else "NONE"
 
 
+## 将 mask 转化为 dir 的数组
+## 数组内 dir 方向顺序与 DIRECTIONS 一致
+static func mask_to_dirs(mask: int) -> Array[int]:
+	var dirs: Array[int] = []
+	
+	for direction in DIRECTIONS:
+		if has(mask, direction):
+			dirs.append(direction)
+	
+	return dirs
+
+
 ## 将 dir 转化为对应方向的 Vector2 单位向量
 static func dir_to_vec2(dir: int) -> Vector2:
 	match dir:
@@ -103,4 +118,5 @@ static func dir_to_vec2(dir: int) -> Vector2:
 			return Vector2.DOWN
 		RIGHT:
 			return Vector2.RIGHT
+	
 	return Vector2.ZERO

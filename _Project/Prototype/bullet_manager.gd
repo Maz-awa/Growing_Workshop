@@ -11,7 +11,7 @@ const MAX_STEPS: int = 8
 ## 船内子弹的场景文件
 const BULLET_SCENE := preload("res://_Project/Prototype/bullet_sprite.tscn")
 
-@export var core: Core
+@export var core: CoreRaft
 
 ## 子弹移动一个木筏距离需要的时间
 var bullet_move_time := 1.0

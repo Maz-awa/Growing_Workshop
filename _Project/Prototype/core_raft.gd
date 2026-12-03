@@ -1,14 +1,15 @@
-class_name Core
+class_name CoreRaft
 extends Raft
-## 船体核心：同时是发射源与一个特殊的木筏
-## 不接受任何子弹进入（in_ports_mask = 0），只负责按固定周期向外发射
+## 核心木筏
+## 周期向外发射子弹
+## 目前暂定为四向发射，具体的后面再说
 
 signal core_fired(dir: int)
 
 const FIRE_INTERVAL := 1.0
-## 核心的默认配置，不接受进入、四面可发射
 const DEFAULT_CORE_CONFIG := preload("res://_Project/Prototype/core_config.tres")
 
+## 子弹发射的冷却计时
 var _cooldown := 1.0
 
 
@@ -25,6 +26,8 @@ func _physics_process(delta: float) -> void:
 	if _cooldown > 0.0:
 		return
 	_cooldown = FIRE_INTERVAL
-
+	
+	# 目前为了测试，只向上方发射子弹
+	#for fire_dir in Direction.mask_to_dirs(config.out_ports_mask):
 	for dir: int in [Direction.UP]:
 		core_fired.emit(dir)
