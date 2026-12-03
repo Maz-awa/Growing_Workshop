@@ -312,12 +312,13 @@
 - [ ] 端口语义：同一个方向两个 mask 都勾 = 可进可出，和现有行为一致
 - [ ] `out_dir` 必须在 `out_ports_mask` 内，否则 assert
 
-**后半：伤害组件（最后做）**
+**后半：伤害组件（结构已落地，buff 内部待实现）**
 
-- [ ] `BulletData.base_damage` 只在创建时定，之后只读
-- [ ] `BulletData.buffs: Array[BulletBuff]`，`get_damage()` 先只返回 `base_damage`
-- [ ] buff 内部实现待定（加成 / 乘算 / 特殊效果）
-- [ ] **复制子弹必须 `duplicate(true)` 深拷贝 buff**（浅拷贝会共享同一批对象）
+- [x] `BulletData.base_damage` 只在创建时定，之后只读 ✅ 2026-12-03
+- [x] `BulletData.buffs: Array[BulletBuff]`，`get_damage()` 先只返回 `base_damage` ✅ 2026-12-03
+- [x] `_apply_bullet_config` 把 `config.buffs` 深拷贝挂到 `data.buffs` ✅ 2026-12-03
+- [x] **复制子弹必须 `duplicate(true)` 深拷贝 buff** ✅ 2026-12-03
+- [ ] buff 内部实现（加成 / 乘算 / 特殊效果）待定
 
 ### 0.7.5 BulletSprite 场景化
 
