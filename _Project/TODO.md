@@ -304,8 +304,9 @@
 
 ### 0.7.5 BulletSprite 场景化
 
-- [ ] 新建 `bullet_sprite.tscn`：根 `Node2D`（挂 `bullet_sprite.gd`）+ `Sprite2D`
-- [ ] 删掉 `_draw()` 画圆
+- [ ] `BulletSprite` 改为 `extends Sprite2D`（不再是 `Node2D`），省掉一层子节点
+- [ ] 新建 `bullet_sprite.tscn`：根节点就是 `Sprite2D`（挂 `bullet_sprite.gd`），`texture` 直接设在这里
+- [ ] 删掉 `_draw()` 画圆，颜色改用 `modulate`（`Sprite2D` 自动重绘，不需要 `queue_redraw`）
 - [ ] manager 改为 `preload` 场景 + `instantiate()`，再用 `as BulletSprite`
 - [ ] 贴图放 `Sprite2D.texture`，以后换图只改场景
 
