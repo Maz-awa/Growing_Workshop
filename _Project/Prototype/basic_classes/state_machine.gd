@@ -10,6 +10,8 @@ var fallback_state: State
 var allowed_state_script: Script
 ## 状态脚本所在子目录，相对本状态机脚本所在目录；子类可在扫描前改
 var states_dir_path: String = "states"
+## 默认进入状态的 key 值名称
+var initial_state_key: StringName = &""
 
 var _current: State
 ## 状态注册表：key -> State 实例

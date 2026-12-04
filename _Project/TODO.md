@@ -462,16 +462,21 @@
 - [x] `_setup_state(state) -> bool` 依赖注入钩子：基类返回 true 不注入；哪套状态体系需要宿主就由那套基类覆写。返回 false 时拒绝注册 ✅ 2026-12-04
 - [x] 扫描幂等：`_scanned_script_paths` 记录已处理脚本，重复调用不会重复注册 ✅ 2026-12-04
 
-**敌人状态接入（待办）**
+**敌人状态接入（已完成）**
 
-- [ ] `enemy_state.gd`：删 `_init(p_enemy_ship)`，只保留 `var enemy_ship: EnemyShip`，值由 `_setup_state` 赋
-- [ ] `enemy_state_machine.gd`：`_init` 改无参（`allowed_state_script` 仍在里面 `preload`）；删 `_current = initial`；覆写 `_setup_state(state)` 把 `enemy_ship` 塞给 `EnemyState`，`enemy_ship` 为空时返回 false
-- [ ] `straight_chase_enemy/state_machine.gd`：删掉手写的两条 `register_state`，`_init` 改无参；`states_dir_path` 用默认值
-- [ ] `straight_chase_state.gd`：`_init` 里 `state_name = &"chase"`；`change_state_to(AttackState.new(enemy_ship))` 改成 `change_state_to(&"attack")`
-- [ ] `attack_state.gd`：`_init` 里 `state_name = &"attack"`；`_on_enter` 重置冷却；`_physics_update` 判目标、判距离、按 `attack_interval_frames` 扣血、超距或无目标切回 `&"chase"`
-- [ ] `enemy_ship.gd`：删 `behavior` 字段；加 `state_machine: EnemyStateMachine`；`_physics_process` 改调 `state_machine.physics_update(delta)`；`_on_ship_ready` 里创建并初始化状态机（顺序见下）
-- [ ] 删除 `behavior/` 目录（`behavior.gd`、`enemy_behavior.gd`、`straight_chase_behavior.gd` 及三个 `.uid`）
-- [ ] 场景调整：`sandbox.tscn` 去掉 `behavior` 的 `ext_resource` 与 `SubResource`，`EnemyShip` 节点上的 `behavior = ...` 也删掉
+- [x] `enemy_state.gd`：删 `_init(p_enemy_ship)`，只保留 `var enemy_ship: EnemyShip`，值由状态机注册时注入 ✅ 2026-12-04
+- [x] `enemy_state_machine.gd`：删 `_init`；改覆写 `can_handle` 用 `is EnemyState` 判类型，`allowed_state_script` 那套对敌人不再使用；覆写 `_setup_state` 注入 `enemy_ship`，为空时返回 false ✅ 2026-12-04
+- [x] `straight_chase_enemy/state_machine.gd`：删掉手写注册，只剩 `_init` 里设 `initial_state_key = &"chase"` ✅ 2026-12-04
+- [x] `StateMachine` 加 `initial_state_key: StringName` 作为「首次进哪个状态」的唯一来源，不进 `EnemyConfig` ✅ 2026-12-04
+- [x] `straight_chase_state.gd`：`state_name = &"chase"`，切换用 `change_state_to(&"attack")`，数值从 `get_stats()` 读 ✅ 2026-12-04
+- [x] `attack_state.gd`：`state_name = &"attack"`，`_on_enter` 清零冷却，`_physics_update` 按「目标空 → 超距 → 冷却未到 → 调 `fire_at` 并重置冷却」判定 ✅ 2026-12-04
+- [x] `enemy_ship.gd`：删 `behavior` 与测试用 `@export`；加 `config`、`state_machine`、`fire_at`、`get_stats`、`_create_state_machine`、`_create_stats`；`_physics_process` 改调状态机 ✅ 2026-12-04
+- [x] `Ship` 加 `faction: BulletData.Factions`；`Bullet._on_entity_entered` 比对阵营，同阵营直接忽略 ✅ 2026-12-04
+- [x] `PlayerShip` / `EnemyShip` 场景上配 `faction`（1 / 2），不配的话双方子弹都会打自己人 ✅ 2026-12-04
+- [x] 删除 `behavior/` 目录（三个 `.gd` + 三个 `.uid`）✅ 2026-12-04
+- [x] `sandbox.tscn` 去掉 `behavior` 的 `ext_resource`、`SubResource` 和节点上的赋值 ✅ 2026-12-04
+
+> **敌人是远程攻击**：`attack_state` 只负责发射子弹，伤害由 `Bullet` 命中后调 `Ship.take_damage` → `ShipStats.take_damage` 结算。状态里不出现任何扣血代码，扣血逻辑永远只有 `ShipStats` 一处。
 
 **调用顺序（写进代码注释，不要靠记）**
 
@@ -485,16 +490,17 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 > `on_enter()` 必须在 `change_state_by_key()` 之前：`StateMachine.on_enter()` 会再 enter 一次 `_current`，顺序反了初始状态会 enter 两次、`_on_enter` 里的重置跑两遍。
 
-**血量联动（未做）**
+**血量联动**
 
-- [ ] `PlayerShip._on_death` 停止发射、停止木筏逻辑（当前仅 `queue_free` 占位）
+- [x] 血量归零后停止发射：`PlayerShip._on_death` 走 `queue_free()`，`BulletManager` / `CoreRaft` / 全部木筏都是它的子节点，整棵子树一起销毁，发射自然停止 ✅ 2026-12-04
+- [ ] 留残骸 / 失败界面：现在直接销毁，归并后再做
 
 **验收**
 
 - [x] 敌人直线靠近船体并停在 `attack_range` ✅ 2026-12-04
-- [ ] 靠近后 `PlayerShip` 血量下降
-- [ ] 血量归零后核心停止发射
-- [ ] 打死敌人后血量不再下降
+- [x] 靠近后发射子弹、`PlayerShip` 血量下降 ✅ 2026-12-04
+- [x] 血量归零后核心停止发射（靠子树销毁自动满足）✅ 2026-12-04
+- [x] 打死敌人后血量不再下降 ✅ 2026-12-04
 
 ### 0.8.5b 数据驱动敌人（EnemyConfig）
 
@@ -504,27 +510,29 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 **配置资源**
 
-- [ ] 新建 `EnemyConfig`（`Resource`）：`max_hp` / `move_speed` / `attack_range` / `attack_damage` / `attack_interval_frames` / `state_machine_script: Script` / `states_dir_path: String`
-- [ ] `state_machine_script` 用 `Script`（或 `GDScript`）类型导出，**不要**写成 `EnemyStateMachine`（那是实例类型，不是脚本）
-- [ ] `states_dir_path` 语义：空字符串 = 用状态机脚本同级的 `states/`；非空 = 绝对 `res://` 路径覆盖。空值必须显式判空，否则 `path_join("")` 会退化成状态机自己所在目录
-- [ ] 初始状态 key 的归属：优先由状态机脚本自带默认值，config 只在要覆盖时才填
-- [ ] config 只放静态数据，运行时可变状态（hp、冷却）一律不进配置
+- [x] 新建 `EnemyConfig`（`Resource`）：`max_hp` / `move_speed` / `attack_range` / `attack_interval_frames` / `bullet_data: BulletData` / `state_machine_script: Script` / `states_dir_path: String` ✅ 2026-12-04
+- [x] `state_machine_script` 用 `Script` 类型导出 ✅ 2026-12-04
+- [x] `states_dir_path` 语义：空字符串 = 用状态机脚本同级的 `states/`；非空 = 绝对 `res://` 覆盖。`EnemyShip` 里显式判空再赋值，不能把空串写进状态机 ✅ 2026-12-04
+- [x] 初始状态 key 归状态机（`StateMachine.initial_state_key`），不进 config ✅ 2026-12-04
+- [x] config 只放静态数据，运行时可变状态一律不进配置 ✅ 2026-12-04
+- [x] 子弹参数（伤害、速度）归 `BulletData`，`EnemyConfig` 只持有引用；发射时 `duplicate(true)` 一次 ✅ 2026-12-04
 
 **EnemyStats**
 
-- [ ] 新建 `EnemyStats extends ShipStats`：持有 config 的数值副本
-- [ ] `Ship` 加 `_create_stats() -> ShipStats` 工厂钩子，默认返回 `ShipStats`
-- [ ] `Ship._on_ready` 里先 `stats = _create_stats()`，再调 `_on_ship_ready()` 钩子
-- [ ] `EnemyShip` 只填 `_create_stats()` 和 `_on_ship_ready()` 两个钩子，**不覆写 `_on_ready`、不调 `super()`**
-- [ ] `EnemyShip.get_stats() -> EnemyStats`：内部 `stats as EnemyStats`，为 null 时 `push_error`
-- [ ] 状态在注册或首次进入时缓存一次 `get_stats()` 结果，不要在 `_physics_update` 里每帧调
-- [ ] `EnemyShip` 上测试用的 `@export` 数值（`move_speed` / `attack_range` / `attack_damage` / `attack_interval_frames`）随 config 落地后删除
+- [x] 新建 `EnemyStats extends ShipStats`：数值副本 + `bullet_data` 引用，`setup(config)` 灌值，`bullet_data` 为空时告警 ✅ 2026-12-04
+- [x] `ShipStats._init` 改无参：`max_hp` 给默认值，`hp` 在 `_init()` 里对齐 ✅ 2026-12-04
+- [x] `Ship` 覆写 `_ready`：先 `stats = _create_stats()`、连 `died`，再 `super()` 走 `Entity._ready` → `_on_ready()` 钩子 ✅ 2026-12-04
+- [x] `Ship` 加 `_create_stats() -> ShipStats` 工厂钩子，`EnemyShip` 覆写返回 `EnemyStats`，两者都不需要 super ✅ 2026-12-04
+- [x] `EnemyShip` 覆写 `_on_ready` 建状态机，不覆写 `_ready` ✅ 2026-12-04
+- [x] `EnemyShip.get_stats() -> EnemyStats`，null 时 `push_error` ✅ 2026-12-04
+- [x] 状态里直接用 `get_stats()` 取数值，不做缓存（原型阶段状态实例与状态机 1:1，开销可忽略）✅ 2026-12-04
+- [x] `EnemyShip` 上测试用的 `@export` 数值删除 ✅ 2026-12-04
 
 **创建流程**
 
-- [ ] `EnemyShip._create_state_machine()`：`config.state_machine_script.new()`，返回后校验 `is EnemyStateMachine`
-- [ ] 三处运行时校验，任一失败都 `push_error` 并带上 config 名字：`state_machine_script` 为 null / 构造结果类型不对 / 状态目录打不开
-- [ ] 通用敌人模板场景（沿用 `enemy_ship.tscn`），不再为每种敌人建场景
+- [x] `EnemyShip._create_state_machine()` 读 config，`new()` 后校验 `is EnemyStateMachine` ✅ 2026-12-04
+- [x] 运行时校验都带 `push_error`：`config` 为空 / `state_machine_script` 为空 / 构造结果类型不对 ✅ 2026-12-04
+- [x] 通用敌人模板场景，不建专属场景；原型阶段 `BulletData` 与 `EnemyConfig` 直接内联在 `enemy_ship.tscn` 里（`EnemyManager` 落地时再抽成独立 `.tres`）✅ 2026-12-04
 
 **边界（先记着，别提前做）**
 
@@ -532,8 +540,9 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 ### 0.8.6 拼船阶段
 
-> 待 0.8.5 完成后细化：拖拽、旋转、装配、进入战斗的切换。
-> **要定的事**：战斗 / 拼船的阶段切换是否复用同一套 `State` + `StateMachine`（状态文件放 `states/`，靠 `allowed_state_script` 区分），还是另起一套。倾向复用，否则两套生命周期语义会分叉。
+> **前置已完成**（`0.8.5` + `0.8.5b`），可以开始。
+> 待细化：拖拽、旋转、装配、进入战斗的切换。
+> **要定的事**：战斗 / 拼船的阶段切换是否复用同一套 `State` + `StateMachine`，还是另起一套。倾向复用，否则两套生命周期语义会分叉。注意 `EnemyStateMachine` 已经把 `can_handle` 覆写成 `is EnemyState`，阶段机复用时要自己再覆写一次。
 
 ### 0.8.7 敌人管理与对象池
 
@@ -568,8 +577,8 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 > 这六块的顺序就是依赖顺序。全部做完即视为原型完成，可以开始归并。
 
-- [ ] `0.8.5` 敌人状态接入：状态机替代 `behavior`，敌人能贴近并持续扣血
-- [ ] `0.8.5b` 数据驱动敌人：`EnemyConfig` + `EnemyStats`，敌人不再写子类
+- [x] `0.8.5` 敌人状态接入：状态机替代 `behavior`，敌人能贴近并发射子弹 ✅ 2026-12-04
+- [x] `0.8.5b` 数据驱动敌人：`EnemyConfig` + `EnemyStats`，敌人不再写子类 ✅ 2026-12-04
 - [ ] `0.8.6` 拼船阶段：放置、旋转、拆除、试发射、战斗 / 拼船切换
 - [ ] `0.8.7` `EnemyManager`：按 config 生成敌人、波次推进
 - [ ] `0.8.8` 木筏数据驱动：`RaftConfig` + 状态控制行为，删遗留子类
@@ -865,6 +874,7 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-04 | 新增 `0.8.5b` 数据驱动敌人（`EnemyConfig` / `EnemyStats`）；`0.8.7` 生成逻辑改为读 config；修正 `0.8.5` 里"补 `class_name`"的过时写法；`N-13` 重号改为 `N-14` | 0.8.5 / 0.8.5b / 0.8.7 / N-13 / N-14 |
 | 2026-12-04 | 按实际代码补勾 `0.7.1` / `0.7.4` 前半（`BulletState` 枚举、`RaftConfig` 接入均已存在）；推进度速览表补 0.5~0.8 四行 | 0.7.1 / 0.7.4 / 第 1 节 |
 | 2026-12-04 | **归并策略变更**：原型验证完直接并入原项目，此后不再维护原型；新增阶段 0.9（原型收尾与归并）；阶段 2 / 4 / 5 标作废、阶段 6 缩减、阶段 9 改归并验收；`0.8.8` 补「木筏行为也由状态机控制」的方向 | 0.9 / 0.8.8 / 2 / 4 / 5 / 6 / 9 |
+| 2026-12-04 | 敌人改为状态机驱动 + 数据驱动：`EnemyConfig` / `EnemyStats` / `Ship` 钩子拆层（`_ready` + `_create_stats`）/ `Bullet` 阵营判断 / `StateMachine.initial_state_key` / 删除 `behavior/`；**敌人改为远程发射子弹，状态里不再出现扣血代码** | 0.8.5 / 0.8.5b / 0.8.7 / 0.9.1 |
 
 ---
 
@@ -886,3 +896,6 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 - [ ] `N-12` 玩家船碰撞箱：固定大框 vs 按木筏形状动态更新。**建议固定框**——船级血量不需要精确到木筏；动态形状合并涉及凸包拆分、多形状、旋转顶点变换，原型阶段不值得。如果以后要“打坏某个木筏”，正确方向是“每个木筏带一个受击区、把伤害转发给 `PlayerShip`”，而不是合并成一个船级大形状
 - [ ] `N-13` 尺寸比例：玩家单个木筏（`Raft.CELL_SIZE`）相对 `EnemyShip` 仍然偏大。当前靠压缩 `CELL_SIZE` 权宜，**更合理的方向是放大敌船**，让“小木筏 vs 大船”的比例由敌人侧承担，而不是一直缩小格子尺寸
 - [ ] `N-14` `Tickable` 基类：把 `MoveState`、`ShipStats` 等“需要每帧推进”的类抽共同基类。**暂不做**——“有 tick 方法”不足以构成共同抽象；等出现第三个需要 `tick` 的类，或出现“统一调度 / 暂停 / 序列化”这类共同约束时再抽，否则基类会是空壳
+- [ ] `N-15` **所有行为都归状态决定**（2026-12-04 提出，原型后再说）：发射间隔、子弹类型这类“怎么打”的参数也希望由 state 管，而不是平铺在 `EnemyConfig` 上。可能的形态：状态自带一份参数资源，或 `EnemyConfig` 里按状态名配参数表。
+	  > **原型阶段先不做**：`EnemyConfig` 平铺 `bullet_data` + `attack_interval_frames`，`AttackState` 直接读 `get_stats()`。等状态体系稳定、出现第二种攻击方式时再迁，否则现在就要为“一个状态带不带配置”发明抽象
+	  > 连带问题：如果参数进状态，那状态实例就不能再跨敌人共享（`D-11`），每个敌人一套状态实例；这点本来就该成立，迁过去时再确认一遍

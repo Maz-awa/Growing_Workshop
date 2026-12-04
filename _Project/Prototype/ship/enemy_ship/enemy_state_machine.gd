@@ -4,7 +4,14 @@ extends StateMachine
 var enemy_ship: EnemyShip
 
 
-func _init(p_enemy_ship: EnemyShip, initial: State = null) -> void:
-	enemy_ship = p_enemy_ship
-	allowed_state_script = preload("res://_Project/Prototype/ship/enemy_ship/enemy_state.gd")
-	_current = initial
+## 只接受敌人状态；用 is 判类型，比沿脚本链比较更硬
+func can_handle(next: State) -> bool:
+	return next is EnemyState
+
+
+func _setup_state(state: State) -> bool:
+	var enemy_state := state as EnemyState
+	if enemy_state == null or enemy_ship == null:
+		return false
+	enemy_state.enemy_ship = enemy_ship
+	return true

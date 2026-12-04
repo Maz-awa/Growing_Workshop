@@ -1,10 +1,5 @@
 extends EnemyStateMachine
+## 状态从同级 states/ 目录自动注册，路径由基类按本脚本位置推算
 
-
-const KEY_CHASE := &"chase"
-const KEY_ATTACK := &"attack"
-
-func _init(p_enemy_ship: EnemyShip, initial: State = null) -> void:
-	super(p_enemy_ship, initial)
-	register_state(KEY_CHASE, StraightChaseState.new(p_enemy_ship))
-	register_state(KEY_ATTACK, AttackState.new(p_enemy_ship))
+func _init() -> void:
+	initial_state_key = &"chase"

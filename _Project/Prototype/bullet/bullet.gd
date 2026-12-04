@@ -37,7 +37,14 @@ func die() -> void:
 
 
 func _on_entity_entered(entity: Entity) -> void:
-	if entity is Ship:
-		var ship := entity as Ship
-		ship.take_damage(data.get_damage())
-		die()
+	if entity is not Ship:
+		return
+	
+	var ship := entity as Ship
+	
+	if data.faction != BulletData.Factions.NO_FACTION:
+		if ship.faction == data.faction:
+			return
+	
+	ship.take_damage(data.get_damage())
+	die()

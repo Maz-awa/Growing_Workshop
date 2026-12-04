@@ -12,7 +12,7 @@ enum DeathCause {
 	UNKNOWN = -1,
 }
 
-var max_hp: float:
+var max_hp: float = 10.0:
 	set(v):
 		if is_equal_approx(max_hp, v):
 			return
@@ -33,8 +33,7 @@ var hp: float:
 var _is_dead := false
 
 
-func _init(p_max_hp: float) -> void:
-	max_hp = p_max_hp
+func _init() -> void:
 	hp = max_hp
 
 

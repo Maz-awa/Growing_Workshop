@@ -6,6 +6,7 @@ signal data_changed
 const DEFAULT_DAMAGE: int = 1
 
 enum Factions {
+	NO_FACTION,
 	PLAYER,
 	ENEMY,
 }

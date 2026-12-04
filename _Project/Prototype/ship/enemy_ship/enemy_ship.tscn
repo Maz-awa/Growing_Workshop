@@ -2,13 +2,32 @@
 
 [ext_resource type="Script" uid="uid://daox8jqwkw6qe" path="res://_Project/Prototype/ship/enemy_ship/enemy_ship.gd" id="1_mgh7s"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_mh5h2"]
+[ext_resource type="Script" uid="uid://cwdsnkrjkq8r" path="res://_Project/Prototype/bullet/bullet_data.gd" id="3_bulletdata"]
+[ext_resource type="Script" uid="uid://cele08cot6kyx" path="res://_Project/Prototype/ship/enemy_ship/enemy_config.gd" id="4_enemyconfig"]
+[ext_resource type="Script" uid="uid://djornek4dssnk" path="res://_Project/Prototype/ship/enemy_ship/straight_chase_enemy/state_machine.gd" id="5_statemachine"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1t0nm"]
 radius = 20.0
 
+[sub_resource type="Resource" id="BulletData_enemy"]
+script = ExtResource("3_bulletdata")
+move_speed = 400.0
+base_damage = 1.0
+
+[sub_resource type="Resource" id="EnemyConfig_default"]
+script = ExtResource("4_enemyconfig")
+max_hp = 5.0
+move_speed = 60.0
+attack_range = 200.0
+attack_interval_frames = 60
+bullet_data = SubResource("BulletData_enemy")
+state_machine_script = ExtResource("5_statemachine")
+
 [node name="EnemyShip" type="Area2D" unique_id=1677583489]
 script = ExtResource("1_mgh7s")
 metadata/_custom_type_script = "uid://daox8jqwkw6qe"
+faction = 2
+config = SubResource("EnemyConfig_default")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=166608969]
 scale = Vector2(0.25, 0.25)

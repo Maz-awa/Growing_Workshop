@@ -26,6 +26,7 @@ metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 [node name="PlayerShip" type="Area2D" unique_id=579477068]
 script = ExtResource("1_05p40")
 metadata/_custom_type_script = "uid://dfi8flwm7aqiq"
+faction = 1
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=211200047]
 shape = SubResource("CircleShape2D_fwa1v")

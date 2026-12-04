@@ -2,16 +2,15 @@ class_name Ship
 extends Entity
 ## 所有船的基类
 
-
-const DEFAULT_MAX_HP: float = 10.0
+@export var faction: BulletData.Factions = BulletData.Factions.NO_FACTION
 
 var stats: ShipStats
 
-func _on_ready() -> void:
-	if stats == null:
-		stats = ShipStats.new(DEFAULT_MAX_HP)
-	
+
+func _ready() -> void:
+	stats = _create_stats()
 	stats.died.connect(_on_death)
+	super()   
 
 
 func take_damage(amount: float) -> void:
@@ -20,3 +19,8 @@ func take_damage(amount: float) -> void:
 
 func _on_death(_death_cause) -> void:
 	queue_free()
+
+
+## 船被创建后调用，子类应当在此配置 stats 并返回
+func _create_stats() -> ShipStats:
+	return ShipStats.new()
