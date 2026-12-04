@@ -11,7 +11,7 @@ func _on_enter() -> void:
 	if is_instance_valid(sandbox.player_ship):
 		sandbox.player_ship.clear_all_bullets()
 
-	sandbox.core_raft.is_firing = true
+	sandbox.set_all_cores_firing(true)
 
 	if not sandbox.enemy_manager.wave_cleared.is_connected(_on_wave_cleared):
 		sandbox.enemy_manager.wave_cleared.connect(_on_wave_cleared)
@@ -21,7 +21,7 @@ func _on_enter() -> void:
 
 
 func _on_exit() -> void:
-	sandbox.core_raft.is_firing = false
+	sandbox.set_all_cores_firing(false)
 
 	if sandbox.enemy_manager.wave_cleared.is_connected(_on_wave_cleared):
 		sandbox.enemy_manager.wave_cleared.disconnect(_on_wave_cleared)

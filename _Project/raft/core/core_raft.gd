@@ -1,19 +1,19 @@
 class_name CoreRaft
 extends Raft
 ## 核心木筏
-## 周期向外发射子弹
-## 目前暂定为四向发射，具体的后面再说
+## 周期向外发射子弹，位置与数量都由 RaftManager 的初始布局决定
 
 signal core_fired(dir: int)
 
-const FIRE_INTERVAL := 1.0
+## 每多少物理帧发射一轮
+const FIRE_INTERVAL_FRAMES: int = 60
 const DEFAULT_CORE_CONFIG := preload("res://_Project/raft/core/core_config.tres")
 
 ## 是否允许发射，拼船阶段由阶段状态机关闭
 var is_firing: bool = true
 
-## 子弹发射的冷却计时
-var _cooldown := 1.0
+## 距离下一次发射的剩余帧数
+var _cooldown_frames: int = 0
 
 
 func _init() -> void:
@@ -26,14 +26,26 @@ func _ready() -> void:
 	modulate = Color(1.0, 0.65, 0.45)
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if not is_firing:
 		return
 
-	_cooldown -= delta
-	if _cooldown > 0.0:
+	if _cooldown_frames > 0:
+		_cooldown_frames -= 1
 		return
-	_cooldown = FIRE_INTERVAL
+	_cooldown_frames = FIRE_INTERVAL_FRAMES
 
 	for fire_dir in Direction.mask_to_dirs(config.out_ports_mask):
-		core_fired.emit(fire_dir)
+		_fire(fire_dir)
+
+
+## 从自己的格子朝指定方向发一颗舱内子弹
+## 走的是和普通木筏一样的生成入口，不再由 BulletManager 代为发射
+func _fire(p_dir: int) -> void:
+	var bullet_manager := _get_bullet_manager()
+	if bullet_manager == null:
+		push_error("核心 %s 找不到 BulletManager，无法发弹" % name)
+		return
+
+	bullet_manager.spawn_bullet(cell, p_dir, BulletData.new(), 0)
+	core_fired.emit(p_dir)

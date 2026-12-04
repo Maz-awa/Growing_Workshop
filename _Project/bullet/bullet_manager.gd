@@ -11,8 +11,6 @@ const BULLET_SPRITE_SCENE := preload("res://_Project/bullet/bullet_sprite.tscn")
 ## 真实子弹的场景文件
 const BULLET_SCENE = preload("res://_Project/bullet/bullet.tscn")
 
-## 核心木筏节点
-@export var core: CoreRaft
 ## 世界层节点，用于挂载真实子弹或者别的船外的东西
 @export var world_node: Node2D
 
@@ -31,10 +29,6 @@ var _dying: Array[BulletSprite] = []
 var _pending_sprites: Array[Dictionary] = []
 ## 本帧待发射的真实子弹
 var _pending_launches: Array[Dictionary] = []
-
-
-func _ready() -> void:
-	core.core_fired.connect(_on_core_fired)
 
 
 func _physics_process(_delta: float) -> void:
@@ -291,7 +285,3 @@ func _launch_now(p_data: BulletData, p_angle: float, p_position: Vector2) -> voi
 
 	var parent := world_node if world_node != null else get_tree().current_scene
 	parent.add_child(bullet)
-
-
-func _on_core_fired(dir: int) -> void:
-	spawn_bullet(core.cell, dir, BulletData.new(), 0)

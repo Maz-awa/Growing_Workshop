@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/raft/raft.gd" id="1_raft"]
+
+[node name="Raft" type="Sprite2D"]
+script = ExtResource("1_raft")

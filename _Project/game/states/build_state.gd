@@ -18,14 +18,14 @@ func _on_enter() -> void:
 	if is_instance_valid(sandbox.player_ship):
 		sandbox.player_ship.clear_all_bullets()
 
-	sandbox.core_raft.is_firing = false
+	sandbox.set_all_cores_firing(false)
 	sandbox.is_preview_visible = true
 	_preview_rot = Direction.UP
 	print("[阶段] 进入拼船")
 
 
 func _on_exit() -> void:
-	sandbox.core_raft.is_firing = true
+	sandbox.set_all_cores_firing(true)
 	sandbox.is_preview_visible = false
 	sandbox.queue_redraw()
 

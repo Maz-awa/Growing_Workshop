@@ -12,7 +12,7 @@ func _on_ready() -> void:
 		push_error("PlayerShip 缺少 RaftManager 或 BulletManager")
 		return
 
-	raft_manager.rebuild()
+	raft_manager.build_initial_layout()
 	bullet_manager.raft_manager = raft_manager
 
 

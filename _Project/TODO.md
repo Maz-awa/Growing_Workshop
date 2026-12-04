@@ -647,7 +647,9 @@ machine.change_state_by_key(initial_key)    # 首次进入
 - [ ] 相机跟随与缩放调优，原型固定镜头
 - [ ] 死亡界面 / 失败流程，原型直接重开场景
 - [ ] 木筏数量上限、船体尺寸上限、复制次数上限这些数值约束
-- [ ] **木筏改由 `RaftManager` 按 config 创建**：现在 `player_ship.tscn` 里预置的 `SplitRaft` / `SplitRaft2` 只是手工摆的测试木筏，最终应当和 `EnemyManager` 同构——「初始船体配置」列出每块木筏的 `cell` / `raft_rot` / `RaftConfig`，由 manager 实例化并登记，场景里只留核心和几个 manager
+- [x] **木筏改由 `RaftManager` 按配置创建**：`RaftPlacement`（`scene` / `config` / `cell` / `raft_rot`）+ `RaftManager.initial_layout`，场景里只剩 `PlayerShip` / `BulletManager` / `RaftManager` 三个节点，核心也由配置生成 ✅ 2026-12-05
+- [x] **核心不再固定在 `(0,0)`、支持多核心**：`BulletManager.core` 删除，`CoreRaft` 自己调 `spawn_bullet`；`RaftManager.get_cores()` + `Sandbox.set_all_cores_firing()` 统一开关 ✅ 2026-12-05
+- [x] `CoreRaft` 发射改为帧计数（`FIRE_INTERVAL_FRAMES = 60`）✅ 2026-12-05
 
 ### 0.9.3 归并执行结果
 
@@ -682,7 +684,7 @@ machine.change_state_by_key(initial_key)    # 首次进入
 - [ ] `3.1`~`3.5` 输入层 + 玩家移动
 - [ ] `7.1`~`7.4` 相机跟随
 - [ ] `6.2` / `6.3` 对象池取舍与接入
-- [ ] 木筏改由 `RaftManager` 按配置创建（见 `0.9.2`）
+- [x] 木筏改由 `RaftManager` 按配置创建（见 `0.9.2`）✅ 2026-12-05
 
 ---
 
@@ -940,6 +942,7 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-04 | `0.8.8` 完成：木筏行为改由 `RaftState` / `RaftStateMachine` 驱动，`RaftConfig` 加 `texture` / `state_machine_script` / `states_dir_path` / `initial_state_key`；`Raft` 改 `Sprite2D`；删 `SplitRaft` / `DamageBuffRaft` | 0.8.8 / 0.9.1 |
 | 2026-12-05 | **归并完成**：`Prototype/` 内容上移到 `_Project/`、路径全局替换；`main.tscn` 改为实例化 `sandbox.tscn`；删全部 14 个旧 C# 与 `normal_raft.tscn`；**保留 csproj / sln / C# 工具链**；清 autoload；删 `enums.gd` | 0.9.3 / 9 |
 | 2026-12-05 | 舱内子弹改为帧驱动：`BulletSprite` 退化为数据 + 贴图、`tick() -> Event`；`BulletManager` 四段处理 + 停留 / 运动双表；木筏通过 `%BulletManager` 请求生成；每格交接 `HANDOVER` | 0.8.8 / 0.9.3 |
+| 2026-12-05 | 木筏改由 `RaftPlacement` + `RaftManager.initial_layout` 生成，核心也进布局并支持多个；`CoreRaft` 自发射 + 帧计数；`BulletManager.core` 删除；`PoolManager` 对象池（`BulletSprite` 死亡表现后回池）；子弹命中改 `cast_motion` 扫掠 | 0.9.2 / 0.9.3 |
 | 2026-12-04 | **原型闭环完成**：战斗 → 拼船 → 战斗循环跑通；阶段切换清全部子弹；`0.9.1` 六项全部达成 | 0.9.1 |
 
 ---

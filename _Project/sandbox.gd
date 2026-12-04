@@ -9,7 +9,6 @@ var preview_cell: Vector2i = Vector2i.ZERO
 var is_preview_visible: bool = false
 
 @onready var player_ship: PlayerShip = $PlayerShip
-@onready var core_raft: CoreRaft = $PlayerShip/CoreRaft
 @onready var raft_manager: RaftManager = $PlayerShip/RaftManager
 @onready var enemy_manager: EnemyManager = $EnemyManager
 
@@ -41,6 +40,12 @@ func world_to_cell(p_position: Vector2) -> Vector2i:
 		roundi(p_position.x / Raft.CELL_SIZE),
 		roundi(p_position.y / Raft.CELL_SIZE)
 	)
+
+
+## 统一开关所有核心的发射
+func set_all_cores_firing(p_is_firing: bool) -> void:
+	for core in raft_manager.get_cores():
+		core.is_firing = p_is_firing
 
 
 func _create_phase_machine() -> GameStateMachine:
