@@ -105,7 +105,11 @@ func _can_interact_with(p_entity: Entity) -> bool:
 ## 命中结算，子类可以覆写来加特殊效果
 func _on_hit(p_entity: Entity) -> void:
 	if p_entity is Ship:
-		(p_entity as Ship).take_damage(data.get_damage())
+		var damage := data.get_damage()
+		print("[子弹命中] %s → shield=%.2f body=%.2f energy=%.2f" % [
+			p_entity.name, damage.shield, damage.body, damage.energy,
+		])
+		(p_entity as Ship).take_damage(damage)
 
 	die()
 
