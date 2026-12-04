@@ -438,11 +438,19 @@
 - [x] `EnemyShip._physics_process` 调 `behavior._physics_update(self, delta)` ✅ 2026-12-04
 - [x] `target_position` 每帧同步 ✅ 2026-12-04
 
-**敌人攻击（未做）**
+**状态机与敌人攻击（进行中）**
 
+- [x] `state/state.gd`：`State extends RefCounted`，`on_enter` / `on_exit` / `update(delta)` / `physics_update(delta)` ✅ 2026-12-04
+- [x] `state/state_machine.gd`：`StateMachine extends State`，`change_state` / `get_current_state` / `can_handle` / `allowed_state_script` / `fallback_state` ✅ 2026-12-04
+- [ ] `EnemyState extends State`，持有 `enemy: EnemyShip`
+- [ ] `EnemyStateMachine extends StateMachine`，持有 `enemy`，设 `allowed_state_script` 或覆写 `can_handle`
+- [ ] `StraightChaseState`：直线追，进入 `attack_range` 切 `AttackState`
+- [ ] `AttackState`：按 `attack_interval_frames` 攻击，超距 / 无目标切回 `StraightChaseState`
+- [ ] `EnemyShip` 持有 `state_machine`，`_physics_process` 调 `state_machine.physics_update(delta)`
 - [ ] `EnemyShip` 加 `attack_interval_frames: int`（整数帧）
-- [ ] 进入攻击距离后按间隔对 `target_entity` 造成伤害
-- [ ] 攻击距离用坐标差判断
+- [ ] `EnemyShip` 加 `change_state(next: State)` 转发方法
+- [ ] `EnemyShip` 删除 `behavior` 字段
+- [ ] 删除 `behavior/` 目录下的 `behavior.gd`、`enemy_behavior.gd`、`straight_chase_behavior.gd`（被状态机取代）
 
 **血量联动（未做）**
 
