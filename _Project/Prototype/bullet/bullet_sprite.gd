@@ -37,8 +37,6 @@ var _current_move_state := MoveState.new()
 
 
 func _ready() -> void:
-	# 压过木筏贴图，不然拼船阶段后放的木筏会盖住船内子弹
-	z_index = 1
 	if bullet_data != null:
 		bullet_data.data_changed.connect(_on_data_changed)
 

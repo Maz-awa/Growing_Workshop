@@ -14,6 +14,10 @@ func _init() -> void:
 
 
 func _on_enter() -> void:
+	# 进入拼船时清场，敌人打过来的子弹不该穿进拼船阶段
+	if is_instance_valid(sandbox.player_ship):
+		sandbox.player_ship.clear_all_bullets()
+
 	sandbox.core_raft.is_firing = false
 	sandbox.is_preview_visible = true
 	_preview_rot = Direction.UP

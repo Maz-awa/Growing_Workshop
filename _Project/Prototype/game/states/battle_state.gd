@@ -7,6 +7,10 @@ func _init() -> void:
 
 
 func _on_enter() -> void:
+	# 从拼船切回来时清掉残留子弹，避免拼船阶段留下的旧子弹继续飞
+	if is_instance_valid(sandbox.player_ship):
+		sandbox.player_ship.clear_all_bullets()
+
 	sandbox.core_raft.is_firing = true
 
 	if not sandbox.enemy_manager.wave_cleared.is_connected(_on_wave_cleared):
