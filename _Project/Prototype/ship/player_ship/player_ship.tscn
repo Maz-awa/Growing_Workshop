@@ -1,13 +1,13 @@
 [gd_scene format=3 uid="uid://djw4ktosl4wt"]
 
-[ext_resource type="Script" uid="uid://dfi8flwm7aqiq" path="res://_Project/Prototype/entity/ship/player_ship/player_ship.gd" id="1_05p40"]
+[ext_resource type="Script" uid="uid://dfi8flwm7aqiq" path="res://_Project/Prototype/ship/player_ship/player_ship.gd" id="1_05p40"]
 [ext_resource type="Script" uid="uid://cm8nmxvxittvw" path="res://_Project/Prototype/raft/core/core_raft.gd" id="2_4axun"]
 [ext_resource type="Script" uid="uid://cmr1u24xpp0xe" path="res://_Project/Prototype/raft/split_raft.gd" id="3_0fr1e"]
 [ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/Prototype/raft/raft.gd" id="4_541dh"]
-[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/Prototype/entity/bullet/bullet_buff.gd" id="5_ua7e0"]
+[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/Prototype/bullet/bullet_buff.gd" id="5_ua7e0"]
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/Prototype/raft/raft_config.gd" id="6_6gfxt"]
 [ext_resource type="Script" uid="uid://6ffm1bwvgiv2" path="res://_Project/Prototype/raft/damage_buff_raft.gd" id="7_l1bbt"]
-[ext_resource type="Script" uid="uid://gy0mpu0t7tm1" path="res://_Project/Prototype/entity/bullet/bullet_manager.gd" id="8_l671f"]
+[ext_resource type="Script" uid="uid://gy0mpu0t7tm1" path="res://_Project/Prototype/bullet/bullet_manager.gd" id="8_l671f"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_fwa1v"]
 

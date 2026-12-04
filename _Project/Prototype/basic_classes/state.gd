@@ -9,12 +9,12 @@ var state_machine: StateMachine
 var is_alive := false
 
 
-## 请求状态机切换到 next
-func change_state_to(next: State) -> void:
+## 请求状态机按 key 切换到对应状态
+func change_state_to(state_key: StringName) -> void:
 	if state_machine == null:
 		push_warning("State 没有绑定状态机，无法切换")
 		return
-	state_machine.change_state(next)
+	state_machine.change_state_by_key(state_key)
 
 
 func on_enter() -> void:

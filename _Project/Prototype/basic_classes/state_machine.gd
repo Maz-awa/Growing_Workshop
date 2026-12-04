@@ -5,10 +5,27 @@ extends State
 ## 实函数在这里处理转发与生命周期；子类覆写 _xxx 钩子
 
 var _current: State
+## 状态注册表：key -> State 实例
+var _state_registry: Dictionary = {}
 ## 不合规的状态被拒绝时，改切到这个状态；为空则保持原状态
 var fallback_state: State
 ## 允许管理的状态基类脚本；为空表示不限制
 var allowed_state_script: Script
+
+
+## 注册一个可切换的状态
+func register_state(state_key: StringName, state: State) -> void:
+	_state_registry[state_key] = state
+	state.state_machine = self
+
+
+## 按 key 切换状态
+func change_state_by_key(state_key: StringName) -> void:
+	var next: State = _state_registry.get(state_key)
+	if next == null:
+		push_warning("StateMachine 未注册状态：%s" % state_key)
+		return
+	change_state(next)
 
 
 ## 切换状态

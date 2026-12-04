@@ -7,7 +7,7 @@ signal bullet_arrived
 
 ## 舱内子弹的当前状态
 ## 因为只会用于外部获取状态，不参与行为，就不用 State 类了
-enum State {
+enum BulletState {
 	WAITING,	# 等待进入木筏，仅用于狼跳时间容错
 	ENTERING,	# 正在进入木筏
 	PROCESSING,	# 正在木筏中央处理逻辑 
@@ -27,7 +27,7 @@ enum DeathCause {
 }
 
 var move_time: float = 1.0
-var state: State = State.LEAVING	# 因为最开始是从核心木筏发射出去
+var state: BulletState = BulletState.LEAVING	# 因为最开始是从核心木筏发射出去
 var _is_dead := false
 var current_raft: Raft
 
@@ -78,7 +78,7 @@ func die(death_cause: DeathCause = DeathCause.UNKNOWN) -> void:
 	_is_dead = true
 	
 	if is_instance_valid(current_raft):
-		if state == State.STAYING:
+		if state == BulletState.STAYING:
 			current_raft.is_occupied = false
 		current_raft = null
 	
@@ -87,7 +87,7 @@ func die(death_cause: DeathCause = DeathCause.UNKNOWN) -> void:
 
 
 func is_staying() -> bool:
-	return state == State.STAYING
+	return state == BulletState.STAYING
 
 
 func is_alive() -> bool:

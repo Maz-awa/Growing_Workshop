@@ -8,9 +8,9 @@ const COYOTE_FRAMES: int = 5
 ## 子弹最多允许经过的木筏数
 const MAX_STEPS: int = 8
 ## 船内子弹的场景文件
-const BULLET_SPRITE_SCENE := preload("res://_Project/Prototype/entity/bullet/bullet_sprite.tscn")
+const BULLET_SPRITE_SCENE := preload("res://_Project/Prototype/bullet/bullet_sprite.tscn")
 ## 真实子弹的场景文件
-const BULLET_SCENE = preload("res://_Project/Prototype/entity/bullet/bullet.tscn")
+const BULLET_SCENE = preload("res://_Project/Prototype/bullet/bullet.tscn")
 
 ## 核心木筏节点
 @export var core: CoreRaft
@@ -79,7 +79,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 		var offset := Direction.dir_to_vec2(dir) * Raft.CELL_SIZE
 		
 		# 1 离开旧木筏
-		sprite.state = BulletSprite.State.LEAVING
+		sprite.state = BulletSprite.BulletState.LEAVING
 		if not await _move_sprite_to(sprite, cell_to_world(cell) + offset * 0.5):
 			return
 		
@@ -90,7 +90,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			return
 		
 		# 2 进入新木筏时
-		sprite.state = BulletSprite.State.ENTERING
+		sprite.state = BulletSprite.BulletState.ENTERING
 		sprite.current_raft = new_raft
 		# 因为“进入右边的竹筏”等于“从竹筏的左边进入”，为了转化一下参考系对方向取了个反
 		if not new_raft.can_enter(Direction.opposite(dir)):
@@ -98,28 +98,28 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			return
 		if new_raft.is_occupied:
 			# 2.25 等待木筏释放
-			sprite.state = BulletSprite.State.WAITING
+			sprite.state = BulletSprite.BulletState.WAITING
 
 			if not await _wait_for_center_free(sprite, new_raft):
 				if is_instance_valid(sprite):
 					sprite.die(BulletSprite.DeathCause.OCCUPIED)
 				return
 
-			sprite.state = BulletSprite.State.ENTERING
+			sprite.state = BulletSprite.BulletState.ENTERING
 		
 		# 2.5 进入新木筏
 		if not await _move_sprite_to(sprite, cell_to_world(new_cell)):
 			return
 		
 		# 3 到达中心点时
-		sprite.state = BulletSprite.State.PROCESSING
+		sprite.state = BulletSprite.BulletState.PROCESSING
 		cell = new_cell
 		
 		var res := new_raft.on_bullet_reached_center(data, Direction.opposite(dir))
 		
 		if res.stay_time > 0.0:
 			# 3.25 在中心停留时
-			sprite.state = BulletSprite.State.STAYING
+			sprite.state = BulletSprite.BulletState.STAYING
 			new_raft.is_occupied = true
 
 			await _wait_physics(res.stay_time)
@@ -127,7 +127,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			if not is_instance_valid(sprite):
 				return
 			
-			sprite.state = BulletSprite.State.PROCESSING
+			sprite.state = BulletSprite.BulletState.PROCESSING
 			if is_instance_valid(new_raft):
 				new_raft.is_occupied = false
 		
