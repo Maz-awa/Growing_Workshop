@@ -36,7 +36,7 @@ func can_handle(next: State) -> bool:
 	if allowed_state_script == null:
 		return true
 
-	var script := next.get_script()
+	var script: Script = next.get_script()
 	while script != null:
 		if script == allowed_state_script:
 			return true
