@@ -6,6 +6,8 @@ extends State
 var _current: State
 ## 不合规的状态被拒绝时，改切到这个状态；为空则保持原状态
 var fallback_state: State
+## 允许管理的状态基类脚本；为空表示不限制
+var allowed_state_script: Script
 
 
 ## 切换状态
@@ -28,9 +30,19 @@ func change_state(next: State) -> void:
 		_current.on_enter()
 
 
-## 子类覆写：本状态机接受哪些状态
-func can_handle(_next: State) -> bool:
-	return true
+## 默认实现：判断 next 是否继承自 allowed_state_script
+## 子类可以覆写成更精确的判断（比如用 is 直接判类型）
+func can_handle(next: State) -> bool:
+	if allowed_state_script == null:
+		return true
+
+	var script := next.get_script()
+	while script != null:
+		if script == allowed_state_script:
+			return true
+		script = script.get_base_script()
+
+	return false
 
 
 func get_current_state() -> State:
@@ -47,9 +59,9 @@ func on_exit() -> void:
 		_current.on_exit()
 
 
-func logic_update() -> void:
+func update(delta: float) -> void:
 	if _current != null:
-		_current.logic_update()
+		_current.update(delta)
 
 
 func physics_update(delta: float) -> void:
