@@ -2,7 +2,7 @@ class_name Raft
 extends Sprite2D
 ## 木筏的基类
 
-const CELL_SIZE: float = 16.0
+const CELL_SIZE: float = 12.0
 const DEFAULT_CONFIG := preload("res://_Project/raft/basic_raft_config.tres")
 ## 原型阶段的基础贴图，正式美术资源到位后替换
 const DEFAULT_TEXTURE := preload("res://_Project/Arts/icon.svg")
