@@ -1,0 +1,78 @@
+class_name StateMachine
+extends State
+## 状态机基类
+## 本身也是 State，可以被父状态机整体当作一个状态切换
+
+## 状态机内部当前运行的状态
+var _current: State
+## 不合规的状态被拒绝时，改切到这个状态；为空则保持原状态
+var fallback_state: State
+## 允许管理的状态基类脚本；为空表示不限制
+var allowed_state_script: Script
+
+
+## 切换状态
+func change_state(next: State) -> void:
+	if not can_handle(next):
+		push_warning("StateMachine 不接受状态：%s" % next)
+		if fallback_state == null:
+			return
+		next = fallback_state
+
+	if _current == next:
+		return
+
+	if _current != null:
+		_current.on_exit()
+
+	_current = next
+
+	if _current != null:
+		_current.on_enter()
+
+
+## 强制重新进入当前状态（先 exit 再 enter），用于重置状态内部数据
+func restart_state() -> void:
+	if _current == null:
+		return
+	_current.on_exit()
+	_current.on_enter()
+
+
+## 默认实现：判断 next 是否继承自 allowed_state_script
+## 子类可以覆写成更精确的判断（比如用 is 直接判类型）
+func can_handle(next: State) -> bool:
+	if allowed_state_script == null:
+		return true
+
+	var script: Script = next.get_script()
+	while script != null:
+		if script == allowed_state_script:
+			return true
+		script = script.get_base_script()
+
+	return false
+
+
+func get_current_state() -> State:
+	return _current
+
+
+func on_enter() -> void:
+	if _current != null:
+		_current.on_enter()
+
+
+func on_exit() -> void:
+	if _current != null:
+		_current.on_exit()
+
+
+func update(delta: float) -> void:
+	if _current != null:
+		_current.update(delta)
+
+
+func physics_update(delta: float) -> void:
+	if _current != null:
+		_current.physics_update(delta)

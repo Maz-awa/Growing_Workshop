@@ -1,6 +1,6 @@
 class_name ShipStats
 extends RefCounted
-## 用于整合与船相关的属性数值
+## 挂载在 ship 上，用于整合与船体相关的属性数值
 
 
 signal hp_changed(current: float, maximum: float)

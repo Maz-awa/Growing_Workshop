@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cbe45wkqdgfbc"]
 
-[ext_resource type="PackedScene" uid="uid://c5i78ffay4ntg" path="res://_Project/Prototype/entity/ship/enemy_ship.tscn" id="1_fvegi"]
-[ext_resource type="PackedScene" uid="uid://djw4ktosl4wt" path="res://_Project/Prototype/entity/ship/player_ship.tscn" id="1_gbu0c"]
+[ext_resource type="PackedScene" uid="uid://c5i78ffay4ntg" path="res://_Project/Prototype/entity/ship/enemy_ship/enemy_ship.tscn" id="1_fvegi"]
+[ext_resource type="PackedScene" uid="uid://djw4ktosl4wt" path="res://_Project/Prototype/entity/ship/player_ship/player_ship.tscn" id="1_gbu0c"]
 [ext_resource type="Script" uid="uid://bj3pnsxlf2dqk" path="res://_Project/Prototype/behavior/straight_chase_behavior.gd" id="2_ld1w1"]
 
 [sub_resource type="Resource" id="Resource_fvegi"]
@@ -11,7 +11,6 @@ metadata/_custom_type_script = "uid://bj3pnsxlf2dqk"
 [node name="Sandbox" type="Node2D" unique_id=734282718]
 
 [node name="EnemyShip" parent="." unique_id=1677583489 node_paths=PackedStringArray("target_entity") instance=ExtResource("1_fvegi")]
-visible = false
 position = Vector2(145, -525)
 target_entity = NodePath("../PlayerShip")
 behavior = SubResource("Resource_fvegi")

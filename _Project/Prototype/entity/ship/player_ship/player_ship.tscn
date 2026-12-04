@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://djw4ktosl4wt"]
 
-[ext_resource type="Script" uid="uid://dfi8flwm7aqiq" path="res://_Project/Prototype/entity/ship/player_ship.gd" id="1_05p40"]
+[ext_resource type="Script" uid="uid://dfi8flwm7aqiq" path="res://_Project/Prototype/entity/ship/player_ship/player_ship.gd" id="1_05p40"]
 [ext_resource type="Script" uid="uid://cm8nmxvxittvw" path="res://_Project/Prototype/raft/core/core_raft.gd" id="2_4axun"]
 [ext_resource type="Script" uid="uid://cmr1u24xpp0xe" path="res://_Project/Prototype/raft/split_raft.gd" id="3_0fr1e"]
 [ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/Prototype/raft/raft.gd" id="4_541dh"]
