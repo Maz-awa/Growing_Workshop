@@ -2,7 +2,7 @@ class_name Raft
 extends Node2D
 ## 木筏的基类
 
-const CELL_SIZE := 80
+const CELL_SIZE: float = 80.0
 const DEFAULT_CONFIG := preload("res://_Project/Prototype/raft/basic_raft_config.tres")
 
 ## 木筏所使用的配置文件

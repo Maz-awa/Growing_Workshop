@@ -1,8 +1,8 @@
 class_name BulletManager
 extends Node2D
 
-## 单个木筏节点的边长
-const CELL_SIZE: float = 80.0
+## 单个木筏节点的边长（引用 Raft 的常量，保持单一来源）
+const CELL_SIZE: float = Raft.CELL_SIZE
 ## 前方木筏被占用时子弹的最长等待帧数（注意单位是物理帧数不是秒）
 ## 不要问我为什么名字用的是土狼时间，问就是之前跟着平台跳跃教程搞得我路径依赖了
 const COYOTE_FRAMES: int = 5
