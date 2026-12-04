@@ -1,0 +1,39 @@
+class_name Sandbox
+extends Node2D
+## 原型沙盒，负责创建阶段状态机并给状态提供船体引用
+
+var phase_machine: GameStateMachine
+
+@onready var player_ship: PlayerShip = $PlayerShip
+@onready var core_raft: CoreRaft = $PlayerShip/CoreRaft
+@onready var raft_manager: RaftManager = $PlayerShip/RaftManager
+
+
+func _ready() -> void:
+	phase_machine = _create_phase_machine()
+
+
+func _physics_process(delta: float) -> void:
+	if phase_machine != null:
+		phase_machine.physics_update(delta)
+
+
+## 世界坐标转格子坐标
+func world_to_cell(p_position: Vector2) -> Vector2i:
+	return Vector2i(
+		roundi(p_position.x / Raft.CELL_SIZE),
+		roundi(p_position.y / Raft.CELL_SIZE)
+	)
+
+
+func _create_phase_machine() -> GameStateMachine:
+	var machine := GameStateMachine.new()
+	machine.sandbox = self
+
+	machine.register_states_from_dir()
+	machine.on_enter()
+
+	if machine.initial_state_key != &"":
+		machine.change_state_by_key(machine.initial_state_key)
+
+	return machine

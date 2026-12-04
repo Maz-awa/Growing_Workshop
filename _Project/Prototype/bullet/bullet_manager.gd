@@ -19,12 +19,19 @@ const BULLET_SCENE = preload("res://_Project/Prototype/bullet/bullet.tscn")
 
 ## 子弹移动一个木筏距离需要的时间
 var bullet_move_time := 1.0
-var grid: Dictionary[Vector2i, Raft] = {}
+## 木筏查询入口，由宿主船在初始化时注入
+var raft_manager: RaftManager
 
 
 func _ready() -> void:
 	core.core_fired.connect(_on_core_fired)
-	_init_rafts_grid.call_deferred()
+
+
+## 查询某个格子上的木筏；没注入 RaftManager 时返回空，子弹会直接飞出船体
+func _get_raft_at(cell: Vector2i) -> Raft:
+	if raft_manager == null:
+		return null
+	return raft_manager.get_raft(cell)
 
 
 func clear_all_ship_bullets() -> void:
@@ -47,12 +54,6 @@ func cell_to_world(cell: Vector2i) -> Vector2:
 	return Vector2(cell) * Raft.CELL_SIZE
 
 
-func _init_rafts_grid() -> void:
-	grid.clear()
-	for raft: Raft in get_tree().get_nodes_in_group(&"raft"):
-		grid[raft.cell] = raft
-
-
 func _spawn_bullet_sprite(cell: Vector2i, dir: int, data: BulletData = null) -> void:
 	var sprite := BULLET_SPRITE_SCENE.instantiate() as BulletSprite
 	if sprite == null:
@@ -63,7 +64,7 @@ func _spawn_bullet_sprite(cell: Vector2i, dir: int, data: BulletData = null) -> 
 	
 	sprite.bullet_data = data
 	sprite.position = cell_to_world(cell)
-	sprite.current_raft = grid.get(cell)
+	sprite.current_raft = _get_raft_at(cell)
 	sprite.move_time = bullet_move_time * 0.5	# 移动是按每半个竹筏移动一次
 	sprite.add_to_group(&"ship_bullet")
 	
@@ -84,7 +85,7 @@ func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> v
 			return
 		
 		# 1.5 离开旧木筏时：
-		var new_raft: Raft = grid.get(new_cell)
+		var new_raft: Raft = _get_raft_at(new_cell)
 		if new_raft == null:
 			_launch(sprite, cell, dir)
 			return

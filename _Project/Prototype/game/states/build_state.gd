@@ -1,0 +1,65 @@
+extends GameState
+## 拼船阶段：鼠标放置木筏、左右键旋转、右键拆除
+## 木筏的增删全部走 RaftManager，这里不维护任何格子表
+
+## 顺时针 90 度一档的朝向序列
+const ROT_STEPS: Array[int] = [Direction.UP, Direction.RIGHT, Direction.DOWN, Direction.LEFT]
+
+## 当前预览的朝向
+var _preview_rot: int = Direction.UP
+
+
+func _init() -> void:
+	state_name = &"build"
+
+
+func _on_enter() -> void:
+	sandbox.core_raft.is_firing = false
+	_preview_rot = Direction.UP
+	print("[阶段] 进入拼船")
+
+
+func _on_exit() -> void:
+	sandbox.core_raft.is_firing = true
+
+
+func _physics_update(_delta: float) -> void:
+	if Input.is_action_just_pressed(&"ui_accept"):
+		change_state_to(&"battle")
+		return
+
+	if Input.is_action_just_pressed(&"ui_left"):
+		_rotate_preview(-1)
+	elif Input.is_action_just_pressed(&"ui_right"):
+		_rotate_preview(1)
+
+	var cell := sandbox.world_to_cell(sandbox.get_global_mouse_position())
+
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_try_place(cell)
+	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		sandbox.raft_manager.remove_raft(cell)
+
+
+func _rotate_preview(p_steps: int) -> void:
+	var index := ROT_STEPS.find(_preview_rot)
+	_preview_rot = ROT_STEPS[(index + p_steps + ROT_STEPS.size()) % ROT_STEPS.size()]
+
+
+## 木筏必须贴着已有木筏放，不能悬空
+func _try_place(cell: Vector2i) -> void:
+	if sandbox.raft_manager.has_raft(cell):
+		return
+	if not _has_neighbor(cell):
+		return
+
+	var raft := Raft.new()
+	raft.raft_rot = _preview_rot
+	sandbox.raft_manager.place_raft(raft, cell)
+
+
+func _has_neighbor(cell: Vector2i) -> bool:
+	for offset in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+		if sandbox.raft_manager.has_raft(cell + offset):
+			return true
+	return false

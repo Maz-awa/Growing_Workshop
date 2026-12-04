@@ -9,6 +9,9 @@ signal core_fired(dir: int)
 const FIRE_INTERVAL := 1.0
 const DEFAULT_CORE_CONFIG := preload("res://_Project/Prototype/raft/core/core_config.tres")
 
+## 是否允许发射，拼船阶段由阶段状态机关闭
+var is_firing: bool = true
+
 ## 子弹发射的冷却计时
 var _cooldown := 1.0
 
@@ -22,6 +25,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_firing:
+		return
+
 	_cooldown -= delta
 	if _cooldown > 0.0:
 		return

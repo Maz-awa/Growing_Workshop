@@ -8,6 +8,7 @@
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/Prototype/raft/raft_config.gd" id="6_6gfxt"]
 [ext_resource type="Script" uid="uid://6ffm1bwvgiv2" path="res://_Project/Prototype/raft/damage_buff_raft.gd" id="7_l1bbt"]
 [ext_resource type="Script" uid="uid://gy0mpu0t7tm1" path="res://_Project/Prototype/bullet/bullet_manager.gd" id="8_l671f"]
+[ext_resource type="Script" uid="uid://nfiu68a5djxs" path="res://_Project/Prototype/raft/raft_manager.gd" id="9_raftmgr"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_fwa1v"]
 
@@ -57,3 +58,7 @@ metadata/_custom_type_script = "uid://6ffm1bwvgiv2"
 script = ExtResource("8_l671f")
 core = NodePath("../CoreRaft")
 metadata/_custom_type_script = "uid://gy0mpu0t7tm1"
+
+[node name="RaftManager" type="Node2D" parent="."]
+script = ExtResource("9_raftmgr")
+metadata/_custom_type_script = "uid://nfiu68a5djxs"

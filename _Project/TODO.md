@@ -540,9 +540,38 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 ### 0.8.6 拼船阶段
 
-> **前置已完成**（`0.8.5` + `0.8.5b`），可以开始。
-> 待细化：拖拽、旋转、装配、进入战斗的切换。
-> **要定的事**：战斗 / 拼船的阶段切换是否复用同一套 `State` + `StateMachine`，还是另起一套。倾向复用，否则两套生命周期语义会分叉。注意 `EnemyStateMachine` 已经把 `can_handle` 覆写成 `is EnemyState`，阶段机复用时要自己再覆写一次。
+> **已完成**。阶段切换复用 `State` + `StateMachine`，没有另起一套。
+
+**船体结构改造**
+
+- [x] 新建 `RaftManager`（`raft/raft_manager.gd`）：持有 `grid`，提供 `rebuild()` / `get_raft()` / `has_raft()` / `place_raft()` / `remove_raft()` ✅ 2026-12-04
+- [x] `player_ship.tscn` 加 `RaftManager` 节点 ✅ 2026-12-04
+- [x] `BulletManager` 剥离 `grid` 与 `_init_rafts_grid()`，改持 `raft_manager` 引用，查询统一走 `_get_raft_at()` ✅ 2026-12-04
+- [x] `PlayerShip._on_ready` 里 `rebuild()` 并注入 `bullet_manager.raft_manager` ✅ 2026-12-04
+- [x] `CoreRaft` 加 `is_firing` 发射开关 ✅ 2026-12-04
+- [x] `rebuild()` 用宿主船的子节点扫描而不是全场景扫 `raft` 组，两条船同场时不会串 ✅ 2026-12-04
+
+**阶段机**
+
+- [x] 新建 `GameState` / `GameStateMachine`（`game/`），`can_handle` 覆写为 `is GameState`，`_setup_state` 注入 `sandbox` ✅ 2026-12-04
+- [x] 状态目录 `game/states/`，`battle_state` / `build_state` ✅ 2026-12-04
+- [x] `sandbox.gd` 挂 `sandbox.tscn` 根节点，建阶段机并转发 `physics_update` ✅ 2026-12-04
+- [x] `battle_state` 进时开火、退时停火 ✅ 2026-12-04
+- [x] `build_state` 进时停火、退时恢复开火 ✅ 2026-12-04
+
+**拼船操作**
+
+- [x] `Sandbox.world_to_cell()`：世界坐标转格子坐标 ✅ 2026-12-04
+- [x] 左键放置：判空格 + 判四邻已有木筏（不能悬空），`Raft.new()` + `place_raft()` ✅ 2026-12-04
+- [x] 左右方向键旋转预览朝向，`ROT_STEPS` 循环 ✅ 2026-12-04
+- [x] 右键拆除，走 `raft_manager.remove_raft()` ✅ 2026-12-04
+
+**未做（原型阶段不要求）**
+
+- [ ] 木筏视觉表现：`Raft` 节点没有 `_draw` 也没有 `Sprite2D`，拼船放上去看不见方块，只能靠子弹路径判断有没有放对
+- [ ] 放置预览格子（半透明高亮）
+- [ ] 试发射：按 `0.9.2` 后置
+- [ ] 阶段切换方式：现在按空格手动切，`EnemyManager` 做完后应改成清完波次自动切
 
 ### 0.8.7 敌人管理与对象池
 
@@ -579,7 +608,7 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 - [x] `0.8.5` 敌人状态接入：状态机替代 `behavior`，敌人能贴近并发射子弹 ✅ 2026-12-04
 - [x] `0.8.5b` 数据驱动敌人：`EnemyConfig` + `EnemyStats`，敌人不再写子类 ✅ 2026-12-04
-- [ ] `0.8.6` 拼船阶段：放置、旋转、拆除、试发射、战斗 / 拼船切换
+- [x] `0.8.6` 拼船阶段：放置、旋转、拆除、战斗 / 拼船切换（试发射与视觉表现后置）✅ 2026-12-04
 - [ ] `0.8.7` `EnemyManager`：按 config 生成敌人、波次推进
 - [ ] `0.8.8` 木筏数据驱动：`RaftConfig` + 状态控制行为，删遗留子类
 - [ ] 原型验收：能打完一波、能拼一次船、木筏能改变子弹路由并打出伤害
@@ -875,6 +904,7 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-04 | 按实际代码补勾 `0.7.1` / `0.7.4` 前半（`BulletState` 枚举、`RaftConfig` 接入均已存在）；推进度速览表补 0.5~0.8 四行 | 0.7.1 / 0.7.4 / 第 1 节 |
 | 2026-12-04 | **归并策略变更**：原型验证完直接并入原项目，此后不再维护原型；新增阶段 0.9（原型收尾与归并）；阶段 2 / 4 / 5 标作废、阶段 6 缩减、阶段 9 改归并验收；`0.8.8` 补「木筏行为也由状态机控制」的方向 | 0.9 / 0.8.8 / 2 / 4 / 5 / 6 / 9 |
 | 2026-12-04 | 敌人改为状态机驱动 + 数据驱动：`EnemyConfig` / `EnemyStats` / `Ship` 钩子拆层（`_ready` + `_create_stats`）/ `Bullet` 阵营判断 / `StateMachine.initial_state_key` / 删除 `behavior/`；**敌人改为远程发射子弹，状态里不再出现扣血代码** | 0.8.5 / 0.8.5b / 0.8.7 / 0.9.1 |
+| 2026-12-04 | `0.8.6` 完成：新增 `RaftManager` 接管木筏登记，`BulletManager` 剥离 `grid` 只负责子弹；阶段机 `GameState` / `GameStateMachine` + `battle` / `build`；`CoreRaft.is_firing`；拼船放置 / 旋转 / 拆除 | 0.8.6 / 0.9.1 / N-10 |
 
 ---
 
