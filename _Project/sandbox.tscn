@@ -9,8 +9,7 @@
 [node name="Sandbox" type="Node2D" unique_id=734282718]
 script = ExtResource("3_sandbox")
 play_area_aspect = 0.9
-build_camera_position = Vector2(71, 0)
-build_camera_zoom = Vector2(4, 4)
+build_camera_zoom = 4.0
 metadata/_custom_type_script = "uid://yygk1avav6bu"
 
 [node name="PlayerShip" parent="." unique_id=579477068 instance=ExtResource("1_gbu0c")]
@@ -24,7 +23,7 @@ spawn_x_range = 0.0
 metadata/_custom_type_script = "uid://cvnd8wd7daqyq"
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1434469844]
-position = Vector2(284.4, -200)
+position = Vector2(284.4, 0)
 
 [node name="UILayer" type="CanvasLayer" parent="." unique_id=502663777]
 layer = 10

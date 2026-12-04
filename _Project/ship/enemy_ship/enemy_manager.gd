@@ -16,7 +16,7 @@ signal wave_cleared
 ## 两次生成之间的物理帧间隔
 @export var spawn_interval_frames: int = 60
 ## 敌人生成的纵向位置（世界坐标，玩家在原点附近）
-@export var spawn_y: float = -500.0
+@export var spawn_y: float = -280.0
 ## 敌人生成的横向随机范围
 @export var spawn_x_range: float = 200.0
 
