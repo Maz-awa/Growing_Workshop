@@ -17,7 +17,9 @@ func _on_enter() -> void:
 	# 进入拼船时清场，敌人打过来的子弹不该穿进拼船阶段
 	if is_instance_valid(sandbox.player_ship):
 		sandbox.player_ship.clear_all_bullets()
+		sandbox.player_ship.reset_to_origin()
 
+	sandbox.apply_build_camera()
 	sandbox.set_all_cores_firing(false)
 	sandbox.is_preview_visible = true
 	_preview_rot = Direction.UP
@@ -32,7 +34,7 @@ func _on_exit() -> void:
 
 func _physics_update(_delta: float) -> void:
 	if Input.is_action_just_pressed(&"ui_accept"):
-		change_state_to(&"battle")
+		sandbox.change_phase_with_transition(&"battle")
 		return
 
 	if Input.is_action_just_pressed(&"rotate_left"):

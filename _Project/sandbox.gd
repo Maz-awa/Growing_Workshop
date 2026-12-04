@@ -2,15 +2,29 @@ class_name Sandbox
 extends Node2D
 ## 原型沙盒，负责创建阶段状态机并给状态提供船体引用
 
+## 黑屏过场的单程时长，秒
+const TRANSITION_TIME: float = 0.2
+
+## 战斗阶段的相机参数
+@export var battle_camera_position: Vector2 = Vector2(377.0, -200.0)
+@export var battle_camera_zoom: Vector2 = Vector2(1.0, 1.0)
+## 拼船阶段的相机参数
+@export var build_camera_position: Vector2 = Vector2(150.0, 0.0)
+@export var build_camera_zoom: Vector2 = Vector2(2.0, 2.0)
+
 var phase_machine: GameStateMachine
 
 ## 拼船阶段的鼠标格子预览
 var preview_cell: Vector2i = Vector2i.ZERO
 var is_preview_visible: bool = false
 
+var _is_transitioning := false
+
 @onready var player_ship: PlayerShip = $PlayerShip
 @onready var raft_manager: RaftManager = $PlayerShip/RaftManager
 @onready var enemy_manager: EnemyManager = $EnemyManager
+@onready var camera: Camera2D = $Camera2D
+@onready var fade_rect: ColorRect = $FadeLayer/FadeRect
 
 
 func _ready() -> void:
@@ -46,6 +60,41 @@ func world_to_cell(p_position: Vector2) -> Vector2i:
 func set_all_cores_firing(p_is_firing: bool) -> void:
 	for core in raft_manager.get_cores():
 		core.is_firing = p_is_firing
+
+
+## 切到战斗阶段的相机
+func apply_battle_camera() -> void:
+	_set_camera(battle_camera_position, battle_camera_zoom)
+
+
+## 切到拼船阶段的相机
+func apply_build_camera() -> void:
+	_set_camera(build_camera_position, build_camera_zoom)
+
+
+## 带黑屏过场的阶段切换
+## 淡入 → 切阶段（相机和船位在这期间变化）→ 淡出
+func change_phase_with_transition(p_key: StringName) -> void:
+	if _is_transitioning:
+		return
+	_is_transitioning = true
+
+	var tween_in := create_tween()
+	tween_in.tween_property(fade_rect, "color:a", 1.0, TRANSITION_TIME)
+	await tween_in.finished
+
+	phase_machine.change_state_by_key(p_key)
+
+	var tween_out := create_tween()
+	tween_out.tween_property(fade_rect, "color:a", 0.0, TRANSITION_TIME)
+	await tween_out.finished
+
+	_is_transitioning = false
+
+
+func _set_camera(p_position: Vector2, p_zoom: Vector2) -> void:
+	camera.global_position = p_position
+	camera.zoom = p_zoom
 
 
 func _create_phase_machine() -> GameStateMachine:

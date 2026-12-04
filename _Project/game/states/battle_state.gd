@@ -11,6 +11,7 @@ func _on_enter() -> void:
 	if is_instance_valid(sandbox.player_ship):
 		sandbox.player_ship.clear_all_bullets()
 
+	sandbox.apply_battle_camera()
 	sandbox.set_all_cores_firing(true)
 
 	if not sandbox.enemy_manager.wave_cleared.is_connected(_on_wave_cleared):
@@ -30,4 +31,4 @@ func _on_exit() -> void:
 
 func _on_wave_cleared() -> void:
 	print("[阶段] 本波清空")
-	change_state_to(&"build")
+	sandbox.change_phase_with_transition(&"build")

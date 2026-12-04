@@ -2,6 +2,13 @@ class_name PlayerShip
 extends Ship
 ## 玩家船根节点
 
+## 常态移动速度
+@export var move_speed: float = 200.0
+## 低速模式的倍率
+@export var slow_ratio: float = 0.4
+## 战斗阶段的移动范围，世界坐标
+@export var move_bounds: Rect2 = Rect2(-199.0, -524.0, 806.0, 648.0)
+
 @onready var raft_manager: RaftManager = $RaftManager
 @onready var bullet_manager: BulletManager = $BulletManager
 
@@ -14,6 +21,20 @@ func _on_ready() -> void:
 
 	raft_manager.build_initial_layout()
 	bullet_manager.raft_manager = raft_manager
+
+
+func _physics_process(delta: float) -> void:
+	var direction := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+	if direction == Vector2.ZERO:
+		return
+
+	var speed := move_speed
+	if Input.is_action_pressed(&"focus_mode"):
+		speed *= slow_ratio
+
+	global_position = (global_position + direction * speed * delta).clamp(
+		move_bounds.position, move_bounds.end
+	)
 
 
 func _on_death(_death_cause) -> void:
@@ -29,3 +50,8 @@ func clear_all_bullets() -> void:
 
 	bullet_manager.clear_all_ship_bullets()
 	bullet_manager.clear_all_world_bullets()
+
+
+## 把船摆回原点，拼船阶段用
+func reset_to_origin() -> void:
+	global_position = Vector2.ZERO
