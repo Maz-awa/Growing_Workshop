@@ -1,9 +1,6 @@
 extends EnemyState
 ## 直线冲向目标，进入攻击距离后切到攻击状态
 
-# 这里下一个状态是固定的，就单独设一个常量方便看和改
-const NEXT_STATE
-
 
 func _physics_update(delta: float) -> void:
 	var target := enemy_ship.get_target_position()
