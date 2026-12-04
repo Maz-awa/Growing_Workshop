@@ -11,6 +11,7 @@ var is_preview_visible: bool = false
 @onready var player_ship: PlayerShip = $PlayerShip
 @onready var core_raft: CoreRaft = $PlayerShip/CoreRaft
 @onready var raft_manager: RaftManager = $PlayerShip/RaftManager
+@onready var enemy_manager: EnemyManager = $EnemyManager
 
 
 func _ready() -> void:

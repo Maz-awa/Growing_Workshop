@@ -575,12 +575,15 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 ### 0.8.7 敌人管理与对象池
 
-> 出怪需要一个统一入口，顺便把对象池接上。不急，等战斗侧结构稳定后再做。
+> **已完成**，对象池后置到归并后。
 
-- [ ] `EnemyManager`：读 `EnemyConfig`，实例化通用敌人模板，注入 config 后走初始化
-- [ ] 生成时注入宿主 `ship` 引用；状态机脚本与状态目录由 config 决定
-- [ ] 敌人对象池：`_on_death` 里从 `queue_free` 改成归还池
-- [ ] 波次配置（数量、间隔、类型）后续再细化
+- [x] `EnemyManager`（`ship/enemy_ship/enemy_manager.gd`）：`start_wave()` / `clear_all()` / `spawn_one()`，`wave_cleared` 信号 ✅ 2026-12-04
+- [x] 生成时注入 `enemy_config` 与 `target_entity`，生成位置在玩家上方一段距离、横向随机 ✅ 2026-12-04
+- [x] 波次计数：生成完毕且场上清空时发 `wave_cleared`，`battle_state` 收到后自动切拼船 ✅ 2026-12-04
+- [x] `EnemyConfig` / `BulletData` 从 `enemy_ship.tscn` 抽成独立 `.tres`，模板场景和 manager 共用同一份 ✅ 2026-12-04
+- [x] `sandbox.tscn` 删除静态敌人，改由 `EnemyManager` 生成 ✅ 2026-12-04
+- [ ] 敌人对象池：后置到归并后（见 `0.9.2`）
+- [ ] 波次配置表（多种敌人混编、数量曲线）：后置
 
 ### 0.8.8 木筏数据驱动改造
 
@@ -609,7 +612,7 @@ machine.change_state_by_key(initial_key)    # 首次进入
 - [x] `0.8.5` 敌人状态接入：状态机替代 `behavior`，敌人能贴近并发射子弹 ✅ 2026-12-04
 - [x] `0.8.5b` 数据驱动敌人：`EnemyConfig` + `EnemyStats`，敌人不再写子类 ✅ 2026-12-04
 - [x] `0.8.6` 拼船阶段：放置、旋转、拆除、战斗 / 拼船切换（试发射与视觉表现后置）✅ 2026-12-04
-- [ ] `0.8.7` `EnemyManager`：按 config 生成敌人、波次推进
+- [x] `0.8.7` `EnemyManager`：波次生成、`wave_cleared` 自动切阶段（对象池后置）✅ 2026-12-04
 - [ ] `0.8.8` 木筏数据驱动：`RaftConfig` + 状态控制行为，删遗留子类
 - [ ] 原型验收：能打完一波、能拼一次船、木筏能改变子弹路由并打出伤害
 
@@ -905,6 +908,7 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-04 | **归并策略变更**：原型验证完直接并入原项目，此后不再维护原型；新增阶段 0.9（原型收尾与归并）；阶段 2 / 4 / 5 标作废、阶段 6 缩减、阶段 9 改归并验收；`0.8.8` 补「木筏行为也由状态机控制」的方向 | 0.9 / 0.8.8 / 2 / 4 / 5 / 6 / 9 |
 | 2026-12-04 | 敌人改为状态机驱动 + 数据驱动：`EnemyConfig` / `EnemyStats` / `Ship` 钩子拆层（`_ready` + `_create_stats`）/ `Bullet` 阵营判断 / `StateMachine.initial_state_key` / 删除 `behavior/`；**敌人改为远程发射子弹，状态里不再出现扣血代码** | 0.8.5 / 0.8.5b / 0.8.7 / 0.9.1 |
 | 2026-12-04 | `0.8.6` 完成：新增 `RaftManager` 接管木筏登记，`BulletManager` 剥离 `grid` 只负责子弹；阶段机 `GameState` / `GameStateMachine` + `battle` / `build`；`CoreRaft.is_firing`；拼船放置 / 旋转 / 拆除 | 0.8.6 / 0.9.1 / N-10 |
+| 2026-12-04 | `0.8.7` 完成：`EnemyManager` 波次生成 + `wave_cleared` 自动切阶段；`EnemyConfig` / `BulletData` 抽成独立 `.tres`；`sandbox.tscn` 移除静态敌人；`Raft` / `CoreRaft` 加临时 `_draw`，拼船加鼠标格子预览 | 0.8.7 / 0.9.1 |
 
 ---
 

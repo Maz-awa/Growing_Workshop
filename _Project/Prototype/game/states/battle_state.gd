@@ -1,5 +1,5 @@
 extends GameState
-## 战斗阶段：核心开火，清完敌人后按确认键进入拼船
+## 战斗阶段：核心开火，清完一波后自动进入拼船
 
 
 func _init() -> void:
@@ -8,14 +8,28 @@ func _init() -> void:
 
 func _on_enter() -> void:
 	sandbox.core_raft.is_firing = true
+
+	if not sandbox.enemy_manager.wave_cleared.is_connected(_on_wave_cleared):
+		sandbox.enemy_manager.wave_cleared.connect(_on_wave_cleared)
+	sandbox.enemy_manager.start_wave()
+
 	print("[阶段] 进入战斗")
 
 
 func _on_exit() -> void:
 	sandbox.core_raft.is_firing = false
 
+	if sandbox.enemy_manager.wave_cleared.is_connected(_on_wave_cleared):
+		sandbox.enemy_manager.wave_cleared.disconnect(_on_wave_cleared)
+	sandbox.enemy_manager.clear_all()
+
 
 func _physics_update(_delta: float) -> void:
-	# 原型阶段先用按键切阶段，等 EnemyManager 做完再改成"清完波次自动切"
+	# 调试用：不打敌人也能手动跳到拼船阶段
 	if Input.is_action_just_pressed(&"ui_accept"):
 		change_state_to(&"build")
+
+
+func _on_wave_cleared() -> void:
+	print("[阶段] 本波清空")
+	change_state_to(&"build")
