@@ -12,16 +12,17 @@ func _ready() -> void:
 	_on_ready()
 
 
-## 子类覆写，不需要调 super
+## 用于子类覆写的 _ready 函数接口
 func _on_ready() -> void:
 	pass
 
 
 func _on_area_entered(area: Area2D) -> void:
 	if area is Entity:
-		entity_entered.emit(area)
+		entity_entered.emit(area as Entity)
 
 
-## 可以被瞄准的位置
+## 返回自身应当被瞄准的位置
+## 后续子类图像/碰撞表现可能与本身的 pos 存在偏移，因此有特殊“被瞄准点”的定义需求时可以覆写此方法
 func get_aim_position() -> Vector2:
 	return global_position

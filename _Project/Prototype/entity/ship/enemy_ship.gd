@@ -2,7 +2,7 @@ class_name EnemyShip
 extends Ship
 ## 敌人的意思是不是哥们
 
-@export var target_ship: Ship
+@export var target_entity: Entity
 @export var behavior: EnemyBehavior
 # 下面这俩玩意后面要收进config文件里
 @export var move_speed: float = 60.0
@@ -23,7 +23,8 @@ func _physics_process(delta: float) -> void:
 		behavior._physics_update(self, delta)
 
 
+## 获得目标实体的瞄准坐标
 func get_target_position() -> Vector2:
-	if target_ship == null:
+	if target_entity == null:
 		return global_position
-	return target_ship.global_position
+	return target_entity.get_aim_position()

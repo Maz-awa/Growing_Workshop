@@ -406,51 +406,51 @@
 
 ### 0.8.5 Ship 基类、行为基类与敌人反击
 
-> 先抽 `Ship` 作为“可被攻击实体”的统一基类，再建立行为结构，最后补“敌人能打船”。
+> 前置、行为基类、敌人接行为已完成；**敌人攻击**与**血量联动**还没做。
 > `CoreRaft` 不是根节点，它是船上的一个特殊木筏，**不**继承 `Ship`。
 
 **前置：Entity / Ship 基类与场景根改造**
 
-- [ ] `entity.gd`：`class_name Entity extends Area2D`，**只**提供 `get_aim_position() -> Vector2`（默认返回 `global_position`）；不放血量、伤害、死亡
-- [ ] `ship_stats.gd`：`class_name ShipStats extends RefCounted`，持有 `max_hp` / `hp` / `_is_dead`，实现 `take_damage(amount: float)`，发 `hp_changed` / `died` 信号
-- [ ] **`ShipStats` 不依赖 `BulletData`**，只接收 `float`；伤害取值由调用方完成
-- [ ] `ship.gd`：`class_name Ship extends Entity`，`@export var max_hp`，`_ready` 里 `if stats == null: stats = ShipStats.new(max_hp)` 并连接 `died`
-- [ ] `ShipStats` 的 `max_hp` 允许运行时修改（减最大生命类效果），修改时 clamp 当前 `hp`
-- [ ] `Ship.take_damage()` 转发给 `stats.take_damage()`
-- [ ] `player_ship.gd`：`class_name PlayerShip extends Ship`，覆写 `_on_death()`（不销毁），代表玩家船，作为场景根节点
-- [ ] `bullet.gd`：从 `extends Area2D` 改成 `extends Entity`
-- [ ] `sandbox.tscn` 根节点改为 `PlayerShip`，`CoreRaft`、`BulletManager`、`WorldLayer` 等挂为其子节点
-- [ ] `BulletManager.core` 的 `NodePath` 改成指向 `../CoreRaft`
-- [ ] `Enemy extends Ship`，`ship: PlayerShip` 指向玩家船，`get_target_position()` 改用 `target.get_aim_position()`
-- [ ] `CoreRaft` 保持 `extends Raft`，**不**继承 `Ship`
+- [x] `entity.gd`：`Entity extends Area2D`，提供 `get_aim_position()` 与 `entity_entered` 信号 ✅ 2026-12-04
+- [x] `entity.gd` 的 `_ready` 连 `area_entered` → 过滤后 emit `entity_entered`，并调 `_on_ready()` 钩子 ✅ 2026-12-04
+- [x] `ship_stats.gd`：`ShipStats extends RefCounted`，`max_hp` / `hp` setter 带 clamp，`take_damage` / `die` / `is_alive` ✅ 2026-12-04
+- [x] **`ShipStats` 不依赖 `BulletData`**，只接收 `float` ✅ 2026-12-04
+- [x] `ship.gd`：`extends Entity`，初始化放 `_on_ready()` ✅ 2026-12-04
+- [x] `ShipStats` 的 `max_hp` 允许运行时修改，修改时 clamp 当前 `hp` ✅ 2026-12-04
+- [x] `player_ship.gd`：`PlayerShip extends Ship`，覆写 `_on_death()` ✅ 2026-12-04
+- [x] `player_ship.tscn`：`Area2D` 根 + `CollisionShape2D` + 船体子节点 ✅ 2026-12-04
+- [x] `bullet.gd`：`extends Entity`，改用 `entity_entered` ✅ 2026-12-04
+- [x] `sandbox.tscn`：根为 `Sandbox`（`Node2D`），`PlayerShip` / `EnemyShip` 为实例 ✅ 2026-12-04
+- [x] `BulletManager.core` → `NodePath("../CoreRaft")` ✅ 2026-12-04
+- [x] `EnemyShip extends Ship`，`target_entity: Entity`，`get_target_position()` 用 `get_aim_position()` ✅ 2026-12-04
+- [x] `CoreRaft` 保持 `extends Raft` ✅ 2026-12-04
 
 **行为基类**
 
-- [ ] `behavior.gd`：`class_name Behavior extends Resource`，空壳，仅用于分类与 `is Behavior` 判断
-- [ ] `enemy_behavior.gd`：`class_name EnemyBehavior extends Behavior`，定义 `update(enemy: Enemy, delta: float)`
-- [ ] `straight_chase_behavior.gd`：直线冲向 `enemy.target_position`
-- [ ] 行为**不持有运行时状态**（`Resource` 会被共享），计时/目标放 `Enemy` 上
+- [x] `behavior.gd`：`Behavior extends Resource`，空壳 ✅ 2026-12-04
+- [x] `enemy_behavior.gd`：`_update` / `_physics_update` 钩子 ✅ 2026-12-04
+- [x] `straight_chase_behavior.gd`：直线追击，进入 `attack_range` 停下 ✅ 2026-12-04
+- [x] 行为不持有运行时状态（`Resource` 共享）✅ 2026-12-04
 
 **敌人接行为**
 
-- [ ] `Enemy` 加 `@export var behavior: EnemyBehavior`
-- [ ] `Enemy` 加 `@export var move_speed: float = 60.0`
-- [ ] `Enemy._physics_process` 调 `behavior.update(self, delta)`
-- [ ] `Enemy.target_position` 每帧同步为 `ship.target_position`，外部可改写它来“吸引火力”
+- [x] `EnemyShip.behavior` / `move_speed` / `attack_range` ✅ 2026-12-04
+- [x] `EnemyShip._physics_process` 调 `behavior._physics_update(self, delta)` ✅ 2026-12-04
+- [x] `target_position` 每帧同步 ✅ 2026-12-04
 
-**敌人攻击**
+**敌人攻击（未做）**
 
-- [ ] `Enemy` 加 `attack_interval_frames: int`（整数帧，和全局时钟一致）
-- [ ] 进入攻击距离后按间隔对 `ship` 造成伤害
+- [ ] `EnemyShip` 加 `attack_interval_frames: int`（整数帧）
+- [ ] 进入攻击距离后按间隔对 `target_entity` 造成伤害
 - [ ] 攻击距离用坐标差判断
 
-**船体血量**
+**血量联动（未做）**
 
-- [ ] `PlayerShip` 实现 `die()`：停止发射 + 停止木筏逻辑 + 打印日志（UI 后面再做）
+- [ ] `PlayerShip._on_death` 停止发射、停止木筏逻辑（当前仅 `queue_free` 占位）
 
 **验收**
 
-- [ ] 敌人直线靠近船体
+- [x] 敌人直线靠近船体并停在 `attack_range` ✅ 2026-12-04
 - [ ] 靠近后 `PlayerShip` 血量下降
 - [ ] 血量归零后核心停止发射
 - [ ] 打死敌人后血量不再下降

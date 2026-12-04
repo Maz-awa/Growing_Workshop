@@ -1,5 +1,5 @@
 class_name Bullet
-extends Area2D
+extends Entity
 ## 真实的子弹，可以打到玩家或者敌人的那种真实的子弹
 ## 真实子弹是这个游戏里最真实的子弹
 
@@ -15,8 +15,8 @@ var angle: float = -PI / 2.0
 @onready var hit_shape: CollisionShape2D = $CollisionShape2D
 
 
-func _ready() -> void:
-	area_entered.connect(_on_area_entered)
+func _on_ready() -> void:
+	entity_entered.connect(_on_entity_entered)
 	if data == null:
 		push_error("bro 试图创造一个没用 BulletData 的棍母 Bullet")
 
@@ -25,6 +25,7 @@ func _physics_process(delta: float) -> void:
 	position += Vector2.from_angle(angle) * data.move_speed * delta
 
 
+## 初始化时用
 func setup(p_data: BulletData, p_angle: float, p_position: Vector2) -> void:
 	data = p_data
 	angle = p_angle
@@ -35,7 +36,7 @@ func die() -> void:
 	queue_free()
 
 
-func _on_area_entered(area: Area2D) -> void:
-	if area is EnemyShip:
-		area.take_damage(data.get_damage())
+func _on_entity_entered(entity: Entity) -> void:
+	if entity is Ship:
+		entity.take_damage(data.get_damage())
 		die()

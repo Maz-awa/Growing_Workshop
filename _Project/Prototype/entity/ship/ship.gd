@@ -1,13 +1,13 @@
 class_name Ship
-extends Area2D
-## 船
+extends Entity
+## 所有船的基类
 
 
 const DEFAULT_MAX_HP: float = 10.0
 
 var stats: ShipStats
 
-func _ready() -> void:
+func _on_ready() -> void:
 	if stats == null:
 		stats = ShipStats.new(DEFAULT_MAX_HP)
 	
