@@ -5,10 +5,10 @@ extends Node2D
 ## 黑屏过场的单程时长，秒
 const TRANSITION_TIME: float = 1.2
 
-## 游玩区占视口宽度的比例，右侧剩下的部分留给 UI
-@export_range(0.3, 0.9, 0.01) var play_area_ratio: float = 0.6
-## 游玩区四边各自向内收缩的比例，宽高同比缩小，不改变长宽比
-@export_range(0.0, 0.3, 0.01) var play_area_shrink: float = 0.05
+## 游玩区宽高比（宽 / 高），高度取满视口，宽度由它算出
+@export_range(0.3, 2.0, 0.01) var play_area_aspect: float = 0.7
+## 游玩区四边各自向内收的像素
+@export var play_area_margin: float = 48.0
 ## 战斗阶段的相机参数
 @export var battle_camera_position: Vector2 = Vector2(377.0, -200.0)
 @export var battle_camera_zoom: Vector2 = Vector2(1.0, 1.0)
@@ -33,7 +33,7 @@ var _is_transitioning := false
 
 
 func _ready() -> void:
-	ui_panel.anchor_left = play_area_ratio
+	ui_panel.anchor_left = _get_play_area_screen_ratio()
 	player_ship.move_bounds = get_play_bounds()
 
 	phase_machine = _create_phase_machine()
@@ -64,27 +64,42 @@ func world_to_cell(p_position: Vector2) -> Vector2i:
 	)
 
 
-## 按视口、战斗相机和游玩区比例算出玩家可移动的世界矩形
-## 先按 play_area_ratio 切出左侧游玩区，四边再各自收缩 play_area_shrink 的比例
-## 宽高同比缩小，所以长宽比不会变
+## 游玩区在世界坐标里的矩形
+## 高度吃满视口高度，宽度 = 高度 × play_area_aspect，四边再各内收 play_area_margin 像素
 ## 视口尺寸取 project.godot 的配置值，headless 下 get_viewport_rect() 不可靠
 func get_play_bounds() -> Rect2:
-	var viewport_size := Vector2(
+	var viewport_size := _get_viewport_size()
+	var full_min := battle_camera_position - viewport_size * 0.5
+
+	var play_height := viewport_size.y
+	var play_width := play_height * play_area_aspect
+	var full_rect := Rect2(full_min, Vector2(play_width, play_height))
+
+	var margin := Vector2(play_area_margin, play_area_margin)
+	var inner_size := Vector2(
+		maxf(full_rect.size.x - play_area_margin * 2.0, 0.0),
+		maxf(full_rect.size.y - play_area_margin * 2.0, 0.0)
+	)
+
+	return Rect2(full_rect.position + margin, inner_size)
+
+
+## 游玩区在屏幕宽度上占的比例，用作 UI 面板的左锚点
+func _get_play_area_screen_ratio() -> float:
+	var viewport_width := float(ProjectSettings.get_setting("display/window/size/viewport_width", 1152))
+	if is_zero_approx(viewport_width):
+		return 0.5
+
+	var play_width := float(ProjectSettings.get_setting("display/window/size/viewport_height", 648)) * play_area_aspect
+	return clampf(play_width / viewport_width, 0.0, 1.0)
+
+
+## 视口在世界坐标下的尺寸，已考虑战斗相机的缩放
+func _get_viewport_size() -> Vector2:
+	return Vector2(
 		float(ProjectSettings.get_setting("display/window/size/viewport_width", 1152)),
 		float(ProjectSettings.get_setting("display/window/size/viewport_height", 648))
 	) / battle_camera_zoom
-	var full_min := battle_camera_position - viewport_size * 0.5
-
-	var play_width := viewport_size.x * play_area_ratio
-	var play_height := viewport_size.y
-
-	var shrink_x := play_width * play_area_shrink
-	var shrink_y := play_height * play_area_shrink
-
-	return Rect2(
-		full_min + Vector2(shrink_x, shrink_y),
-		Vector2(play_width - shrink_x * 2.0, play_height - shrink_y * 2.0)
-	)
 
 
 ## 统一开关所有核心的发射
