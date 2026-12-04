@@ -261,6 +261,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 ## 约定
 
 - **方向语义**：`dir` 是单个方向位，`rot` 是旋转量（用单个方向位表示），`mask` 是多个方向的位或。「子弹往右飞」等于「从右边格子的 LEFT 面进入」，所以入口面 = `Direction.opposite(移动方向)`
+- **伤害计算归消费方**：`Damage` 只负责装三种伤害值（护盾 / 本体 / 能量），不知道它们会被怎么处理。扣血、护盾吸收、能量结算全部发生在 `ShipStats.take_damage()` 里；某个对象如果需要特殊算法（比如「本次受伤取护盾伤和本体伤的平均值」），覆写自己的 `take_damage` 即可。`Bullet` 只负责把 `Damage` 递过去，不参与任何结算。
 - **阵营**：`Ship.faction` 和 `BulletData.faction` 相同时子弹不伤害。`NO_FACTION` 的船会被双方子弹都打
 - **时序**：会累积的计时用整数帧跑在 `_physics_process`；一次性计时（攻击冷却）用浮点秒也行
 - **命名**：文件 `snake_case.gd`、类 `PascalCase`、方法/变量 `snake_case`；bool 用 `is_` 前缀；时间/坐标/速度加 `_time` / `_position` / `_speed` 后缀
