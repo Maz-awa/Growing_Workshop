@@ -1,7 +1,7 @@
 class_name BulletManager
 extends Node2D
 ## 舱内子弹的帧驱动调度器
-## 每物理帧按「停留 → 运动 → 待生成舱内子弹 → 待发射真实子弹」四段处理
+## 每物理帧按「停留 → 运动 → 死亡表现 → 待生成舱内子弹 → 待发射真实子弹」五段处理
 ## 子弹节点本身不参与计算，所有判断都在这里
 
 ## 子弹最多允许经过的木筏数
@@ -25,6 +25,8 @@ var raft_manager: RaftManager
 var _staying: Array[BulletSprite] = []
 ## 运动中的子弹
 var _moving: Array[BulletSprite] = []
+## 正在播放死亡表现、等待回池的子弹
+var _dying: Array[BulletSprite] = []
 ## 本帧待生成的舱内子弹
 var _pending_sprites: Array[Dictionary] = []
 ## 本帧待发射的真实子弹
@@ -40,6 +42,8 @@ func _physics_process(_delta: float) -> void:
 		_tick_staying(sprite)
 	for sprite in _moving.duplicate():
 		_tick_moving(sprite)
+	for sprite in _dying.duplicate():
+		_tick_dying(sprite)
 
 	_flush_pending_sprites()
 	_flush_pending_launches()
@@ -64,12 +68,13 @@ func request_launch(p_data: BulletData, p_angle: float, p_position: Vector2) -> 
 
 
 func clear_all_ship_bullets() -> void:
-	for sprite in _staying + _moving:
+	for sprite in _staying + _moving + _dying:
 		if is_instance_valid(sprite):
-			sprite.die(BulletSprite.DeathCause.CLEARED)
+			_recycle(sprite)
 
 	_staying.clear()
 	_moving.clear()
+	_dying.clear()
 	_pending_sprites.clear()
 
 
@@ -97,6 +102,7 @@ func _get_raft_at(cell: Vector2i) -> Raft:
 func _tick_staying(sprite: BulletSprite) -> void:
 	if not is_instance_valid(sprite) or not sprite.is_alive():
 		_staying.erase(sprite)
+		_recycle(sprite)
 		return
 
 	sprite.stay_frames_left -= 1
@@ -106,18 +112,21 @@ func _tick_staying(sprite: BulletSprite) -> void:
 	if is_instance_valid(sprite.current_raft):
 		sprite.current_raft.is_occupied = false
 
-	_staying.erase(sprite)
 	_handover(sprite, sprite.is_passable)
 
 
 func _tick_moving(sprite: BulletSprite) -> void:
-	if not is_instance_valid(sprite) or not sprite.is_alive():
+	if not is_instance_valid(sprite):
 		_moving.erase(sprite)
 		return
 
-	if sprite.step_count > MAX_STEPS:
+	if not sprite.is_alive():
 		_moving.erase(sprite)
-		sprite.die(BulletSprite.DeathCause.EXHAUSTED)
+		_recycle(sprite)
+		return
+
+	if sprite.step_count > MAX_STEPS:
+		_kill(sprite, BulletSprite.DeathCause.EXHAUSTED)
 		return
 
 	var event := sprite.tick()
@@ -131,6 +140,18 @@ func _tick_moving(sprite: BulletSprite) -> void:
 			_on_reached_center(sprite)
 
 
+func _tick_dying(sprite: BulletSprite) -> void:
+	if not is_instance_valid(sprite):
+		_dying.erase(sprite)
+		return
+
+	if sprite.tick() != BulletSprite.Event.DEATH_FINISHED:
+		return
+
+	_dying.erase(sprite)
+	_recycle(sprite)
+
+
 ## 走完半个格子，到达旧格与新格的交界处
 func _on_left_old_cell(sprite: BulletSprite) -> void:
 	var new_cell := sprite.cell + Vector2i(Direction.dir_to_vec2(sprite.dir))
@@ -138,17 +159,14 @@ func _on_left_old_cell(sprite: BulletSprite) -> void:
 
 	if new_raft == null:
 		_launch_from_sprite(sprite)
-		_moving.erase(sprite)
 		return
 
 	if not new_raft.can_enter(Direction.opposite(sprite.dir)):
-		_moving.erase(sprite)
-		sprite.die(BulletSprite.DeathCause.BLOCKED)
+		_kill(sprite, BulletSprite.DeathCause.BLOCKED)
 		return
 
 	if new_raft.is_occupied:
-		_moving.erase(sprite)
-		sprite.die(BulletSprite.DeathCause.OCCUPIED)
+		_kill(sprite, BulletSprite.DeathCause.OCCUPIED)
 		return
 
 	sprite.state = BulletSprite.BulletState.ENTERING
@@ -166,7 +184,7 @@ func _on_reached_center(sprite: BulletSprite) -> void:
 
 	var raft := sprite.current_raft
 	if not is_instance_valid(raft):
-		sprite.die(BulletSprite.DeathCause.BLOCKED)
+		_kill(sprite, BulletSprite.DeathCause.BLOCKED)
 		return
 
 	var res := raft.on_bullet_reached_center(sprite.bullet_data, Direction.opposite(sprite.dir), sprite)
@@ -182,16 +200,39 @@ func _on_reached_center(sprite: BulletSprite) -> void:
 	_handover(sprite, res.is_passable)
 
 
-## 把来源 sprite 攒下的生成请求交给本帧队列，然后销毁来源
+## 把来源 sprite 攒下的生成请求交给本帧队列，然后让它进入死亡表现
 func _handover(sprite: BulletSprite, p_is_passable: bool) -> void:
 	for entry in sprite.pending_spawns:
 		_pending_sprites.append(entry)
 	sprite.pending_spawns.clear()
 
 	if p_is_passable:
-		sprite.die(BulletSprite.DeathCause.HANDOVER)
+		_kill(sprite, BulletSprite.DeathCause.HANDOVER)
 	else:
-		sprite.die(BulletSprite.DeathCause.ABSORBED)
+		_kill(sprite, BulletSprite.DeathCause.ABSORBED)
+
+
+## 标记死亡并把节点转入死亡表现表，等播完再回池
+func _kill(sprite: BulletSprite, p_cause: int) -> void:
+	if not is_instance_valid(sprite):
+		return
+
+	_staying.erase(sprite)
+	_moving.erase(sprite)
+	sprite.die(p_cause)
+
+	if not _dying.has(sprite):
+		_dying.append(sprite)
+
+
+## 无条件回收：重置字段并归还对象池
+func _recycle(sprite: BulletSprite) -> void:
+	_staying.erase(sprite)
+	_moving.erase(sprite)
+	_dying.erase(sprite)
+
+	sprite.reset_for_reuse()
+	PoolManager.return_instance(sprite)
 
 
 # ---- 队列消费 ----
@@ -213,12 +254,12 @@ func _flush_pending_launches() -> void:
 # ---- 生成 ----
 
 func _create_sprite(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: int) -> void:
-	var sprite := BULLET_SPRITE_SCENE.instantiate() as BulletSprite
+	var sprite := PoolManager.get_instance(BULLET_SPRITE_SCENE) as BulletSprite
 	if sprite == null:
 		push_error("兄啊，你这 bullet_sprite.tscn 怎么没挂脚本啊")
 		return
 
-	sprite.bullet_data = p_data
+	sprite.bind_data(p_data)
 	sprite.cell = p_cell
 	sprite.target_cell = p_cell
 	sprite.dir = p_dir
@@ -240,7 +281,7 @@ func _create_sprite(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: in
 ## 舱内子弹飞出船体，交给真实子弹
 func _launch_from_sprite(sprite: BulletSprite) -> void:
 	request_launch(sprite.bullet_data, Direction.dir_to_angle(sprite.dir), sprite.position)
-	sprite.die(BulletSprite.DeathCause.LAUNCHED)
+	_kill(sprite, BulletSprite.DeathCause.LAUNCHED)
 
 
 func _launch_now(p_data: BulletData, p_angle: float, p_position: Vector2) -> void:

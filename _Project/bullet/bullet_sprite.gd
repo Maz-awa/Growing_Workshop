@@ -4,10 +4,14 @@ extends Sprite2D
 ## 每物理帧由 BulletManager 调 tick() 前进一次，本身不参与任何逻辑判断
 
 
+## 死亡表现持续帧数
+const DEATH_FRAMES: int = 6
+
 ## tick 的返回值，由 manager 消费
 enum Event {
-	MOVING,		# 还在走
-	ARRIVED,	# 走完了当前这一段
+	MOVING,				# 还在走 / 还在播死亡表现
+	ARRIVED,			# 走完了当前这一段
+	DEATH_FINISHED,		# 死亡表现播完，可以回池
 }
 
 ## 舱内子弹的当前状态
@@ -49,6 +53,11 @@ var current_raft: Raft
 ## 木筏处理后是否允许继续
 var is_passable: bool = true
 
+## 是否正在播放死亡表现
+var is_dying: bool = false
+## 死亡表现剩余帧数
+var dying_frames_left: int = 0
+
 var bullet_data: BulletData
 
 ## 木筏请求生成的子弹，交接时才由 manager 取走
@@ -58,18 +67,19 @@ var _is_dead := false
 var _current_move_state := MoveState.new()
 
 
-func _ready() -> void:
-	if bullet_data != null:
-		bullet_data.data_changed.connect(_on_data_changed)
-
-
 ## 开始一段移动
 func start_move(p_target: Vector2, p_duration: float = -1.0) -> void:
 	_current_move_state.start(position, p_target, p_duration if p_duration > 0.0 else move_time)
 
 
-## 前进一个物理帧，返回这段移动是否走完
+## 前进一个物理帧
 func tick() -> Event:
+	if is_dying:
+		dying_frames_left -= 1
+		if dying_frames_left <= 0:
+			return Event.DEATH_FINISHED
+		return Event.MOVING
+
 	if not _current_move_state.is_active:
 		return Event.MOVING
 
@@ -83,9 +93,8 @@ func tick() -> Event:
 	return Event.MOVING
 
 
-## 给当前 BulletSprite 宰了
+## 标记死亡并开始播放死亡表现，真正的回收由 manager 在 DEATH_FINISHED 后做
 ## 要记得传 DeathCause 的参数，不然视效会失效
-## （这里其实是一个谐音冷笑话）
 func die(death_cause: DeathCause = DeathCause.UNKNOWN) -> void:
 	if death_cause == DeathCause.UNKNOWN:
 		push_warning("喂喂喂，为什么这里会有一个不知道自己 DeathCause 的 BulletSprite 啊")
@@ -95,12 +104,49 @@ func die(death_cause: DeathCause = DeathCause.UNKNOWN) -> void:
 		return
 
 	_is_dead = true
+	is_dying = true
+	dying_frames_left = DEATH_FRAMES
 	current_raft = null
-	queue_free()
+	_current_move_state.stop()
 
 
 func is_alive() -> bool:
 	return not _is_dead
+
+
+## 绑定子弹数据，负责切换 data_changed 的连接
+func bind_data(p_data: BulletData) -> void:
+	if bullet_data != null and bullet_data.data_changed.is_connected(_on_data_changed):
+		bullet_data.data_changed.disconnect(_on_data_changed)
+
+	bullet_data = p_data
+
+	if bullet_data != null:
+		bullet_data.data_changed.connect(_on_data_changed)
+		_on_data_changed()
+
+
+## 回池前把全部业务字段和视觉状态复原
+## 池化之后 _ready 不会重跑，所以这里必须列全
+func reset_for_reuse() -> void:
+	state = BulletState.LEAVING
+	cell = Vector2i.ZERO
+	target_cell = Vector2i.ZERO
+	dir = Direction.UP
+	step_count = 0
+	stay_frames_left = 0
+	current_raft = null
+	is_passable = true
+	is_dying = false
+	dying_frames_left = 0
+	_is_dead = false
+	move_time = 1.0
+	position = Vector2.ZERO
+	modulate = Color.WHITE
+	visible = true
+	pending_spawns.clear()
+	_current_move_state.stop()
+	bind_data(null)
 
 
 ## bullet_data 发生数据更新时触发
