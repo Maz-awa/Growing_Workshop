@@ -13,8 +13,8 @@ func _ready() -> void:
 	super()   
 
 
-func take_damage(amount: float) -> void:
-	stats.take_damage(amount)
+func take_damage(damage: Damage) -> void:
+	stats.take_damage(damage)
 
 
 func _on_death(_death_cause) -> void:

@@ -82,7 +82,9 @@ func _apply_bullet_config(data: BulletData, res: BulletCenterResult) -> void:
 	res.stay_time = config.stay_time
 
 	for buff in config.buffs:
-		data.buffs.append(buff.duplicate(true))
+		data.damage_buffs.append(buff.duplicate(true))
+
+	data.data_changed.emit()
 
 
 ## 请求生成下一颗舱内子弹

@@ -2,11 +2,16 @@ class_name Bullet
 extends Entity
 ## 真实的子弹，可以打到玩家或者敌人的那种真实的子弹
 ## 命中判定走形状扫掠，不用 area_entered 信号，避免高速穿过目标
+## 移动方式由 BulletType 指定的状态机决定；没配状态机时退回内置直线
+
+const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/bullet_types/straight_type.tres"
 
 var data: BulletData = BulletData.new()	# new 一个测试下
 ## 弧度制的飞行角度
 ## 虽然但是我是文盲搞不懂弧度，后面所有涉及到弧度的东西大概率都是 ai 帮忙搞的
 var angle: float = -PI / 2.0
+## 移动状态机，为空时走内置的 move_straight
+var state_machine: BulletStateMachine
 
 ## 子弹的碰撞箱
 ## 虽然但是圆形的碰撞箱是不是应该叫碰撞桶
@@ -17,9 +22,25 @@ var angle: float = -PI / 2.0
 func _on_ready() -> void:
 	if data == null:
 		push_error("bro 试图创造一个没用 BulletData 的棍母 Bullet")
+		return
+
+	# 保底类型：木筏正常创建子弹时会附类型，这里只兜住代码里裸 new 的情况
+	if data.bullet_type == null:
+		data.bullet_type = load(DEFAULT_BULLET_TYPE_PATH) as BulletType
+
+	state_machine = _create_state_machine()
 
 
 func _physics_process(delta: float) -> void:
+	if state_machine != null:
+		state_machine.physics_update(delta)
+		return
+
+	move_straight(delta)
+
+
+## 直线前进一帧，命中就结算
+func move_straight(delta: float) -> void:
 	var displacement := Vector2.from_angle(angle) * data.move_speed * delta
 	var hit := _sweep(displacement)
 
@@ -98,3 +119,29 @@ func setup(p_data: BulletData, p_angle: float, p_position: Vector2) -> void:
 
 func die() -> void:
 	queue_free()
+
+
+## 按子弹类型建移动状态机；类型或状态机脚本缺失时返回空，由内置直线兜底
+func _create_state_machine() -> BulletStateMachine:
+	var bullet_type := data.bullet_type
+	if bullet_type == null or bullet_type.state_machine_script == null:
+		return null
+
+	var machine := bullet_type.state_machine_script.new() as BulletStateMachine
+	if machine == null:
+		push_error("BulletType.state_machine_script 不是 BulletStateMachine 的子类")
+		return null
+
+	machine.bullet = self
+	machine.initial_state_key = bullet_type.initial_state_key
+
+	if bullet_type.states_dir_path != "":
+		machine.states_dir_path = bullet_type.states_dir_path
+
+	machine.register_states_from_dir()
+	machine.on_enter()
+
+	if machine.initial_state_key != &"":
+		machine.change_state_by_key(machine.initial_state_key)
+
+	return machine

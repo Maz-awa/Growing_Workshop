@@ -15,7 +15,7 @@ enum Event {
 }
 
 ## 舱内子弹的当前状态
-enum BulletState {
+enum Phase {
 	ENTERING,	# 正在进入木筏
 	PROCESSING,	# 正在木筏中央处理逻辑
 	STAYING,	# 正在木筏中央停留
@@ -37,7 +37,7 @@ enum DeathCause {
 ## 单段移动的时长（半格），单位为秒
 var move_time: float = 1.0
 ## 当前状态
-var state: BulletState = BulletState.LEAVING
+var state: Phase = Phase.LEAVING
 ## 当前所在格
 var cell: Vector2i = Vector2i.ZERO
 ## 正在前往的格
@@ -129,7 +129,7 @@ func bind_data(p_data: BulletData) -> void:
 ## 回池前把全部业务字段和视觉状态复原
 ## 池化之后 _ready 不会重跑，所以这里必须列全
 func reset_for_reuse() -> void:
-	state = BulletState.LEAVING
+	state = Phase.LEAVING
 	cell = Vector2i.ZERO
 	target_cell = Vector2i.ZERO
 	dir = Direction.UP
@@ -152,4 +152,5 @@ func reset_for_reuse() -> void:
 ## bullet_data 发生数据更新时触发
 ## 用于更新子弹的绘制表现
 func _on_data_changed() -> void:
-	modulate = Color.RED if bullet_data.get_damage() > 1.0 else Color.WHITE
+	var damage := bullet_data.get_damage()
+	modulate = Color.RED if damage.body > 1.0 else Color.WHITE

@@ -128,9 +128,9 @@ func _tick_moving(sprite: BulletSprite) -> void:
 		return
 
 	match sprite.state:
-		BulletSprite.BulletState.LEAVING:
+		BulletSprite.Phase.LEAVING:
 			_on_left_old_cell(sprite)
-		BulletSprite.BulletState.ENTERING:
+		BulletSprite.Phase.ENTERING:
 			_on_reached_center(sprite)
 
 
@@ -163,7 +163,7 @@ func _on_left_old_cell(sprite: BulletSprite) -> void:
 		_kill(sprite, BulletSprite.DeathCause.OCCUPIED)
 		return
 
-	sprite.state = BulletSprite.BulletState.ENTERING
+	sprite.state = BulletSprite.Phase.ENTERING
 	sprite.target_cell = new_cell
 	sprite.current_raft = new_raft
 	sprite.start_move(cell_to_world(new_cell), sprite.move_time)
@@ -174,7 +174,7 @@ func _on_reached_center(sprite: BulletSprite) -> void:
 	_moving.erase(sprite)
 
 	sprite.cell = sprite.target_cell
-	sprite.state = BulletSprite.BulletState.PROCESSING
+	sprite.state = BulletSprite.Phase.PROCESSING
 
 	var raft := sprite.current_raft
 	if not is_instance_valid(raft):
@@ -185,7 +185,7 @@ func _on_reached_center(sprite: BulletSprite) -> void:
 	sprite.is_passable = res.is_passable
 
 	if res.stay_time > 0.0:
-		sprite.state = BulletSprite.BulletState.STAYING
+		sprite.state = BulletSprite.Phase.STAYING
 		sprite.stay_frames_left = maxi(int(round(res.stay_time * Engine.physics_ticks_per_second)), 1)
 		sprite.current_raft.is_occupied = true
 		_staying.append(sprite)
@@ -258,7 +258,7 @@ func _create_sprite(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: in
 	sprite.target_cell = p_cell
 	sprite.dir = p_dir
 	sprite.step_count = p_step
-	sprite.state = BulletSprite.BulletState.LEAVING
+	sprite.state = BulletSprite.Phase.LEAVING
 	sprite.position = cell_to_world(p_cell)
 	sprite.current_raft = _get_raft_at(p_cell)
 	sprite.move_time = bullet_move_time * 0.5
