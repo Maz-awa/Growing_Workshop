@@ -8,7 +8,9 @@
 
 [node name="Sandbox" type="Node2D" unique_id=734282718]
 script = ExtResource("3_sandbox")
-play_area_aspect = 0.7
+play_area_aspect = 0.9
+build_camera_position = Vector2(71, 0)
+build_camera_zoom = Vector2(4, 4)
 metadata/_custom_type_script = "uid://yygk1avav6bu"
 
 [node name="PlayerShip" parent="." unique_id=579477068 instance=ExtResource("1_gbu0c")]
@@ -29,7 +31,7 @@ layer = 10
 
 [node name="UIPanel" type="ColorRect" parent="UILayer" unique_id=1701453092]
 anchors_preset = -1
-anchor_left = 0.39375
+anchor_left = 0.50625
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 0

@@ -6,15 +6,16 @@ extends Node2D
 const TRANSITION_TIME: float = 1.2
 
 ## 游玩区宽高比（宽 / 高），高度取满视口，宽度由它算出
-@export_range(0.3, 2.0, 0.01) var play_area_aspect: float = 0.7
+@export_range(0.3, 2.0, 0.01) var play_area_aspect: float = 0.9
 ## 游玩区四边各自向内收的像素
 @export var play_area_margin: float = 48.0
 ## 战斗阶段的相机参数
 @export var battle_camera_position: Vector2 = Vector2(377.0, -200.0)
 @export var battle_camera_zoom: Vector2 = Vector2(1.0, 1.0)
 ## 拼船阶段的相机参数
-@export var build_camera_position: Vector2 = Vector2(150.0, 0.0)
-@export var build_camera_zoom: Vector2 = Vector2(2.0, 2.0)
+## zoom 4 下世界可见宽 288，游玩区宽 145.8，位置取 71 让 (0,0) 落在游玩区中心
+@export var build_camera_position: Vector2 = Vector2(71.0, 0.0)
+@export var build_camera_zoom: Vector2 = Vector2(4.0, 4.0)
 
 var phase_machine: GameStateMachine
 
