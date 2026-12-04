@@ -15,7 +15,8 @@ const BULLET_SCENE = preload("res://_Project/bullet/bullet.tscn")
 @export var world_node: Node2D
 
 ## 子弹移动一个木筏距离需要的时间
-var bullet_move_time := 1.0
+## 格子从 40 缩到 16 后按比例缩短，保证子弹的视觉速度还是 40 像素/秒
+var bullet_move_time := 0.4
 ## 木筏查询入口，由宿主船在初始化时注入
 var raft_manager: RaftManager
 
