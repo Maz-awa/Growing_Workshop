@@ -3,16 +3,26 @@
 拼木筏打怪的 Godot 4 项目。核心发射子弹，子弹在木筏之间逐格路由（导流 / 分裂 / 吸收），飞出船体后命中敌人。玩家在战斗阶段移动整船，在拼船阶段摆木筏、改子弹路径。
 
 > 项目已从上一棒的 C# 版本归并为纯 GDScript：旧 C# 源码和自动吸附玩法全部移除，`.csproj` / `.sln` 和 C# 工具链保留，下一棒想用 C# 可以直接写。
-> 还没做的：玩家移动、相机跟随、对象池、完整数值模型。
+> 还没做的：拼船 UI 的候选池、关卡演出、子弹穿透 / 追踪的实际行为、护盾数值。
 
 ## 怎么跑
 
 用 Godot 4.7 打开项目，运行 `res://_Project/Scenes/main.tscn`（主场景，只实例化 `sandbox.tscn`）。
 
-- 自动进入战斗阶段，核心每秒向上发一颗子弹，敌人从上方生成并反击
-- 本波敌人清空后自动切到拼船阶段
-- 拼船阶段：鼠标左键放置木筏（必须贴着已有木筏），`Q` `E` 旋转朝向，右键拆除，`空格` 回战斗
-- 木筏贴图的朝向就是子弹的出口方向，核心是暖色那个
+**战斗阶段**
+
+- 自动进入，1 秒准备期后敌人从上方生成
+- `WASD` 或方向键移动，按住 `Shift` 或鼠标右键切低速
+- 本波敌人清空后停 1.5 秒，再黑屏过场切到拼船
+
+**拼船阶段**
+
+- 船回到 `(0,0)`、镜头拉近，此时不能移动
+- 鼠标左键放置木筏（必须贴着已有木筏），`Q` `E` 旋转朝向，右键拆除
+- 放置范围：左右各 3 格、上下各 5 格；`(0,0)` 是锚点格，不能拆
+- `空格` 回战斗
+
+木筏贴图的朝向就是子弹的出口方向，核心是暖色那块。
 
 ## 目录
 
@@ -20,14 +30,18 @@
 _Project/
   Scenes/main.tscn          项目主场景，只实例化 sandbox
   sandbox.tscn              游戏入口场景
-  sandbox.gd                阶段机宿主，持有船体与两个 manager 的引用
+  sandbox.gd                阶段机宿主 + 画面布局参数（游玩区、相机、过场）
+  pool_manager.gd           通用对象池，autoload
   basic_classes/            Entity / State / StateMachine / Direction
-  bullet/                   子弹数据、船内表现、真实子弹、BulletManager
+  bullet/                   子弹数据、伤害模型、船内表现、真实子弹、管理器
+    states/                 船外子弹的移动状态（straight）
+    bullet_types/           子弹类型资源（straight_type.tres）
   raft/                     木筏、木筏配置、木筏管理器、木筏行为状态
     core/                   核心木筏
     states/                 木筏行为状态（normal / split）
   ship/                     船基类、玩家船、敌人、敌人管理器、敌人状态
-    enemy_ship/
+    player_ship/            玩家船场景与脚本
+    enemy_ship/             敌人场景、配置、管理器
       straight_chase_enemy/ 敌人状态机与状态
   game/                     游戏阶段机与阶段状态
   Arts/                     美术资源
@@ -37,39 +51,68 @@ _Project/
 
 ### 格子坐标系
 
-船的木板以 `Vector2i` 格子为单位，一个格子边长 `Raft.CELL_SIZE`（当前 40 像素）。世界坐标 = `Vector2(cell) * CELL_SIZE`。整个游戏只有这一处定义格子大小，其他代码一律引用 `Raft.CELL_SIZE`。
+船的木板以 `Vector2i` 格子为单位，一个格子边长 `Raft.CELL_SIZE`（当前 16 像素）。世界坐标 = `Vector2(cell) * CELL_SIZE`。整个游戏只有这一处定义格子大小。
 
-核心木筏固定在 `(0, 0)`。
+核心默认在 `(0,0)`，但已经不是硬编码——位置由 `RaftManager.initial_layout` 决定，理论上可以有多个核心。
 
 ### 子弹的两段生命周期
 
-1. **船内**：`BulletSprite` 是纯表现节点，逻辑由 `BulletManager` 驱动。每走半格发一次 `bullet_arrived`，走到木筏中心时由 `Raft.on_bullet_reached_center()` 决定下一步：换方向、停留、分裂、还是被吸收。
-2. **船外**：`Bullet` 是 `Area2D`，直线飞行，撞到不同阵营的 `Ship` 就扣血并消失。
+1. **船内**：`BulletSprite` 是纯数据 + 贴图，逻辑全在 `BulletManager`。每走半格由 `tick()` 返回 `ARRIVED`，走到木筏中心时交给 `Raft.on_bullet_reached_center()` 决定下一步：换方向、停留、分裂、还是被吸收。
+2. **船外**：`Bullet` 是 `Area2D`，移动由 `BulletType` 指定的状态机决定（默认直线），命中用 `cast_motion` 形状扫掠，撞到不同阵营的 `Ship` 就扣血并消失。飞出相机可见区域时自动销毁。
 
-两段用不同的类，是因为船内要精确到格子、船外只要直线飞。
+两段用不同的类，是因为船内要精确到格子、船外要自由行为。
+
+### 伤害模型
+
+```
+Damage (RefCounted)        shield / body / energy
+BulletBuff (Resource)      三种伤害类型各自有 flat 和 mult
+BulletType (Resource)      继承 BulletBuff，多三个状态机字段
+BulletData (Resource)      base_shield / base_body / base_energy + bullet_type + damage_buffs
+```
+
+`get_damage()` 的顺序是「基础值 → 全部加算（含 `bullet_type.flat`）→ 全部乘算（含 `bullet_type.mult`）」，每个 buff 对每种伤害类型都是一个独立乘区，不分组。
+
+`Damage` 只负责装数值，怎么消费由 `ShipStats.take_damage()` 决定：先扣护盾，护盾没吸收完的比例再穿透到本体。
 
 ### 状态机三层结构
 
 ```
 State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter / _on_exit / _update / _physics_update 四个钩子
   └ StateMachine  注册表 + 按 key 切换 + 目录自动注册；本身也是一个 State，可以被父状态机当作整体
-      └ 具体状态机  EnemyStateMachine / RaftStateMachine / GameStateMachine
+      └ 具体状态机  EnemyStateMachine / RaftStateMachine / BulletStateMachine / GameStateMachine
 ```
 
 约定：
 
 - 状态文件不写 `class_name`，靠 `_init` 里 `state_name` 作为注册键
-- 状态机在自己的脚本同级 `states/` 目录里扫 `.gd` / `.gdc`，`can_handle` 通过才注册
+- 状态机在自己的脚本同级 `states/` 目录里扫 `.gd`，`can_handle` 通过才注册
 - 状态实例复用，`_on_enter` 必须重置内部字段
 - 状态之间只通过 `change_state_to(&"key")` 切换，不直接持引用
 
 ### 数据驱动
 
-敌人和木筏都不写子类，靠「配置资源 + 状态机脚本」描述：
+敌人、木筏、子弹都不写子类，靠「配置资源 + 状态机脚本」描述：
 
 - `EnemyConfig`：血量、移速、射程、攻击间隔、子弹模板、状态机脚本
 - `RaftConfig`：进出端口、默认出口、停留时间、buff、贴图、状态机脚本
-- 配置里的 `state_machine_script` 是 `Script` 引用，`states_dir_path` 为空时用状态机脚本同级的 `states/`
+- `BulletType`：移动状态机脚本 + 伤害修正
+- `RaftPlacement`：一块木筏的 `scene` / `config` / `cell` / `raft_rot`，由 `RaftManager.initial_layout` 批量生成
+
+配置里的 `state_machine_script` 是 `Script` 引用，`states_dir_path` 为空时用状态机脚本同级的 `states/`。
+
+### 画面布局
+
+`Sandbox` 上几个参数决定整个画面：
+
+| 变量 | 含义 |
+|---|---|
+| `play_area_aspect` | 游玩区宽高比，高度吃满视口，宽度由它算 |
+| `play_area_margin` | 游玩区四边内收的像素 |
+| `battle_camera_zoom` / `build_camera_zoom` | 两套相机缩放（单值） |
+| `battle_player_bottom_offset` | 战斗时 `(0,0)` 距游玩区底边的像素 |
+
+相机坐标不手填，由 `_get_camera_position_for(zoom, bottom_offset)` 算出来。`get_play_bounds()` 返回玩家可移动的世界矩形，`get_battle_view_bounds()` 返回整块可见区域（子弹出屏判定用）。
 
 ## 接口清单
 
@@ -92,49 +135,74 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`StateMachine extends State`** — 状态机基类
 
-- `var fallback_state: State` / `var allowed_state_script: Script` / `var states_dir_path: String` / `var initial_state_key: StringName`
+- `var fallback_state: State` / `var states_dir_path: String` / `var initial_state_key: StringName`
 - `register_state(key, state)`：手动注册
 - `register_states_from_dir()`：扫 `states_dir_path` 自动注册，**必须显式调用**
 - `change_state_by_key(key)` / `change_state(next)` / `restart_state()` / `get_current_state()`
-- `can_handle(next) -> bool`：默认按 `allowed_state_script` 判断，子类覆写成 `is XxxState`
+- `can_handle(next) -> bool`：子类覆写成 `is XxxState`
 - `[钩子] _setup_state(state) -> bool`：注册时注入依赖，返回 false 拒绝注册
 
 ### 子弹
 
+**`Damage extends RefCounted`** — 一次伤害结算的数据包
+
+- `shield` / `body` / `energy`
+
+**`BulletBuff extends Resource`** — 伤害修正
+
+- `shield_flat` / `shield_mult` / `body_flat` / `body_mult` / `energy_flat` / `energy_mult`
+
+**`BulletType extends BulletBuff`** — 子弹类型，唯一能改变行为的 buff
+
+- `state_machine_script: Script` / `states_dir_path: String` / `initial_state_key: StringName`
+
 **`BulletData extends Resource`** — 一颗子弹的数据
 
 - `signal data_changed`
-- `move_speed` / `faction` / `base_damage` / `buffs`
+- `move_speed` / `faction` / `base_shield` / `base_body` / `base_energy` / `bullet_type` / `damage_buffs`
 - `enum Factions { NO_FACTION, PLAYER, ENEMY }`
-- `get_damage() -> float`：目前直接返回 `base_damage`
+- `get_damage() -> Damage`：按「加算 → 乘算」算出三种类型的最终值
 
 **`Bullet extends Entity`** — 船外真实子弹
 
-- `data: BulletData` / `angle: float`
+- `data: BulletData` / `angle: float` / `state_machine: BulletStateMachine` / `despawn_bounds: Rect2`
 - `setup(data, angle, position)`：发射前调用
+- `move_straight(delta)`：直线推进一帧，命中就结算；状态机可以调它
 - `die()`：销毁
+- `[钩子] _can_interact_with(entity) -> bool`：默认只和不同阵营的 `Ship` 交互
+- `[钩子] _on_hit(entity)`：命中结算
 
-**`BulletSprite extends Sprite2D`** — 船内子弹表现
+**`BulletState extends State`** — 子弹移动状态基类，持有 `var bullet: Bullet`
 
-- `signal bullet_arrived`
-- `enum BulletState { WAITING, ENTERING, PROCESSING, STAYING, LEAVING }`
-- `enum DeathCause { ... }`
-- `move_to(target, duration)` / `die(death_cause)` / `is_alive()` / `is_staying()`
-- `var state` / `var current_raft` / `var bullet_data`
+**`BulletStateMachine extends StateMachine`** — `can_handle` 判 `is BulletState`
+
+**子弹状态**：`bullet/states/straight_state.gd`（每帧调 `bullet.move_straight(delta)`）
+
+**`BulletSprite extends Sprite2D`** — 船内子弹，纯数据 + 贴图
+
+- `enum Event { MOVING, ARRIVED, DEATH_FINISHED }`
+- `enum Phase { ENTERING, PROCESSING, STAYING, LEAVING }`
+- `enum DeathCause { LAUNCHED, BLOCKED, OCCUPIED, ABSORBED, EXHAUSTED, HANDOVER, CLEARED, ... }`
+- `var phase` / `var cell` / `var target_cell` / `var dir` / `var step_count` / `var stay_frames_left` / `var current_raft` / `var is_passable` / `var bullet_data`
+- `var is_dying` / `var dying_frames_left`：死亡表现
+- `var pending_spawns: Array[Dictionary]`：木筏请求生成的下游子弹
+- `tick() -> Event`：前进一个物理帧
+- `die(cause)`：标记死亡并开始死亡帧
+- `bind_data(data)`：切换 `BulletData` 并重连 `data_changed`
+- `reset_for_reuse()`：回池前复原全部字段
 
 **`BulletCenterResult extends RefCounted`** — 木筏处理子弹后的返回值
 
-- `is_passable` / `stay_time` / `out_dir` / `spawned_bullets`
-- `rotate_all(rot)`：把里面所有方向从本地转世界
+- `is_passable: bool` / `stay_time: float`
 
-**`BulletManager extends Node2D`** — 船内子弹路由
+**`BulletManager extends Node2D`** — 船内子弹调度器
 
-- `@export var core: CoreRaft` / `@export var world_node: Node2D`
-- `var raft_manager: RaftManager`：由 `PlayerShip` 注入
+- `@export var world_node: Node2D`
+- `var raft_manager: RaftManager` / `var despawn_bounds: Rect2` / `var bullet_move_time: float`
+- `spawn_bullet(cell, dir, data, step, source = null)`：请求生成
+- `request_launch(data, angle, position)`：请求发射真实子弹
 - `clear_all_ship_bullets()` / `clear_all_world_bullets()`
 - `cell_to_world(cell) -> Vector2`
-
-**`BulletBuff extends Resource`** — buff 占位类型，内部待实现
 
 **`MoveState extends RefCounted`** — 按物理帧推进的插值移动
 
@@ -144,16 +212,17 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`Raft extends Sprite2D`** — 木筏基类
 
-- `const CELL_SIZE: float = 40.0`
+- `const CELL_SIZE: float = 16.0`
 - `@export var config: RaftConfig` / `@export var cell: Vector2i` / `@export var raft_rot: int`
 - `var is_occupied: bool` / `var state_machine: RaftStateMachine`
 - `can_enter(world_dir)` / `can_exit(world_dir)`
-- `on_bullet_reached_center(data, in_dir) -> BulletCenterResult`：外部唯一入口，`in_dir` 是世界方向
-- `[钩子] _handle_bullet(data, in_dir)`：本地方向，基础路由 + 状态行为
-- `[钩子] _apply_bullet_config(data, res)`：把 config 写进结果
-- `[钩子] _create_state_machine()`：按 config 建状态机
+- `on_bullet_reached_center(data, in_dir, sprite) -> BulletCenterResult`：外部唯一入口，`in_dir` 是世界方向
+- `request_spawn(cell, dir, data, sprite)` / `request_launch(data, angle, position)`
+- `[钩子] _handle_bullet(data, in_dir, sprite)`：本地方向，基础路由 + 状态行为
+- `[钩子] _apply_bullet_config(data, res)`
+- `[钩子] _create_state_machine()`
 
-**`CoreRaft extends Raft`** — 核心木筏，定时发射
+**`CoreRaft extends Raft`** — 核心木筏，每 `FIRE_INTERVAL_FRAMES` 帧向 `out_ports_mask` 各方向发一颗舱内子弹
 
 - `signal core_fired(dir: int)`
 - `var is_firing: bool`：拼船阶段由阶段机关闭
@@ -161,24 +230,23 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 **`RaftConfig extends Resource`**
 
 - `in_ports_mask` / `out_ports_mask` / `default_out_dir` / `stay_time` / `buffs`
-- `texture: Texture2D` / `state_machine_script: Script` / `states_dir_path: String` / `initial_state_key: StringName`
+- `texture` / `state_machine_script` / `states_dir_path` / `initial_state_key`
+
+**`RaftPlacement extends Resource`** — 一块木筏的初始摆放
+
+- `scene: PackedScene` / `config: RaftConfig` / `cell: Vector2i` / `raft_rot: int`
 
 **`RaftManager extends Node2D`** — 木筏登记表，木筏增删的唯一入口
 
-- `get_raft(cell) -> Raft` / `has_raft(cell) -> bool`
-- `place_raft(raft, cell)`：登记并挂到宿主船下
-- `remove_raft(cell)`：注销并 `queue_free`
-- `rebuild()`：从宿主船子树重建
+- `@export var raft_scene: PackedScene` / `@export var initial_layout: Array[RaftPlacement]`
+- `build_initial_layout()`：按 `initial_layout` 摆好整条船
+- `spawn_raft(placement) -> Raft`
+- `get_cores() -> Array[CoreRaft]`
+- `get_raft(cell)` / `has_raft(cell)` / `place_raft(raft, cell)` / `remove_raft(cell)` / `rebuild()`
 
-**`RaftState extends State`**
+**`RaftState extends State`**：`var raft: Raft`，`[钩子] handle_bullet(data, res, in_dir, sprite)`
 
-- `var raft: Raft`
-- `[钩子] handle_bullet(data, res, in_dir)`：本地方向
-
-**`RaftStateMachine extends StateMachine`**
-
-- `var raft: Raft`
-- `can_handle` 判 `is RaftState`，`_setup_state` 注入 `raft`
+**`RaftStateMachine extends StateMachine`**：`can_handle` 判 `is RaftState`，`_setup_state` 注入 `raft`
 
 **木筏状态**：`raft/states/normal_state.gd`（空实现）、`raft/states/split_state.gd`（本地方向为 DOWN 时分裂左右两颗）
 
@@ -188,65 +256,67 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 - `@export var faction: BulletData.Factions`
 - `var stats: ShipStats`
-- `take_damage(amount)`：转发给 `stats`
-- `[钩子] _create_stats() -> ShipStats`：决定用哪种数值类
-- `[钩子] _on_death(death_cause)`
+- `take_damage(damage: Damage)`：转发给 `stats`
+- `[钩子] _create_stats() -> ShipStats` / `[钩子] _on_death(death_cause)`
 
 **`ShipStats extends RefCounted`**
 
 - `signal hp_changed(current, maximum)` / `signal died(death_cause)`
-- `max_hp` / `hp`（setter 带 clamp）
-- `take_damage(amount)` / `die(death_cause)` / `is_alive()`
+- `max_hp` / `hp` / `max_shield` / `shield`
+- `take_damage(damage: Damage)`：先扣护盾，溢出比例穿透本体
+- `die(death_cause)` / `is_alive()`
 
 **`PlayerShip extends Ship`**
 
-- 覆写 `_on_ready`：把 `RaftManager` 注入 `BulletManager` 并 `rebuild()`
-- 覆写 `_on_death`：暂时直接 `queue_free`（整棵子树销毁，发射自然停止）
+- `@export var move_speed` / `@export var slow_ratio`
+- `var move_bounds: Rect2`（由 `Sandbox` 注入）/ `var is_movement_enabled: bool`
+- `clear_all_bullets()` / `reset_to_origin()`
+- `[钩子] _on_ready()`：建初始布局、把 `RaftManager` 注入 `BulletManager`
 
 **`EnemyShip extends Ship`**
 
 - `@export var target_entity: Entity` / `@export var config: EnemyConfig`
-- `var state_machine: EnemyStateMachine`
+- `var target_position: Vector2` / `var state_machine: EnemyStateMachine` / `var despawn_bounds: Rect2`
 - `fire_at(target_position)`：朝目标发射一颗敌方子弹
 - `get_stats() -> EnemyStats` / `get_target_position() -> Vector2`
-- `[钩子] _create_state_machine()` / `[钩子] _create_stats()`
 
-**`EnemyConfig extends Resource`**
+**`EnemyConfig extends Resource`**：`max_hp` / `move_speed` / `attack_range` / `attack_interval_frames` / `bullet_data` / `state_machine_script` / `states_dir_path`
 
-- `max_hp` / `move_speed` / `attack_range` / `attack_interval_frames`
-- `bullet_data: BulletData` / `state_machine_script: Script` / `states_dir_path: String`
-
-**`EnemyStats extends ShipStats`**
-
-- `move_speed` / `attack_range` / `attack_interval_frames` / `bullet_data`
-- `setup(config)`：从配置灌数值
+**`EnemyStats extends ShipStats`**：`move_speed` / `attack_range` / `attack_interval_frames` / `bullet_data`，`setup(config)`
 
 **`EnemyManager extends Node2D`**
 
 - `signal wave_cleared`
 - `@export var enemy_scene` / `enemy_config` / `target_entity` / `wave_size` / `spawn_interval_frames` / `spawn_y` / `spawn_x_range`
+- `var despawn_bounds: Rect2`
 - `start_wave()` / `clear_all()` / `spawn_one() -> EnemyShip`
 
 **`EnemyState extends State`**：`var enemy_ship: EnemyShip`
 
-**`EnemyStateMachine extends StateMachine`**：`var enemy_ship`，`can_handle` 判 `is EnemyState`
+**`EnemyStateMachine extends StateMachine`**：`can_handle` 判 `is EnemyState`
 
-**敌人状态**：`straight_chase_enemy/states/straight_chase_state.gd`（追击）、`attack_state.gd`（射程内按间隔开火）
+**敌人状态**：`straight_chase_state.gd`（追击）、`attack_state.gd`（射程内按间隔开火）
 
 ### 阶段
 
-**`Sandbox extends Node2D`** — 原型入口，持有阶段机
+**`Sandbox extends Node2D`** — 入口场景，持有阶段机与画面布局参数
 
 - `var phase_machine: GameStateMachine`
-- `var preview_cell: Vector2i` / `var is_preview_visible: bool`：拼船阶段鼠标格子预览
-- `world_to_cell(position) -> Vector2i`
-- `@onready` 引用：`player_ship` / `core_raft` / `raft_manager` / `enemy_manager`
+- `var preview_cell: Vector2i` / `var is_preview_visible: bool`
+- `world_to_cell(position)` / `get_play_bounds()` / `get_battle_view_bounds()`
+- `set_all_cores_firing(is_firing)`
+- `apply_battle_camera()` / `apply_build_camera()`
+- `change_phase_with_transition(key)`：黑屏淡入淡出后切阶段
+- `@onready`：`player_ship` / `raft_manager` / `enemy_manager` / `camera` / `fade_rect` / `ui_panel`
 
 **`GameState extends State`**：`var sandbox: Sandbox`
 
-**`GameStateMachine extends StateMachine`**：`var sandbox`，`can_handle` 判 `is GameState`
+**`GameStateMachine extends StateMachine`**：`can_handle` 判 `is GameState`
 
-**阶段状态**：`game/states/battle_state.gd`（开火 + 起波次，清空后切拼船）、`build_state.gd`（停火 + 放置 / 旋转 / 拆除木筏）
+**阶段状态**
+
+- `battle_state.gd`：开火、两段计时（`WAVE_START_DELAY_FRAMES` 准备期 / `WAVE_CLEAR_DELAY_FRAMES` 收尾期）
+- `build_state.gd`：停火、船回原点、禁移动、放置 / 旋转 / 拆除（`PLACE_HALF_WIDTH` / `PLACE_HALF_HEIGHT` 限制范围）
 
 ### 工具
 
@@ -256,13 +326,18 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `dir_rotate(dir, rot, reverse)` / `mask_rotate(mask, rot)` / `opposite(dir)` / `has(mask, dir)`
 - `to_str(mask)` / `mask_to_dirs(mask)` / `dir_to_vec2(dir)` / `dir_to_angle(dir)`
 
-> 旧的 `Enums` 已随归并删除，当前项目里没有任何枚举集合脚本。
+**`PoolManager`（autoload，无 `class_name`）** — 通用对象池
+
+- `get_instance(scene) -> Node`：池里有就复用，没有就新建；返回的节点不在树里
+- `return_instance(node)`：摘出树并入池，靠节点 meta 记录来源场景
+- `clear()`：清空所有池
+- 池不认业务字段，重置由使用方负责（`BulletSprite.reset_for_reuse()`）
 
 ## 约定
 
 - **方向语义**：`dir` 是单个方向位，`rot` 是旋转量（用单个方向位表示），`mask` 是多个方向的位或。「子弹往右飞」等于「从右边格子的 LEFT 面进入」，所以入口面 = `Direction.opposite(移动方向)`
 - **伤害计算归消费方**：`Damage` 只负责装三种伤害值（护盾 / 本体 / 能量），不知道它们会被怎么处理。扣血、护盾吸收、能量结算全部发生在 `ShipStats.take_damage()` 里；某个对象如果需要特殊算法（比如「本次受伤取护盾伤和本体伤的平均值」），覆写自己的 `take_damage` 即可。`Bullet` 只负责把 `Damage` 递过去，不参与任何结算。
-- **阵营**：`Ship.faction` 和 `BulletData.faction` 相同时子弹不伤害。`NO_FACTION` 的船会被双方子弹都打
+- **阵营**：`Ship.faction` 和 `BulletData.faction` 相同时子弹不伤害。`NO_FACTION` 的船会被双方子弹都打。`Bullet._can_interact_with()` 是唯一的判定点
 - **时序**：会累积的计时用整数帧跑在 `_physics_process`；一次性计时（攻击冷却）用浮点秒也行
 - **命名**：文件 `snake_case.gd`、类 `PascalCase`、方法/变量 `snake_case`；bool 用 `is_` 前缀；时间/坐标/速度加 `_time` / `_position` / `_speed` 后缀
 - **钩子**：`_` 开头的方法默认是给子类覆写的；实函数（`on_enter` / `physics_update` 这类）锁住必要逻辑，不要覆写

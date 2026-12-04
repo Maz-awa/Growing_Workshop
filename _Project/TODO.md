@@ -638,15 +638,17 @@ machine.change_state_by_key(initial_key)    # 首次进入
 ### 0.9.2 原型阶段明确后置的
 
 > 不写进原型，归并后再做。理由统一：不影响闭环验证，但会明显拖慢原型。
+> **2026-12-05 追记**：归并之后继续在正式项目上补，下面带 `[x]` 的已经是补完的状态。
 
-- [ ] 对象池：原型直接 `instantiate()` + `queue_free()`
-- [ ] `BulletBuff` 完整数值模型（加算 / 乘算分组、乘区上限），原型只做「伤害 +1」
-- [ ] 子弹路径可视化（贴图随增益变色 / 变大），原型用 `modulate` 顶一下
-- [ ] 拼船阶段的完整 UI（待选池、放置预览、撤销 / 重放），原型用固定几块木筏直接摆
+- [x] 对象池：`PoolManager`（autoload）已接入 `BulletSprite`，死亡表现后回池 ✅ 2026-12-05
+- [x] `BulletBuff` 数值模型：`Damage` / `BulletBuff` / `BulletType`，三种伤害类型各自加算 + 独立乘区 ✅ 2026-12-05
+- [x] 子弹命中改 `cast_motion` 形状扫掠，不再穿模 ✅ 2026-12-05
+- [ ] 子弹路径可视化（贴图随增益变色 / 变大），现在只有 `modulate` 变红
+- [ ] 拼船阶段的完整 UI（待选池、放置预览、撤销 / 重放），现在只有右侧深蓝占位
 - [ ] 波次配置表，原型写死数量与间隔
-- [ ] 相机跟随与缩放调优，原型固定镜头
+- [x] 相机：固定相机 + 战斗 / 拼船两套参数，位置由缩放和宽高比自动算 ✅ 2026-12-05
 - [ ] 死亡界面 / 失败流程，原型直接重开场景
-- [ ] 木筏数量上限、船体尺寸上限、复制次数上限这些数值约束
+- [x] 拼船范围限制：左右 3 格、上下 5 格，锚点格不可拆 ✅ 2026-12-05
 - [x] **木筏改由 `RaftManager` 按配置创建**：`RaftPlacement`（`scene` / `config` / `cell` / `raft_rot`）+ `RaftManager.initial_layout`，场景里只剩 `PlayerShip` / `BulletManager` / `RaftManager` 三个节点，核心也由配置生成 ✅ 2026-12-05
 - [x] **核心不再固定在 `(0,0)`、支持多核心**：`BulletManager.core` 删除，`CoreRaft` 自己调 `spawn_bullet`；`RaftManager.get_cores()` + `Sandbox.set_all_cores_firing()` 统一开关 ✅ 2026-12-05
 - [x] `CoreRaft` 发射改为帧计数（`FIRE_INTERVAL_FRAMES = 60`）✅ 2026-12-05
@@ -681,10 +683,52 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 **归并后待做**
 
-- [ ] `3.1`~`3.5` 输入层 + 玩家移动
-- [ ] `7.1`~`7.4` 相机跟随
-- [ ] `6.2` / `6.3` 对象池取舍与接入
+- [x] `3.1`~`3.5` 输入层 + 玩家移动（见 `0.9.4`）✅ 2026-12-05
+- [x] `7.1`~`7.4` 相机布局与两套参数（见 `0.9.4`）✅ 2026-12-05
+- [x] `6.2` / `6.3` 对象池（见 `0.9.2`）✅ 2026-12-05
 - [x] 木筏改由 `RaftManager` 按配置创建（见 `0.9.2`）✅ 2026-12-05
+
+### 0.9.4 原型可玩性补齐
+
+> 归并之后继续在正式项目上做的第一轮。目标是把「能跑通」补成「能玩」。
+
+**玩家操作**
+
+- [x] 输入映射：`move_left/right/up/down`（WASD + 方向键）、`focus_mode`（Shift + 鼠标右键）✅ 2026-12-05
+- [x] `PlayerShip` 移动 + 低速（`slow_ratio = 0.4`）+ 范围 `clamp` ✅ 2026-12-05
+- [x] 拼船阶段禁止移动 ✅ 2026-12-05
+- [x] 拼船时船回到 `(0,0)` ✅ 2026-12-05
+
+**画面布局**
+
+- [x] 游玩区宽高比 `play_area_aspect` 控制宽度，四边按像素内收 ✅ 2026-12-05
+- [x] 相机坐标由缩放和宽高比自动计算，缩放改单值 ✅ 2026-12-05
+- [x] 战斗时 `(0,0)` 距游玩区底边 `battle_player_bottom_offset` ✅ 2026-12-05
+- [x] 拼船相机 zoom 4、船居中 ✅ 2026-12-05
+- [x] 右侧 40% 深蓝色 UI 占位（`UILayer` / `UIPanel`）✅ 2026-12-05
+
+**阶段节奏**
+
+- [x] 黑屏淡入淡出过场（单程 1.2 秒）✅ 2026-12-05
+- [x] 「关卡完成」与「切阶段」分开：`WAVE_CLEAR_DELAY_FRAMES = 90` ✅ 2026-12-05
+- [x] 「进入阶段」与「关卡开始」分开：`WAVE_START_DELAY_FRAMES = 60` ✅ 2026-12-05
+
+**子弹**
+
+- [x] `Bullet` 移动状态机（`BulletState` / `BulletStateMachine` / `straight_state`），由 `BulletType` 决定 ✅ 2026-12-05
+- [x] 飞出屏幕自动销毁（玩家子弹 + 敌人子弹两条路径）✅ 2026-12-05
+- [x] 命中时输出伤害调试信息 ✅ 2026-12-05
+
+**木筏**
+
+- [x] 拼船放置范围限制（左右 3 格 / 上下 5 格），锚点格不可拆 ✅ 2026-12-05
+- [x] 木筏挂到 `RaftManager` 下 ✅ 2026-12-05
+
+**遗留**
+
+- [ ] `BulletType` 的 `PIERCE` / `HOMING` 只有枚举定义，行为未实现
+- [ ] 拼船放置用的 `raft.tscn` 都是默认配置，不能选类型
+- [ ] `ShipStats` 的护盾字段有了，但没有任何敌人或玩家配护盾
 
 ---
 
@@ -943,6 +987,8 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-05 | **归并完成**：`Prototype/` 内容上移到 `_Project/`、路径全局替换；`main.tscn` 改为实例化 `sandbox.tscn`；删全部 14 个旧 C# 与 `normal_raft.tscn`；**保留 csproj / sln / C# 工具链**；清 autoload；删 `enums.gd` | 0.9.3 / 9 |
 | 2026-12-05 | 舱内子弹改为帧驱动：`BulletSprite` 退化为数据 + 贴图、`tick() -> Event`；`BulletManager` 四段处理 + 停留 / 运动双表；木筏通过 `%BulletManager` 请求生成；每格交接 `HANDOVER` | 0.8.8 / 0.9.3 |
 | 2026-12-05 | 木筏改由 `RaftPlacement` + `RaftManager.initial_layout` 生成，核心也进布局并支持多个；`CoreRaft` 自发射 + 帧计数；`BulletManager.core` 删除；`PoolManager` 对象池（`BulletSprite` 死亡表现后回池）；子弹命中改 `cast_motion` 扫掠 | 0.9.2 / 0.9.3 |
+| 2026-12-05 | 伤害模型：`Damage`（护盾 / 本体 / 能量）+ `BulletBuff`（三类型加算 + 独立乘区）+ `BulletType extends BulletBuff`；`ShipStats` 加护盾与穿透比例结算；`Bullet` 移动状态机（`BulletState` / `BulletStateMachine` / `straight_state`） | 0.9.2 / 0.9.4 |
+| 2026-12-05 | 玩家操作与画面：输入映射（WASD + 方向键 / Shift + 右键低速）、`PlayerShip` 移动 clamp、两套相机参数由缩放和宽高比自动算、黑屏淡入淡出过场、右侧深蓝 UI 占位；拼船范围限制与锚点保护；阶段节奏拆成「进入 → 刷怪」和「清波 → 过场」两段计时；子弹出屏销毁 | 0.9.2 / 0.9.4 |
 | 2026-12-04 | **原型闭环完成**：战斗 → 拼船 → 战斗循环跑通；阶段切换清全部子弹；`0.9.1` 六项全部达成 | 0.9.1 |
 
 ---
@@ -954,7 +1000,7 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 - [ ] `N-01` 是否需要 `GlueRaft` / `ProduceRaft` / `AttackRaft`？目前三者都指向 `normal_raft.tscn`，是空占位
 - [ ] `N-02` 网格尺寸 124 / 木筏 128 / 生成最小间距 150 三者是否要统一（关系到随机生成的疏密手感）
 - [ ] `N-03` `health` 目前只写不读，是否加入战斗系统
-- [ ] `N-04` 对象池是否保留（等 `6.2` 的评估结论）
+- [x] `N-04` 对象池是否保留 —— **已确认保留**，`PoolManager`（autoload）已接入 `BulletSprite`，按 `PackedScene` 分桶，归还有 meta 记录来源 ✅ 2026-12-05
 - [ ] `N-05` 是否需要输入缓冲（等 `3.4` 的决定）
 - [ ] `N-06` 物理层是否需要命名分层（现在全部 layer 1）
 - [ ] `N-07` 是否给接龙后一棒留一个可玩的新机制
@@ -963,7 +1009,8 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 - [ ] `N-10` 船体结构从 `BulletManager` 剥离：之后把 `grid` 移到独立的 `ShipGrid`（或 `Boat` 聚合根），`BulletManager` 只依赖最小接口。**推荐依赖 `ShipGrid` 而不是 `Boat`**，避免 `Boat` 变上帝对象；`Boat` 若要通知发射，用信号而不是持有 `BulletManager`，否则两个 `class_name` 互相引用会循环。原型阶段先把 `grid.get()` 收成一个 `get_raft()` 方法即可
 - [ ] `N-11` 视觉平滑：逻辑继续跑在 `_physics_process`，表现层在 `_process` 用 `Engine.get_physics_interpolation_fraction()` 在最近两个物理帧之间插值；或者直接开启 Godot 内建的 `physics_interpolation`。**后置**——60Hz 下台阶感不明显，等目标平台确认是 120Hz+ 再动
 - [ ] `N-12` 玩家船碰撞箱：固定大框 vs 按木筏形状动态更新。**建议固定框**——船级血量不需要精确到木筏；动态形状合并涉及凸包拆分、多形状、旋转顶点变换，原型阶段不值得。如果以后要“打坏某个木筏”，正确方向是“每个木筏带一个受击区、把伤害转发给 `PlayerShip`”，而不是合并成一个船级大形状
-- [ ] `N-13` 尺寸比例：玩家单个木筏（`Raft.CELL_SIZE`）相对 `EnemyShip` 仍然偏大。当前靠压缩 `CELL_SIZE` 权宜，**更合理的方向是放大敌船**，让“小木筏 vs 大船”的比例由敌人侧承担，而不是一直缩小格子尺寸
+- [x] `N-13` 尺寸比例 —— **已按「压缩格子 + 保留敌人尺寸」处理**：`Raft.CELL_SIZE` 40 → 16，敌人贴图仍是 32，现在敌人比单块木筏大一圈 ✅ 2026-12-05
+	  > 如果以后觉得敌人还不够大，继续放大敌船贴图即可，不用再动 `CELL_SIZE`
 - [ ] `N-14` `Tickable` 基类：把 `MoveState`、`ShipStats` 等“需要每帧推进”的类抽共同基类。**暂不做**——“有 tick 方法”不足以构成共同抽象；等出现第三个需要 `tick` 的类，或出现“统一调度 / 暂停 / 序列化”这类共同约束时再抽，否则基类会是空壳
 - [ ] `N-15` **所有行为都归状态决定**（2026-12-04 提出，原型后再说）：发射间隔、子弹类型这类“怎么打”的参数也希望由 state 管，而不是平铺在 `EnemyConfig` 上。可能的形态：状态自带一份参数资源，或 `EnemyConfig` 里按状态名配参数表。
 	  > **原型阶段先不做**：`EnemyConfig` 平铺 `bullet_data` + `attack_interval_frames`，`AttackState` 直接读 `get_stats()`。等状态体系稳定、出现第二种攻击方式时再迁，否则现在就要为“一个状态带不带配置”发明抽象
