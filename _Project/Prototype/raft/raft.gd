@@ -1,9 +1,11 @@
 class_name Raft
-extends Node2D
+extends Sprite2D
 ## 木筏的基类
 
 const CELL_SIZE: float = 40.0
 const DEFAULT_CONFIG := preload("res://_Project/Prototype/raft/basic_raft_config.tres")
+## 原型阶段的基础贴图，正式美术资源到位后替换
+const DEFAULT_TEXTURE := preload("res://_Project/Arts/icon.svg")
 
 ## 木筏所使用的配置文件
 @export var config: RaftConfig
@@ -13,7 +15,7 @@ const DEFAULT_CONFIG := preload("res://_Project/Prototype/raft/basic_raft_config
 @export_enum("UP:1", "RIGHT:2", "DOWN:4", "LEFT:8") var raft_rot: int = Direction.UP:
 	set(value):
 		raft_rot = value
-		queue_redraw()
+		rotation = _rot_to_angle(value)
 
 ## 是否被子弹占用
 var is_occupied: bool = false
@@ -22,26 +24,18 @@ var is_occupied: bool = false
 func _ready() -> void:
 	if config == null:
 		config = DEFAULT_CONFIG
-		
+
+	if texture == null:
+		texture = DEFAULT_TEXTURE
+	if texture != null:
+		var texture_size := texture.get_size()
+		var longest := maxf(texture_size.x, texture_size.y)
+		if longest > 0.0:
+			scale = Vector2.ONE * (CELL_SIZE / longest)
+
 	position = Vector2(cell) * CELL_SIZE
-	
+
 	add_to_group(&"raft")
-
-
-## 原型阶段的临时表现：画一个方块，并用一条线标出当前出口方向
-## 正式版应换成真正的贴图，这里只为了保证拼船时能看见放了什么
-func _draw() -> void:
-	var half := CELL_SIZE * 0.5
-	var rect := Rect2(Vector2(-half, -half), Vector2(CELL_SIZE, CELL_SIZE))
-
-	draw_rect(rect, Color(0.2, 0.5, 0.7, 0.35))
-	draw_rect(rect, Color(0.5, 0.85, 1.0, 0.9), false, 1.5)
-
-	if config == null:
-		return
-
-	var world_out_dir := Direction.dir_rotate(config.default_out_dir, raft_rot)
-	draw_line(Vector2.ZERO, Direction.dir_to_vec2(world_out_dir) * half, Color(1.0, 0.8, 0.2), 2.0)
 
 
 ## 返回世界方向下指定的 dir 是否有准入口
@@ -58,7 +52,7 @@ func can_exit(world_dir: int) -> bool:
 func on_bullet_reached_center(data: BulletData, in_dir: int) -> BulletCenterResult:
 	# 把 in_dir 这个世界方向转成本地方向并丢给 _handle_bullet 获取返回值
 	var res := _handle_bullet(data, Direction.dir_rotate(in_dir, raft_rot, true))
-	
+
 	# 把 res 里的本地方向全部转回世界方向
 	res.rotate_all(raft_rot)
 
@@ -70,10 +64,10 @@ func on_bullet_reached_center(data: BulletData, in_dir: int) -> BulletCenterResu
 ## 子类可以通过覆写此函数、更改返回的 BulletCenterResult 属性更改木筏对子弹的行为
 func _handle_bullet(data:BulletData, in_dir: int) -> BulletCenterResult:
 	var res := BulletCenterResult.new()
-	
-	_apply_bullet_config(data, res)      
+
+	_apply_bullet_config(data, res)
 	_apply_bullet_special(data, res, in_dir)
-	
+
 	return res
 
 
@@ -82,7 +76,7 @@ func _handle_bullet(data:BulletData, in_dir: int) -> BulletCenterResult:
 func _apply_bullet_config(data: BulletData, res: BulletCenterResult) -> void:
 	res.stay_time = config.stay_time
 	res.out_dir = _resolve_out_dir()
-	
+
 	for buff in config.buffs:
 		data.buffs.append(buff.duplicate(true))
 
@@ -121,3 +115,15 @@ func _resolve_out_dir() -> int:
 ## 我只是觉得这么封装一下很好看而已（
 func _get_world_ports(ports_mask: int) -> int:
 	return Direction.mask_rotate(ports_mask, raft_rot)
+
+
+## 把朝向换成贴图旋转角度，UP 为 0
+func _rot_to_angle(p_rot: int) -> float:
+	match p_rot:
+		Direction.RIGHT:
+			return PI * 0.5
+		Direction.DOWN:
+			return PI
+		Direction.LEFT:
+			return PI * 1.5
+	return 0.0
