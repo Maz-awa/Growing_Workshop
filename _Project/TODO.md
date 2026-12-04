@@ -647,6 +647,7 @@ machine.change_state_by_key(initial_key)    # 首次进入
 - [ ] 相机跟随与缩放调优，原型固定镜头
 - [ ] 死亡界面 / 失败流程，原型直接重开场景
 - [ ] 木筏数量上限、船体尺寸上限、复制次数上限这些数值约束
+- [ ] **木筏改由 `RaftManager` 按 config 创建**：现在 `player_ship.tscn` 里预置的 `SplitRaft` / `SplitRaft2` 只是手工摆的测试木筏，最终应当和 `EnemyManager` 同构——「初始船体配置」列出每块木筏的 `cell` / `raft_rot` / `RaftConfig`，由 manager 实例化并登记，场景里只留核心和几个 manager
 
 ### 0.9.3 归并时要从原项目转写的
 
