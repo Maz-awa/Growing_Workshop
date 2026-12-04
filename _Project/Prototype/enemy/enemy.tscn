@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://o4olt4x4raey"]
 
-[ext_resource type="Script" uid="uid://daox8jqwkw6qe" path="res://_Project/Prototype/enemy.gd" id="1_xoum5"]
+[ext_resource type="Script" uid="uid://daox8jqwkw6qe" path="res://_Project/Prototype/enemy/enemy.gd" id="1_xoum5"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_yars0"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1t0nm"]

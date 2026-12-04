@@ -3,7 +3,7 @@ extends Node2D
 ## 木筏的基类
 
 const CELL_SIZE := 124
-const DEFAULT_CONFIG := preload("res://_Project/Prototype/basic_raft_config.tres")
+const DEFAULT_CONFIG := preload("res://_Project/Prototype/raft/basic_raft_config.tres")
 
 ## 木筏所使用的配置文件
 @export var config: RaftConfig

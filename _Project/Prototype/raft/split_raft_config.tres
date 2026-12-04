@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://dv7lipsdry1yq"]
 
-[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/Prototype/bullet_buff.gd" id="1_4kehw"]
-[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/Prototype/raft_config.gd" id="2_bhca0"]
+[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/Prototype/bullet/bullet_buff.gd" id="1_4kehw"]
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/Prototype/raft/raft_config.gd" id="2_bhca0"]
 
 [resource]
 script = ExtResource("2_bhca0")

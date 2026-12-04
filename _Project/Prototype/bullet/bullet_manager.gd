@@ -9,9 +9,9 @@ const COYOTE_FRAMES: int = 5
 ## 子弹最多允许经过的木筏数
 const MAX_STEPS: int = 8
 ## 船内子弹的场景文件
-const BULLET_SPRITE_SCENE := preload("res://_Project/Prototype/bullet_sprite.tscn")
+const BULLET_SPRITE_SCENE := preload("res://_Project/Prototype/bullet/bullet_sprite.tscn")
 ## 真实子弹的场景文件
-const BULLET_SCENE = preload("res://_Project/Prototype/bullet.tscn")
+const BULLET_SCENE = preload("res://_Project/Prototype/bullet/bullet.tscn")
 
 ## 核心木筏节点
 @export var core: CoreRaft

@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://cdkmpopv1fxdf"]
+
+[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/Prototype/bullet/bullet_buff.gd" id="1_gtmrb"]
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/Prototype/raft/raft_config.gd" id="2_ux7ra"]
+
+[resource]
+script = ExtResource("2_ux7ra")
+metadata/_custom_type_script = "uid://cgxm206o6gy6p"

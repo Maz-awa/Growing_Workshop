@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3]
 
-[ext_resource type="Script" path="res://_Project/Prototype/raft_config.gd" id="1_core"]
+[ext_resource type="Script" path="res://_Project/Prototype/raft/raft_config.gd" id="1_core"]
 
 [resource]
 script = ExtResource("1_core")

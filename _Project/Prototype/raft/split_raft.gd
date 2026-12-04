@@ -2,7 +2,7 @@ class_name SplitRaft
 extends Raft
 ## 将从下方进入的子弹分为左右两颗
 
-const CONFIG := preload("res://_Project/Prototype/split_raft_config.tres")
+const CONFIG := preload("res://_Project/Prototype/raft/split_raft_config.tres")
 
 
 func _init() -> void:
