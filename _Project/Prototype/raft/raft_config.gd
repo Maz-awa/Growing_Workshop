@@ -13,3 +13,12 @@ extends Resource
 @export var stay_time: float = 0.0
 ## 为子弹添加的 buff 数组
 @export var buffs: Array[BulletBuff] = []
+
+## 木筏贴图，为空时用 Raft.DEFAULT_TEXTURE
+@export var texture: Texture2D
+## 行为状态机脚本，为空表示只做基础端口路由
+@export var state_machine_script: Script
+## 状态目录，空表示用状态机脚本同级的 states/
+@export var states_dir_path: String
+## 初始状态 key
+@export var initial_state_key: StringName = &"normal"

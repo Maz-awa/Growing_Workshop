@@ -587,15 +587,34 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 ### 0.8.8 木筏数据驱动改造
 
-> 待 0.8.6 完成后细化。
-> **方向（2026-12-04 确认）**：木筏同样数据驱动，行为由**状态机**控制。`SplitRaft` / `DamageBuffRaft` 只是上一轮的遗留子类写法，最终删除。
-> 木筏状态机复用 `State` / `StateMachine`：`RaftState extends State`、`RaftStateMachine extends StateMachine`，状态目录由 `RaftConfig` 指定，宿主通过 `_setup_state` 注入——和敌人那一套同构。
+> **已完成**。木筏行为从「子类覆写钩子」改成「状态提供一个钩子」，`SplitRaft` / `DamageBuffRaft` 已删，`DamageBuffRaft` 因为原本就没有实际效果（`BulletBuff` 是空壳）直接移除，没有迁成状态。
 
-- [ ] `RaftConfig` 增加 `state_machine_script` / `states_dir_path` 字段（与 `EnemyConfig` 对齐）
-- [ ] 新建 `RaftState extends State` + `RaftStateMachine extends StateMachine`，覆写 `_setup_state` 注入 `raft`
-- [ ] 现有木筏行为从「覆写 `_handle_bullet`」改为「状态实现」，至少覆盖：普通、分裂、伤害加成、导流
-- [ ] 删除 `SplitRaft` / `DamageBuffRaft` 及其 `.tres` / `.uid`
-- [ ] `BulletBuff` 内部实现（原型先只做「伤害 +1」一种，完整数值模型归并后再做）
+**配置**
+
+- [x] `RaftConfig` 加 `texture: Texture2D`，贴图进配置，取值优先级「config > 场景直配 > `Raft.DEFAULT_TEXTURE`」✅ 2026-12-04
+- [x] `RaftConfig` 加 `state_machine_script: Script` / `states_dir_path: String` / `initial_state_key: StringName`，和 `EnemyConfig` 同构 ✅ 2026-12-04
+
+**状态机**
+
+- [x] 新建 `RaftState extends State`：多一个 `handle_bullet(data, res, in_dir)` 钩子，参数是**本地方向** ✅ 2026-12-04
+- [x] 新建 `RaftStateMachine extends StateMachine`：`can_handle` 用 `is RaftState`，`_setup_state` 注入 `raft` ✅ 2026-12-04
+- [x] `raft/states/normal_state.gd`：空实现，只做基础端口路由 ✅ 2026-12-04
+- [x] `raft/states/split_state.gd`：本地方向为 DOWN 时不可通行并分裂左右两颗 ✅ 2026-12-04
+- [x] `Raft._handle_bullet` 先 `_apply_bullet_config`，再把 `res` 交给当前状态 ✅ 2026-12-04
+- [x] `Raft._create_state_machine()`：从 config 建，`initial_state_key` 也要从 config 传进去（漏了会一直停在无状态）✅ 2026-12-04
+- [x] `Raft` 加 `_physics_process` 转发状态机（没有状态机时直接空转）✅ 2026-12-04
+- [x] 废弃 `_apply_bullet_special` 钩子 ✅ 2026-12-04
+
+**清理**
+
+- [x] 删除 `split_raft.gd` / `damage_buff_raft.gd` 及 `.uid` ✅ 2026-12-04
+- [x] `player_ship.tscn` 的 `SplitRaft` 节点改成普通 `Raft` + `split_raft_config.tres`，`DamageBuffRaft` 节点删除 ✅ 2026-12-04
+- [x] `split_raft_config.tres` 配 `state_machine_script` + `initial_state_key = &"split"` ✅ 2026-12-04
+
+**留到归并后**
+
+- [ ] `BulletBuff` 内部实现（加算 / 乘算），原型阶段 `buffs` 数组是空的
+- [ ] 木筏朝小图标 / 端口高亮这类复杂显示
 
 ---
 
@@ -613,7 +632,7 @@ machine.change_state_by_key(initial_key)    # 首次进入
 - [x] `0.8.5b` 数据驱动敌人：`EnemyConfig` + `EnemyStats`，敌人不再写子类 ✅ 2026-12-04
 - [x] `0.8.6` 拼船阶段：放置、旋转、拆除、战斗 / 拼船切换（试发射与视觉表现后置）✅ 2026-12-04
 - [x] `0.8.7` `EnemyManager`：波次生成、`wave_cleared` 自动切阶段（对象池后置）✅ 2026-12-04
-- [ ] `0.8.8` 木筏数据驱动：`RaftConfig` + 状态控制行为，删遗留子类
+- [x] `0.8.8` 木筏数据驱动：`RaftConfig` + `RaftState` / `RaftStateMachine`，删遗留子类 ✅ 2026-12-04
 - [ ] 原型验收：能打完一波、能拼一次船、木筏能改变子弹路由并打出伤害
 
 ### 0.9.2 原型阶段明确后置的
@@ -909,6 +928,7 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-04 | 敌人改为状态机驱动 + 数据驱动：`EnemyConfig` / `EnemyStats` / `Ship` 钩子拆层（`_ready` + `_create_stats`）/ `Bullet` 阵营判断 / `StateMachine.initial_state_key` / 删除 `behavior/`；**敌人改为远程发射子弹，状态里不再出现扣血代码** | 0.8.5 / 0.8.5b / 0.8.7 / 0.9.1 |
 | 2026-12-04 | `0.8.6` 完成：新增 `RaftManager` 接管木筏登记，`BulletManager` 剥离 `grid` 只负责子弹；阶段机 `GameState` / `GameStateMachine` + `battle` / `build`；`CoreRaft.is_firing`；拼船放置 / 旋转 / 拆除 | 0.8.6 / 0.9.1 / N-10 |
 | 2026-12-04 | `0.8.7` 完成：`EnemyManager` 波次生成 + `wave_cleared` 自动切阶段；`EnemyConfig` / `BulletData` 抽成独立 `.tres`；`sandbox.tscn` 移除静态敌人；`Raft` / `CoreRaft` 加临时 `_draw`，拼船加鼠标格子预览 | 0.8.7 / 0.9.1 |
+| 2026-12-04 | `0.8.8` 完成：木筏行为改由 `RaftState` / `RaftStateMachine` 驱动，`RaftConfig` 加 `texture` / `state_machine_script` / `states_dir_path` / `initial_state_key`；`Raft` 改 `Sprite2D`；删 `SplitRaft` / `DamageBuffRaft` | 0.8.8 / 0.9.1 |
 
 ---
 

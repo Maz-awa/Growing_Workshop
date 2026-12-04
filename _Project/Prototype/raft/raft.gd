@@ -19,23 +19,26 @@ const DEFAULT_TEXTURE := preload("res://_Project/Arts/icon.svg")
 
 ## 是否被子弹占用
 var is_occupied: bool = false
+## 行为状态机，config 没配状态机脚本时为空
+var state_machine: RaftStateMachine
 
 
 func _ready() -> void:
 	if config == null:
 		config = DEFAULT_CONFIG
 
-	if texture == null:
-		texture = DEFAULT_TEXTURE
-	if texture != null:
-		var texture_size := texture.get_size()
-		var longest := maxf(texture_size.x, texture_size.y)
-		if longest > 0.0:
-			scale = Vector2.ONE * (CELL_SIZE / longest)
+	_apply_texture()
 
 	position = Vector2(cell) * CELL_SIZE
 
 	add_to_group(&"raft")
+
+	state_machine = _create_state_machine()
+
+
+func _physics_process(delta: float) -> void:
+	if state_machine != null:
+		state_machine.physics_update(delta)
 
 
 ## 返回世界方向下指定的 dir 是否有准入口
@@ -61,12 +64,16 @@ func on_bullet_reached_center(data: BulletData, in_dir: int) -> BulletCenterResu
 
 ## 在 on_bullet_reached_center 内部被调用
 ## 此函数内的所有涉及的 dir 均为相对木筏的输入方向
-## 子类可以通过覆写此函数、更改返回的 BulletCenterResult 属性更改木筏对子弹的行为
+## 先走基础端口路由，再交给当前状态补充特殊行为
 func _handle_bullet(data:BulletData, in_dir: int) -> BulletCenterResult:
 	var res := BulletCenterResult.new()
 
 	_apply_bullet_config(data, res)
-	_apply_bullet_special(data, res, in_dir)
+
+	if state_machine != null:
+		var current_state := state_machine.get_current_state() as RaftState
+		if current_state != null:
+			current_state.handle_bullet(data, res, in_dir)
 
 	return res
 
@@ -79,12 +86,6 @@ func _apply_bullet_config(data: BulletData, res: BulletCenterResult) -> void:
 
 	for buff in config.buffs:
 		data.buffs.append(buff.duplicate(true))
-
-
-## 根据特殊逻辑配置子弹的 data 数据，并更改 res 的信息
-## 子类木筏的特殊行为代码就在这里覆写
-func _apply_bullet_special(_data: BulletData, _res: BulletCenterResult, _in_dir: int) -> void:
-	pass
 
 
 # ↓ 这玩意是ai写的 ↓
@@ -127,3 +128,44 @@ func _rot_to_angle(p_rot: int) -> float:
 		Direction.LEFT:
 			return PI * 1.5
 	return 0.0
+
+
+## 按「config 贴图 > 场景直配贴图 > 默认贴图」的优先级选贴图，并缩放到格子大小
+func _apply_texture() -> void:
+	if config.texture != null:
+		texture = config.texture
+	elif texture == null:
+		texture = DEFAULT_TEXTURE
+
+	if texture == null:
+		return
+
+	var texture_size := texture.get_size()
+	var longest := maxf(texture_size.x, texture_size.y)
+	if longest > 0.0:
+		scale = Vector2.ONE * (CELL_SIZE / longest)
+
+
+## 按 config 创建行为状态机；没配状态机脚本时返回空，木筏只做基础端口路由
+func _create_state_machine() -> RaftStateMachine:
+	if config == null or config.state_machine_script == null:
+		return null
+
+	var machine := config.state_machine_script.new() as RaftStateMachine
+	if machine == null:
+		push_error("RaftConfig.state_machine_script 不是 RaftStateMachine 的子类")
+		return null
+
+	machine.raft = self
+	machine.initial_state_key = config.initial_state_key
+
+	if config.states_dir_path != "":
+		machine.states_dir_path = config.states_dir_path
+
+	machine.register_states_from_dir()
+	machine.on_enter()
+
+	if machine.initial_state_key != &"":
+		machine.change_state_by_key(machine.initial_state_key)
+
+	return machine
