@@ -20,7 +20,7 @@ func _physics_process(delta: float) -> void:
 	target_position = get_target_position()
 
 	if behavior != null:
-		behavior._fixed_update(self, delta)
+		behavior._physics_update(self, delta)
 
 
 func get_target_position() -> Vector2:

@@ -11,5 +11,5 @@ func _update(_enemy: EnemyShip, _delta: float) -> void:
 
 
 ## 由 _physics_process 函数调用的行为钩子
-func _fixed_update(_enemy: EnemyShip, _delta: float) -> void:
+func _physics_update(_enemy: EnemyShip, _delta: float) -> void:
 	pass
