@@ -15,11 +15,11 @@ enum Factions {
 @export var faction: Factions = Factions.PLAYER
 
 ## 基础护盾伤害，创建时定死，之后只读
-@export var base_shield: float = 0.0
+@export var base_shield: float = 1.0
 ## 基础本体伤害，创建时定死，之后只读
 @export var base_body: float = 1.0
 ## 基础能量伤害，创建时定死，之后只读
-@export var base_energy: float = 0.0
+@export var base_energy: float = 1.0
 
 ## 子弹类型，决定行为；为为空时子弹走内置直线移动
 @export var bullet_type: BulletType
