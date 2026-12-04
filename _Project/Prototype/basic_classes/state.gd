@@ -28,10 +28,14 @@ func on_exit() -> void:
 
 
 func update(delta: float) -> void:
+	if not is_alive:
+		return
 	_update(delta)
 
 
 func physics_update(delta: float) -> void:
+	if not is_alive:
+		return
 	_physics_update(delta)
 
 

@@ -72,12 +72,20 @@ func on_exit() -> void:
 
 
 func update(delta: float) -> void:
+	if not is_alive:
+		return
+
 	super(delta)
+
 	if _current != null:
 		_current.update(delta)
 
 
 func physics_update(delta: float) -> void:
+	if not is_alive:
+		return
+
 	super(delta)
+
 	if _current != null:
 		_current.physics_update(delta)
