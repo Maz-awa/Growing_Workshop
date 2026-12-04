@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("2_bhca0")
+display_name = "分裂"
 out_ports_mask = 10
 default_out_dir = 2
 stay_time = 0.25

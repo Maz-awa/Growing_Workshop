@@ -2,8 +2,15 @@ class_name Sandbox
 extends Node2D
 ## 原型沙盒，负责创建阶段状态机并给状态提供船体引用
 
+## 拼船候选被点击时发出，参数是候选下标
+signal candidate_selected(index: int)
+
 ## 黑屏过场的单程时长，秒
 const TRANSITION_TIME: float = 1.2
+## 随机池扫描目录，只放非核心的木筏配置
+const RAFT_CONFIG_DIR := "res://_Project/raft/configs"
+## 右侧候选条的高度
+const CANDIDATE_BAR_HEIGHT: float = 100.0
 
 ## 游玩区宽高比（宽 / 高），高度取满视口，宽度由它算出
 @export_range(0.3, 2.0, 0.01) var play_area_aspect: float = 0.9
@@ -17,6 +24,8 @@ const TRANSITION_TIME: float = 1.2
 @export var build_camera_zoom: float = 4.0
 
 var phase_machine: GameStateMachine
+## 从 RAFT_CONFIG_DIR 扫出来的全部木筏配置，拼船随机池从这里抽
+var raft_configs: Array[RaftConfig] = []
 
 ## 拼船阶段的鼠标格子预览
 var preview_cell: Vector2i = Vector2i.ZERO
@@ -29,11 +38,14 @@ var _is_transitioning := false
 @onready var enemy_manager: EnemyManager = $EnemyManager
 @onready var camera: Camera2D = $Camera2D
 @onready var fade_rect: ColorRect = $FadeLayer/FadeRect
-@onready var ui_panel: ColorRect = $UILayer/UIPanel
+@onready var ui_sprite: Sprite2D = $UILayer/UISprite
+@onready var candidate_bar: HBoxContainer = $UILayer/CandidateBar
 
 
 func _ready() -> void:
-	ui_panel.anchor_left = _get_play_area_screen_ratio()
+	_load_raft_configs()
+	_update_ui_layout()
+
 	player_ship.move_bounds = get_play_bounds()
 	player_ship.bullet_manager.despawn_bounds = get_battle_view_bounds()
 	enemy_manager.despawn_bounds = get_battle_view_bounds()
@@ -130,6 +142,38 @@ func change_phase_with_transition(p_key: StringName) -> void:
 	_is_transitioning = false
 
 
+## 刷新右侧候选条，p_configs 为空时隐藏
+func show_candidates(p_configs: Array[RaftConfig], p_selected: int) -> void:
+	for child in candidate_bar.get_children():
+		candidate_bar.remove_child(child)
+		child.queue_free()
+
+	candidate_bar.visible = not p_configs.is_empty()
+
+	for i in p_configs.size():
+		var config := p_configs[i]
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(96.0, 96.0)
+		button.toggle_mode = true
+		button.button_pressed = (i == p_selected)
+		button.text = "%d %s" % [i + 1, config.display_name]
+		button.icon = config.texture if config.texture != null else Raft.DEFAULT_TEXTURE
+		button.expand_icon = true
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.pressed.connect(_on_candidate_button_pressed.bind(i))
+		candidate_bar.add_child(button)
+
+
+## 隐藏候选条
+func hide_candidates() -> void:
+	candidate_bar.visible = false
+
+	for child in candidate_bar.get_children():
+		candidate_bar.remove_child(child)
+		child.queue_free()
+
+
 ## (0,0) 距游玩区底边 p_bottom_offset 像素时的相机位置
 ## 游玩区从屏幕左边开始，所以相机 x 是「视口世界宽 - 游玩区宽」的一半
 func _get_camera_position_for(p_zoom: float, p_bottom_offset: float) -> Vector2:
@@ -146,7 +190,7 @@ func _set_camera(p_zoom: float, p_bottom_offset: float) -> void:
 	camera.global_position = _get_camera_position_for(p_zoom, p_bottom_offset)
 
 
-## 游玩区在屏幕宽度上占的比例，用作 UI 面板的左锚点
+## 游玩区在屏幕宽度上占的比例
 func _get_play_area_screen_ratio() -> float:
 	var viewport_width := float(ProjectSettings.get_setting("display/window/size/viewport_width", 1152))
 	if is_zero_approx(viewport_width):
@@ -163,6 +207,45 @@ func _get_viewport_size_for(p_zoom: float) -> Vector2:
 		float(ProjectSettings.get_setting("display/window/size/viewport_width", 1152)),
 		float(ProjectSettings.get_setting("display/window/size/viewport_height", 648))
 	) / maxf(p_zoom, 0.01)
+
+
+## 按右侧区域的尺寸摆好 UI 背景和候选条
+func _update_ui_layout() -> void:
+	var viewport_width := float(ProjectSettings.get_setting("display/window/size/viewport_width", 1152))
+	var viewport_height := float(ProjectSettings.get_setting("display/window/size/viewport_height", 648))
+	var play_width := viewport_height * play_area_aspect
+	var ui_width := maxf(viewport_width - play_width, 0.0)
+
+	ui_sprite.position = Vector2(play_width + ui_width * 0.5, viewport_height * 0.5)
+	if ui_sprite.texture != null:
+		var texture_size := ui_sprite.texture.get_size()
+		if texture_size.x > 0.0 and texture_size.y > 0.0:
+			ui_sprite.scale = Vector2(ui_width / texture_size.x, viewport_height / texture_size.y)
+
+	candidate_bar.position = Vector2(play_width + 12.0, viewport_height - CANDIDATE_BAR_HEIGHT - 12.0)
+	candidate_bar.size = Vector2(maxf(ui_width - 24.0, 0.0), CANDIDATE_BAR_HEIGHT)
+
+
+## 扫描 RAFT_CONFIG_DIR 收集所有木筏配置
+func _load_raft_configs() -> void:
+	raft_configs.clear()
+
+	var dir := DirAccess.open(RAFT_CONFIG_DIR)
+	if dir == null:
+		push_warning("打不开木筏配置目录: %s" % RAFT_CONFIG_DIR)
+		return
+
+	for file_name in dir.get_files():
+		if not file_name.ends_with(".tres"):
+			continue
+
+		var config := load(RAFT_CONFIG_DIR.path_join(file_name)) as RaftConfig
+		if config != null:
+			raft_configs.append(config)
+
+
+func _on_candidate_button_pressed(p_index: int) -> void:
+	candidate_selected.emit(p_index)
 
 
 func _create_phase_machine() -> GameStateMachine:

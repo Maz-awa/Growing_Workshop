@@ -6,7 +6,7 @@
 [ext_resource type="PackedScene" path="res://_Project/raft/raft.tscn" id="10_raftscene"]
 [ext_resource type="PackedScene" path="res://_Project/raft/core/core_raft.tscn" id="11_corescene"]
 [ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/raft_placement.gd" id="12_placement"]
-[ext_resource type="Resource" uid="uid://dv7lipsdry1yq" path="res://_Project/raft/split_raft_config.tres" id="13_splitcfg"]
+[ext_resource type="Resource" uid="uid://dv7lipsdry1yq" path="res://_Project/raft/configs/split_raft_config.tres" id="13_splitcfg"]
 
 [sub_resource type="Resource" id="RaftPlacement_core"]
 script = ExtResource("12_placement")

@@ -1,6 +1,6 @@
 extends GameState
-## 拼船阶段：鼠标放置木筏、左右键旋转、右键拆除
-## 木筏的增删全部走 RaftManager，这里不维护任何格子表
+## 拼船阶段：从随机池抽三块木筏，选中后放置
+## 木筏的增删全部走 RaftManager，这里只维护候选列表
 
 ## 顺时针 90 度一档的朝向序列
 const ROT_STEPS: Array[int] = [Direction.UP, Direction.RIGHT, Direction.DOWN, Direction.LEFT]
@@ -10,9 +10,15 @@ const ANCHOR_CELL := Vector2i.ZERO
 ## 拼船可放置范围：左右各 3 格、上下各 5 格
 const PLACE_HALF_WIDTH: int = 3
 const PLACE_HALF_HEIGHT: int = 5
+## 每次进拼船抽几块木筏
+const CANDIDATE_COUNT: int = 3
 
 ## 当前预览的朝向
 var _preview_rot: int = Direction.UP
+## 本波抽到的候选配置，允许重复
+var _candidates: Array[RaftConfig] = []
+## 当前选中的候选下标，-1 表示没有
+var _selected_index: int = -1
 
 
 func _init() -> void:
@@ -30,13 +36,25 @@ func _on_enter() -> void:
 	sandbox.set_all_cores_firing(false)
 	sandbox.is_preview_visible = true
 	_preview_rot = Direction.UP
-	print("[阶段] 进入拼船")
+
+	if not sandbox.candidate_selected.is_connected(_on_candidate_selected):
+		sandbox.candidate_selected.connect(_on_candidate_selected)
+
+	_draw_candidates()
+	print("[阶段] 进入拼船，抽到 %d 块木筏" % _candidates.size())
 
 
 func _on_exit() -> void:
 	sandbox.set_all_cores_firing(true)
 	sandbox.is_preview_visible = false
 	sandbox.queue_redraw()
+
+	if sandbox.candidate_selected.is_connected(_on_candidate_selected):
+		sandbox.candidate_selected.disconnect(_on_candidate_selected)
+
+	sandbox.hide_candidates()
+	_candidates.clear()
+	_selected_index = -1
 
 
 func _physics_update(_delta: float) -> void:
@@ -49,6 +67,12 @@ func _physics_update(_delta: float) -> void:
 	elif Input.is_action_just_pressed(&"rotate_right"):
 		_rotate_preview(1)
 
+	for i in _candidates.size():
+		var action := StringName("candidate_%d" % (i + 1))
+		if Input.is_action_just_pressed(action):
+			_select_candidate(i)
+			break
+
 	var cell := sandbox.world_to_cell(sandbox.get_global_mouse_position())
 	sandbox.preview_cell = cell
 	sandbox.queue_redraw()
@@ -59,6 +83,42 @@ func _physics_update(_delta: float) -> void:
 		_try_remove(cell)
 
 
+## 从随机池抽 CANDIDATE_COUNT 块，允许重复
+func _draw_candidates() -> void:
+	_candidates.clear()
+
+	var pool := sandbox.raft_configs
+	for _i in CANDIDATE_COUNT:
+		if pool.is_empty():
+			break
+		_candidates.append(pool[randi() % pool.size()])
+
+	_selected_index = 0 if not _candidates.is_empty() else -1
+	sandbox.show_candidates(_candidates, _selected_index)
+
+
+func _select_candidate(p_index: int) -> void:
+	if p_index < 0 or p_index >= _candidates.size():
+		return
+
+	_selected_index = p_index
+	sandbox.show_candidates(_candidates, _selected_index)
+
+
+## 放下一块后把它从候选里去掉，选中项顺延
+func _consume_selected() -> void:
+	if _selected_index < 0 or _selected_index >= _candidates.size():
+		return
+
+	_candidates.remove_at(_selected_index)
+	_selected_index = mini(_selected_index, _candidates.size() - 1)
+	sandbox.show_candidates(_candidates, _selected_index)
+
+
+func _on_candidate_selected(p_index: int) -> void:
+	_select_candidate(p_index)
+
+
 func _rotate_preview(p_steps: int) -> void:
 	var index := ROT_STEPS.find(_preview_rot)
 	_preview_rot = ROT_STEPS[(index + p_steps + ROT_STEPS.size()) % ROT_STEPS.size()]
@@ -66,6 +126,8 @@ func _rotate_preview(p_steps: int) -> void:
 
 ## 木筏必须贴着已有木筏放，不能悬空
 func _try_place(cell: Vector2i) -> void:
+	if _selected_index < 0 or _selected_index >= _candidates.size():
+		return
 	if cell == ANCHOR_CELL:
 		return
 	if absi(cell.x) > PLACE_HALF_WIDTH or absi(cell.y) > PLACE_HALF_HEIGHT:
@@ -85,8 +147,10 @@ func _try_place(cell: Vector2i) -> void:
 		push_error("木筏场景的根节点不是 Raft")
 		return
 
+	raft.config = _candidates[_selected_index]
 	raft.raft_rot = _preview_rot
 	sandbox.raft_manager.place_raft(raft, cell)
+	_consume_selected()
 
 
 ## 锚点格是整条船的基准，拆了之后木筏的格子坐标全乱

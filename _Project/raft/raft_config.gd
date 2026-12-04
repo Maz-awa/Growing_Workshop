@@ -3,6 +3,8 @@ extends Resource
 ## 木筏的配置文件
 
 
+## 显示名，拼船候选池里用
+@export var display_name: String = ""
 ## 子弹准入口
 @export_flags("UP", "RIGHT", "DOWN", "LEFT") var in_ports_mask: int = Direction.DOWN
 ## 子弹准出口，默认出口由 default_out_dir 配置

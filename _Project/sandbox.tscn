@@ -5,10 +5,12 @@
 [ext_resource type="Script" uid="uid://yygk1avav6bu" path="res://_Project/sandbox.gd" id="3_sandbox"]
 [ext_resource type="Script" uid="uid://cvnd8wd7daqyq" path="res://_Project/ship/enemy_ship/enemy_manager.gd" id="4_enemymgr"]
 [ext_resource type="Resource" uid="uid://cuysn0qrdqdj3" path="res://_Project/ship/enemy_ship/enemy_config.tres" id="5_config"]
+[ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="6_icon"]
 
 [node name="Sandbox" type="Node2D" unique_id=734282718]
 script = ExtResource("3_sandbox")
-play_area_margin = 24.0
+play_area_aspect = 0.9
+build_camera_zoom = 4.0
 metadata/_custom_type_script = "uid://yygk1avav6bu"
 
 [node name="PlayerShip" parent="." unique_id=579477068 instance=ExtResource("1_gbu0c")]
@@ -24,23 +26,19 @@ metadata/_custom_type_script = "uid://cvnd8wd7daqyq"
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1434469844]
 position = Vector2(284.4, -244)
 
-[node name="UILayer" type="CanvasLayer" parent="." unique_id=502663777]
+[node name="UILayer" type="CanvasLayer" parent="."]
 layer = 10
 
-[node name="UIPanel" type="ColorRect" parent="UILayer" unique_id=1701453092]
-anchors_preset = -1
-anchor_left = 0.50625
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 0
-grow_vertical = 2
-mouse_filter = 2
-color = Color(0.08, 0.12, 0.28, 1)
+[node name="UISprite" type="Sprite2D" parent="UILayer"]
+texture = ExtResource("6_icon")
 
-[node name="FadeLayer" type="CanvasLayer" parent="." unique_id=1504754364]
+[node name="CandidateBar" type="HBoxContainer" parent="UILayer"]
+visible = false
+
+[node name="FadeLayer" type="CanvasLayer" parent="."]
 layer = 100
 
-[node name="FadeRect" type="ColorRect" parent="FadeLayer" unique_id=1773165443]
+[node name="FadeRect" type="ColorRect" parent="FadeLayer"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
