@@ -2,7 +2,6 @@ class_name Enemy
 extends Area2D
 ## 敌人的意思是不是哥们
 
-@export var target_ship: 
 @export var ship: CoreRaft
 @export var behavior: EnemyBehavior
 # 下面这俩玩意后面要收进config文件里

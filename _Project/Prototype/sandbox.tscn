@@ -53,5 +53,3 @@ metadata/_custom_type_script = "uid://gy0mpu0t7tm1"
 [node name="Enemy" parent="." unique_id=1083314232 instance=ExtResource("8_jedh5")]
 visible = false
 position = Vector2(120, -298)
-move_speed = null
-attack_range = null
