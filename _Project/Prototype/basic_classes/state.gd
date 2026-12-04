@@ -3,10 +3,13 @@ extends RefCounted
 ## 所有状态的基类
 ## 子类只覆写带下划线的钩子，其余逻辑由本类统一处理
 
-## 管理本状态的状态机，由状态机在进入时注入
+## 管理本状态的状态机，由状态机在注册时注入
 var state_machine: StateMachine
 ## 本状态是否仍然有效。on_enter 时置 true，on_exit 时置 false
 var is_alive := false
+## 状态在状态机里的注册键，由状态自己在 _init 里声明
+## 留空表示不参与目录自动注册
+var state_name: StringName = &""
 
 
 ## 请求状态机按 key 切换到对应状态

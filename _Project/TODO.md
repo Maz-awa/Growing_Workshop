@@ -26,20 +26,24 @@
 
 | 阶段 | 内容 | 任务数 | 状态 |
 | --- | --- | --- | --- |
-| 0 | 存档与基线 | 5 | `[ ]` |
-| 0.5 | 玩法设计与架构调整 | 33 | `[ ]` |
-| 0.6 | 沙盒原型（子弹路由） | 10 | `[ ]` |
-| 0.7 | 原型第二迭代（状态/组件/场景化） | 28 | `[ ]` |
-| 1 | 类型地基 | 6 | `[ ]` |
-| 2 | 检测点 CheckPoint | 5 | `[ ]` |
+| 0 | 存档与基线 | 5 | `[x]` |
+| 0.5 | 玩法设计与架构调整 | 33 | `[~]` |
+| 0.6 | 沙盒原型（子弹路由） | 10 | `[~]` |
+| 0.7 | 原型第二迭代（状态/组件/场景化） | 28 | `[~]` |
+| 0.8 | 战斗闭环 | — | `[~]` |
+| 0.9 | 原型收尾与归并 | — | `[~]` |
+| 1 | 类型地基（`enums` / `direction` 已完成） | 6 | `[~]` |
+| 2 | 检测点 CheckPoint | 5 | **作废** |
 | 3 | 输入层 | 5 | `[ ]` |
-| 4 | 木筏核心 + 状态机 | 10 | `[ ]` |
-| 5 | 具体木筏 | 5 | `[ ]` |
-| 6 | 管理器（池 / 生成） | 8 | `[ ]` |
+| 4 | 木筏核心 + 状态机 | 10 | **大幅缩减** |
+| 5 | 具体木筏 | 5 | **作废** |
+| 6 | 管理器（池 / 生成） | 8 | 部分保留 |
 | 7 | 相机 | 4 | `[ ]` |
 | 8 | 场景重挂 + 去 C# | 8 | `[ ]` |
-| 9 | 验收 | 6 | `[ ]` |
+| 9 | 归并验收 | 6 | `[ ]` |
 
+> 阶段 0.8 未拆细，子项见对应小节。当前活跃链：`0.8.5` → `0.8.5b` → `0.8.6` → `0.8.7` → `0.8.8` → `0.9`。
+> **归并策略（2026-12-04）**：原型验证完直接并入原项目，原型此后不再维护。阶段 2 / 4 / 5 大部分作废，实际执行以 [阶段 0.9](#阶段-09--原型收尾与归并) 为准。
 > 阶段 2~7 属于"代码就位但还没接线"，期间项目**可能不可运行**，这是预期。全部 `.gd` 写完后由阶段 8 一次性切换，别逐层换一半。
 
 ---
@@ -275,10 +279,10 @@
 
 ### 0.7.1 子弹状态枚举
 
-- [ ] `BulletSprite` 加 `enum State { LEAVING, ENTERING, PROCESSING, STAYING }` 和 `var state: State`
-- [ ] 状态流转：`LEAVING`（走前半格）→ `ENTERING`（走后半格）→ `PROCESSING`（木筏逻辑处理中）→ `STAYING`（有意停留，可选）→ `LEAVING`
-- [ ] `PROCESSING` 只覆盖"调用木筏 `on_bullet_reached_center`"这段同步代码，正常只存在不到一帧；它和 `STAYING` 的区别是"无意/有意"
-- [ ] 提供 `is_staying() -> bool` 给外部查询
+- [x] `BulletSprite` 加状态枚举和 `var state` ✅ 2026-12-04（实际命名为 `BulletState`，比这里多一个 `WAITING`，由 `0.7.8` 追加）
+- [x] 状态流转：`LEAVING`（走前半格）→ `ENTERING`（走后半格）→ `PROCESSING`（木筏逻辑处理中）→ `STAYING`（有意停留，可选）→ `LEAVING` ✅ 2026-12-04
+- [x] `PROCESSING` 只覆盖"调用木筏 `on_bullet_reached_center`"这段同步代码，正常只存在不到一帧；它和 `STAYING` 的区别是"无意/有意" ✅ 2026-12-04
+- [x] 提供 `is_staying() -> bool` 给外部查询 ✅ 2026-12-04
 
 ### 0.7.2 中心占用与进入冲突
 
@@ -303,14 +307,15 @@
 
 **前半：配置化（先做）**
 
-- [ ] 新建 `RaftConfig`（`Resource`）：`in_ports_mask` / `out_ports_mask` / `out_dir` / `buffs` / `stay_time`
-- [ ] 新建 `BulletBuff`（`Resource`）：先只占个类型，内部待定
-- [ ] `Raft` 改为持有 `config: RaftConfig`；**`raft_rot` 留在节点上**（玩家行为，不属于数据配置）
-- [ ] 端口拆成 `can_enter()` / `can_exit()`，两者都是本地方向，查询时按 `raft_rot` 换算
-- [ ] `_apply_config(data, res)`：可覆写，负责把 `config.buffs` 挂到 `data.buffs`、写入 `stay_time` / `out_dir`
+- [x] 新建 `RaftConfig`（`Resource`）：`in_ports_mask` / `out_ports_mask` / `default_out_dir` / `buffs` / `stay_time` ✅ 2026-12-04
+- [x] 新建 `BulletBuff`（`Resource`）：先只占个类型，内部待定 ✅ 2026-12-04
+- [x] `Raft` 改为持有 `config: RaftConfig`；**`raft_rot` 留在节点上**（玩家行为，不属于数据配置）✅ 2026-12-04
+- [x] 端口拆成 `can_enter()` / `can_exit()`，两者都是本地方向，查询时按 `raft_rot` 换算 ✅ 2026-12-04
+- [x] `_apply_config(data, res)`：可覆写，负责把 `config.buffs` 挂到 `data.buffs`、写入 `stay_time` / `out_dir` ✅ 2026-12-04（实际函数名 `_apply_bullet_config`，出口字段叫 `default_out_dir`）
 - [ ] `_apply_special(data, in_dir, res)`：可覆写，基类空实现；分裂这类行为放这里
-- [ ] 端口语义：同一个方向两个 mask 都勾 = 可进可出，和现有行为一致
-- [ ] `out_dir` 必须在 `out_ports_mask` 内，否则 assert
+	  > 实际没采用这个钩子：`SplitRaft` 直接覆写 `_handle_bullet` 了。要不要补回这个钩子，等 `0.8.8` 木筏数据驱动时一起定
+- [x] 端口语义：同一个方向两个 mask 都勾 = 可进可出，和现有行为一致 ✅ 2026-12-04
+- [x] `out_dir` 必须在 `out_ports_mask` 内，否则 assert ✅ 2026-12-04
 
 **后半：伤害组件（结构已落地，buff 内部待实现）**
 
@@ -438,21 +443,47 @@
 - [x] `EnemyShip._physics_process` 调 `behavior._physics_update(self, delta)` ✅ 2026-12-04
 - [x] `target_position` 每帧同步 ✅ 2026-12-04
 
-**状态机与敌人攻击（进行中）**
+**状态机基础（已完成）**
 
 - [x] `basic_classes/state.gd`：`State extends RefCounted`，实函数 `on_enter` / `on_exit` / `update` / `physics_update` 处理 `is_alive` 与门禁，子类只覆写 `_on_enter` / `_on_exit` / `_update` / `_physics_update` ✅ 2026-12-04
+- [x] `State.state_name: StringName` 作为注册键，由状态自己在 `_init` 里声明；空值不参与自动注册 ✅ 2026-12-04
 - [x] `basic_classes/state_machine.gd`：`StateMachine extends State`，覆写实函数 + `super()` 转发给 `_current` ✅ 2026-12-04
 - [x] 状态注册表：`register_state(key, state)` / `change_state_by_key(key)`，`State.change_state_to(state_key: StringName)` ✅ 2026-12-04
 - [x] `restart_state()`、`can_handle()`、`allowed_state_script`、`fallback_state` ✅ 2026-12-04
-- [x] `ship/enemy_ship/enemy_state.gd`：`EnemyState extends State`，持有 `enemy_ship` ✅ 2026-12-04
-- [x] `ship/enemy_ship/enemy_state_machine.gd`：`EnemyStateMachine extends StateMachine`，持有 `enemy_ship`，设 `allowed_state_script` ✅ 2026-12-04
-- [ ] `straight_chase_state.gd`：补 `class_name StraightChaseState`；删掉未赋值的 `const NEXT_STATE`，改成 `const NEXT_STATE := &"attack"`；`change_state_to(NEXT_STATE)` 替代 `AttackState.new(...)`
-- [ ] `attack_state.gd`：补 `class_name AttackState` 和完整实现（`_on_enter` 重置 `_cooldown_frames`，`_physics_update` 里判目标、判距离、按 `attack_interval_frames` 扣血、超距/无目标切回 `&"chase"`）
-- [ ] 新建 `straight_chase_enemy_state_machine.gd`：`StraightChaseEnemyStateMachine extends EnemyStateMachine`，注册 `KEY_CHASE` / `KEY_ATTACK` 两个状态
-- [ ] 新建 `straight_chase_enemy_ship.gd`：`StraightChaseEnemyShip extends EnemyShip`，覆写 `_create_state_machine()`
-- [ ] `enemy_ship.gd`：删 `behavior` 字段；加 `state_machine: EnemyStateMachine`、`attack_interval_frames: int`、`_create_state_machine()` 钩子；`_physics_process` 改调 `state_machine.physics_update(delta)`；`_on_ready` 里创建并 `on_enter`
-- [ ] 场景调整：`enemy_ship.tscn` 换挂 `straight_chase_enemy_ship.gd`，或 `sandbox.tscn` 换成 `StraightChaseEnemyShip` 实例
-- [ ] 删除 `behavior/` 目录（`behavior.gd`、`enemy_behavior.gd`、`straight_chase_behavior.gd`）
+- [x] `register_state` / `change_state_by_key` 入口统一 `StringName()` 归一化（`String` 和 `StringName` 在 Dictionary 里是不同 key）✅ 2026-12-04
+- [x] 按官方 GDScript Code order 排过顺序：变量 public → private，方法 覆写 → public → private ✅ 2026-12-04
+
+**目录自动注册（已完成）**
+
+- [x] `StateMachine.states_dir_path`，默认 `"states"`，相对本状态机脚本所在目录；子类在扫描前改 ✅ 2026-12-04
+- [x] `register_states_from_dir()`：显式调用，**不放 `_init`**（那时宿主和路径都还没就位）✅ 2026-12-04
+- [x] 只遍历文件，认 `.gd` / `.gdc` 两种扩展名，`.gd.uid` 自然被过滤 ✅ 2026-12-04
+- [x] 逐个过滤后告警跳过：`load` 失败 / 非 `GDScript` / `can_instantiate` 为假 / 无参构造失败 / 非 `State` / `state_name` 为空 / 重名 / `can_handle` 不通过 ✅ 2026-12-04
+- [x] `_setup_state(state) -> bool` 依赖注入钩子：基类返回 true 不注入；哪套状态体系需要宿主就由那套基类覆写。返回 false 时拒绝注册 ✅ 2026-12-04
+- [x] 扫描幂等：`_scanned_script_paths` 记录已处理脚本，重复调用不会重复注册 ✅ 2026-12-04
+
+**敌人状态接入（待办）**
+
+- [ ] `enemy_state.gd`：删 `_init(p_enemy_ship)`，只保留 `var enemy_ship: EnemyShip`，值由 `_setup_state` 赋
+- [ ] `enemy_state_machine.gd`：`_init` 改无参（`allowed_state_script` 仍在里面 `preload`）；删 `_current = initial`；覆写 `_setup_state(state)` 把 `enemy_ship` 塞给 `EnemyState`，`enemy_ship` 为空时返回 false
+- [ ] `straight_chase_enemy/state_machine.gd`：删掉手写的两条 `register_state`，`_init` 改无参；`states_dir_path` 用默认值
+- [ ] `straight_chase_state.gd`：`_init` 里 `state_name = &"chase"`；`change_state_to(AttackState.new(enemy_ship))` 改成 `change_state_to(&"attack")`
+- [ ] `attack_state.gd`：`_init` 里 `state_name = &"attack"`；`_on_enter` 重置冷却；`_physics_update` 判目标、判距离、按 `attack_interval_frames` 扣血、超距或无目标切回 `&"chase"`
+- [ ] `enemy_ship.gd`：删 `behavior` 字段；加 `state_machine: EnemyStateMachine`；`_physics_process` 改调 `state_machine.physics_update(delta)`；`_on_ship_ready` 里创建并初始化状态机（顺序见下）
+- [ ] 删除 `behavior/` 目录（`behavior.gd`、`enemy_behavior.gd`、`straight_chase_behavior.gd` 及三个 `.uid`）
+- [ ] 场景调整：`sandbox.tscn` 去掉 `behavior` 的 `ext_resource` 与 `SubResource`，`EnemyShip` 节点上的 `behavior = ...` 也删掉
+
+**调用顺序（写进代码注释，不要靠记）**
+
+```
+machine = script.new()                      # 无参
+machine.enemy_ship = self                   # 宿主先就位，否则 _setup_state 会拒绝注册
+machine.register_states_from_dir()          # 扫目录，每个状态在这里注入
+machine.on_enter()                          # 只置 is_alive，此时 _current 还是 null
+machine.change_state_by_key(initial_key)    # 首次进入
+```
+
+> `on_enter()` 必须在 `change_state_by_key()` 之前：`StateMachine.on_enter()` 会再 enter 一次 `_current`，顺序反了初始状态会 enter 两次、`_on_enter` 里的重置跑两遍。
 
 **血量联动（未做）**
 
@@ -465,27 +496,130 @@
 - [ ] 血量归零后核心停止发射
 - [ ] 打死敌人后血量不再下降
 
+### 0.8.5b 数据驱动敌人（EnemyConfig）
+
+> **目标**：敌人不再写子类、不再有专属场景，全部由配置资源创建。`EnemyManager`（0.8.7）只认 config。
+> **前置**：`0.8.5` 状态机接入完成。
+> **注意**：这条会返工已经标"完成"的 `Ship` 基类（加工厂钩子、钩子拆层），属于结构调整，不是新功能。
+
+**配置资源**
+
+- [ ] 新建 `EnemyConfig`（`Resource`）：`max_hp` / `move_speed` / `attack_range` / `attack_damage` / `attack_interval_frames` / `state_machine_script: Script` / `states_dir_path: String`
+- [ ] `state_machine_script` 用 `Script`（或 `GDScript`）类型导出，**不要**写成 `EnemyStateMachine`（那是实例类型，不是脚本）
+- [ ] `states_dir_path` 语义：空字符串 = 用状态机脚本同级的 `states/`；非空 = 绝对 `res://` 路径覆盖。空值必须显式判空，否则 `path_join("")` 会退化成状态机自己所在目录
+- [ ] 初始状态 key 的归属：优先由状态机脚本自带默认值，config 只在要覆盖时才填
+- [ ] config 只放静态数据，运行时可变状态（hp、冷却）一律不进配置
+
+**EnemyStats**
+
+- [ ] 新建 `EnemyStats extends ShipStats`：持有 config 的数值副本
+- [ ] `Ship` 加 `_create_stats() -> ShipStats` 工厂钩子，默认返回 `ShipStats`
+- [ ] `Ship._on_ready` 里先 `stats = _create_stats()`，再调 `_on_ship_ready()` 钩子
+- [ ] `EnemyShip` 只填 `_create_stats()` 和 `_on_ship_ready()` 两个钩子，**不覆写 `_on_ready`、不调 `super()`**
+- [ ] `EnemyShip.get_stats() -> EnemyStats`：内部 `stats as EnemyStats`，为 null 时 `push_error`
+- [ ] 状态在注册或首次进入时缓存一次 `get_stats()` 结果，不要在 `_physics_update` 里每帧调
+- [ ] `EnemyShip` 上测试用的 `@export` 数值（`move_speed` / `attack_range` / `attack_damage` / `attack_interval_frames`）随 config 落地后删除
+
+**创建流程**
+
+- [ ] `EnemyShip._create_state_machine()`：`config.state_machine_script.new()`，返回后校验 `is EnemyStateMachine`
+- [ ] 三处运行时校验，任一失败都 `push_error` 并带上 config 名字：`state_machine_script` 为 null / 构造结果类型不对 / 状态目录打不开
+- [ ] 通用敌人模板场景（沿用 `enemy_ship.tscn`），不再为每种敌人建场景
+
+**边界（先记着，别提前做）**
+
+- [ ] 生命周期钩子无法用 config + 状态机表达（死亡分裂、受击反击、碰撞伤害），需要时在 `EnemyConfig` 里加策略资源或给 `EnemyShip` 留 signal，**不要**为了这个提前抽抽象
+
 ### 0.8.6 拼船阶段
 
 > 待 0.8.5 完成后细化：拖拽、旋转、装配、进入战斗的切换。
+> **要定的事**：战斗 / 拼船的阶段切换是否复用同一套 `State` + `StateMachine`（状态文件放 `states/`，靠 `allowed_state_script` 区分），还是另起一套。倾向复用，否则两套生命周期语义会分叉。
 
 ### 0.8.7 敌人管理与对象池
 
 > 出怪需要一个统一入口，顺便把对象池接上。不急，等战斗侧结构稳定后再做。
 
-- [ ] `EnemyManager`：负责生成、回收敌人
-- [ ] 生成时注入 `ship` 引用与 `behavior` 资源
+- [ ] `EnemyManager`：读 `EnemyConfig`，实例化通用敌人模板，注入 config 后走初始化
+- [ ] 生成时注入宿主 `ship` 引用；状态机脚本与状态目录由 config 决定
 - [ ] 敌人对象池：`_on_death` 里从 `queue_free` 改成归还池
 - [ ] 波次配置（数量、间隔、类型）后续再细化
 
 ### 0.8.8 木筏数据驱动改造
 
-> 待 0.8.6 完成后细化：`BulletBuff` 内部实现、`RaftBehavior` 组件、删除 `SplitRaft` / `DamageBuffRaft`。
+> 待 0.8.6 完成后细化。
+> **方向（2026-12-04 确认）**：木筏同样数据驱动，行为由**状态机**控制。`SplitRaft` / `DamageBuffRaft` 只是上一轮的遗留子类写法，最终删除。
+> 木筏状态机复用 `State` / `StateMachine`：`RaftState extends State`、`RaftStateMachine extends StateMachine`，状态目录由 `RaftConfig` 指定，宿主通过 `_setup_state` 注入——和敌人那一套同构。
+
+- [ ] `RaftConfig` 增加 `state_machine_script` / `states_dir_path` 字段（与 `EnemyConfig` 对齐）
+- [ ] 新建 `RaftState extends State` + `RaftStateMachine extends StateMachine`，覆写 `_setup_state` 注入 `raft`
+- [ ] 现有木筏行为从「覆写 `_handle_bullet`」改为「状态实现」，至少覆盖：普通、分裂、伤害加成、导流
+- [ ] 删除 `SplitRaft` / `DamageBuffRaft` 及其 `.tres` / `.uid`
+- [ ] `BulletBuff` 内部实现（原型先只做「伤害 +1」一种，完整数值模型归并后再做）
+
+---
+
+## 阶段 0.9 · 原型收尾与归并
+
+> **策略变更（2026-12-04）**：原型是唯一战场。目标是一次性把玩法验证完，然后**原样并入**上一棒留下的 C# 项目；归并完成即停止维护原型，接龙后面的人直接用归并后的项目。
+> 归并时**以原型为准**：原项目里用不上的东西直接弃用，只把「原型缺、但原项目已经有」的部分转写成 `.gd`。
+> 因此原型阶段可以砍功能——凡是不影响「子弹路由 → 拼船 → 打怪」这条闭环的，一律后置，归并后再补。
+
+### 0.9.1 原型必须完成的闭环
+
+> 这六块的顺序就是依赖顺序。全部做完即视为原型完成，可以开始归并。
+
+- [ ] `0.8.5` 敌人状态接入：状态机替代 `behavior`，敌人能贴近并持续扣血
+- [ ] `0.8.5b` 数据驱动敌人：`EnemyConfig` + `EnemyStats`，敌人不再写子类
+- [ ] `0.8.6` 拼船阶段：放置、旋转、拆除、试发射、战斗 / 拼船切换
+- [ ] `0.8.7` `EnemyManager`：按 config 生成敌人、波次推进
+- [ ] `0.8.8` 木筏数据驱动：`RaftConfig` + 状态控制行为，删遗留子类
+- [ ] 原型验收：能打完一波、能拼一次船、木筏能改变子弹路由并打出伤害
+
+### 0.9.2 原型阶段明确后置的
+
+> 不写进原型，归并后再做。理由统一：不影响闭环验证，但会明显拖慢原型。
+
+- [ ] 对象池：原型直接 `instantiate()` + `queue_free()`
+- [ ] `BulletBuff` 完整数值模型（加算 / 乘算分组、乘区上限），原型只做「伤害 +1」
+- [ ] 子弹路径可视化（贴图随增益变色 / 变大），原型用 `modulate` 顶一下
+- [ ] 拼船阶段的完整 UI（待选池、放置预览、撤销 / 重放），原型用固定几块木筏直接摆
+- [ ] 波次配置表，原型写死数量与间隔
+- [ ] 相机跟随与缩放调优，原型固定镜头
+- [ ] 死亡界面 / 失败流程，原型直接重开场景
+- [ ] 木筏数量上限、船体尺寸上限、复制次数上限这些数值约束
+
+### 0.9.3 归并时要从原项目转写的
+
+> 只列**原型缺、原项目有**的部分。下表没列到的 C# 资产一律不转写。
+
+| 原项目资产 | 处理 |
+| --- | --- |
+| `PoolManager` | 转写为 `pool_manager.gd`，原型验收后再接入 |
+| `RaftManager` | 转写为 `raft_manager.gd`（预制体登记）；若 `RaftConfig` 已经覆盖，可直接弃用 |
+| `CameraAutoZoom` | 转写为 `camera_auto_zoom.gd`，算法原样搬 |
+| `PlayerInputHandle` | 转写为 `player_input.gd`，按 `3.1`~`3.5` 收敛接口 |
+| `Direction` / `Enums` | 已完成，在 `_Project/Scripts/base_classes/` |
+| `CheckPoint` / `TryClaimConnection` / `SpliceState` / `FollowState` | **作废**，自动吸附整套不再需要 |
+| `RaftSpawner` | **作废**，不再随机刷游离木筏 |
+| `LifeCycle` | **删除** |
+| `CenterRaft` / `RaftBase` | **不转写**，原型已有 `CoreRaft` / `Raft` |
+| `RelayGame3.csproj` / `.sln` / 全部 `.cs` / `.godot/mono/` | **删除** |
+
+### 0.9.4 归并步骤
+
+- [ ] 把原型场景树（`Sandbox` 结构）搬进 `Scenes/main.tscn`，以原型为准，不迁就原项目的旧层级
+- [ ] 只对实际用到的节点重挂 `.gd`（`8.1`~`8.8` 的流程，但范围收窄到"归并后跑得起来"）
+- [ ] `project.godot` 的 `[autoload]` 指向新 `.gd`
+- [ ] `project.godot` 去掉 `"C#"` 特性、删整个 `[dotnet]` 段
+- [ ] 删 `.cs` / `.cs.uid` / `.csproj` / `.sln` / `.godot/mono/`
+- [ ] 打开编辑器确认无 `missing script` / `unknown uid` / `Could not resolve class`
+- [ ] 归并后原型目录标记为归档，不再维护
 
 ---
 
 ## 阶段 1 · 类型地基
 
+> **定位变更（2026-12-04）**：本节及之后的阶段 2~9 是按「全量重写 C# 项目」写的。归并策略改成「以原型为准、只转写缺口」后，大部分条目作废。实际执行以 [阶段 0.9](#阶段-09--原型收尾与归并) 为准，本节保留原文只作存量核对。
 > **依赖**：无 ｜ **产物**：`Scripts/Core/`（或现有 `Scripts/Base`）下一组 `.gd`
 > **理由**：所有脚本都依赖这几个类型，先定死名字和数值，后面才不会反复改。
 
@@ -509,6 +643,7 @@
 
 ## 阶段 2 · 检测点 CheckPoint
 
+> **已作废（2026-12-04）**：自动吸附玩法取消，`CheckPoint` 整套不再迁移，本节全部跳过。
 > **依赖**：阶段 1 ｜ **产物**：`Scripts/Others/check_point.gd`（`extends Area2D`）
 
 - [ ] `2.1` 迁移 `set_edge()` / `set_occupied()`；`monitoring`、`monitorable`、`CollisionShape2D.disabled` 继续用 `set_deferred()`（物理回调里改状态必须延迟，这是**原生正确做法**，不是历史包袱）
@@ -534,6 +669,7 @@
 
 ## 阶段 4 · 木筏核心 + 状态机
 
+> **大幅缩减（2026-12-04）**：`4.3`~`4.6`、`4.10` 针对自动吸附（`Splice` / `Follow` 状态、`try_claim_connection`、`is_cell_taken`）的部分全部作废。原型已有 `Raft` + `RaftConfig` + 状态机骨架，`0.8.8` 之后连木筏行为也走状态，归并时直接搬。本节只在需要补节点类型（`D-01` 的 `AnimatableBody2D`）时参考。
 > **依赖**：阶段 1、2、3 ｜ **产物**：`raft_base.gd` + `states/*.gd`
 > **注意**：`try_claim_connection()`、`is_cell_taken()`、状态流转图这三块逻辑是对的，**算法原样搬**，只换承载方式。
 
@@ -553,6 +689,7 @@
 
 ## 阶段 5 · 具体木筏
 
+> **已作废（2026-12-04）**：`CenterRaft` / `normal_raft` 由原型的 `CoreRaft` / `Raft` 取代，木筏差异改由 `RaftConfig` + 状态表达，不单独重写。
 > **依赖**：阶段 4 ｜ **产物**：`center_raft.gd` / `normal_raft.gd`
 
 - [ ] `5.1` `center_raft.gd`；中心筏加 `is_center = true` 或 `add_to_group("center_raft")`
@@ -566,6 +703,7 @@
 
 ## 阶段 6 · 管理器（池 / 生成）
 
+> **部分保留（2026-12-04）**：只保留 `PoolManager` 转写（`6.1` / `6.3` / `6.4` 作参考）和预制体登记；`6.6`~`6.7` 的随机刷筏作废，`RaftSpawner` 不迁移。`6.2` 的对象池取舍推迟到原型验收之后。
 > **依赖**：阶段 4、5
 
 - [ ] `6.1` `raft_manager.gd` 简化为 `const PREFABS := { ... preload(...) }` 或 `match`；删 `attactRaft` 拼写错误，删 `center_raft` 未配的占位
@@ -609,14 +747,17 @@
 
 ---
 
-## 阶段 9 · 验收
+## 阶段 9 · 归并验收
 
-- [ ] `9.1` 移动、吸附、跟随、链不散 —— 对照阶段 0 的基线
-- [ ] `9.2` 相机缩放与取景偏移正确，链长出去玩家不被挤到边缘
-- [ ] `9.3` 随机生成不叠、不贴脸；走远后回收（若保留池）
-- [ ] `9.4` 物理回调里回收/改父节点不报错
-- [ ] `9.5` 性能抽查：idle / follow 状态木筏不跑 process
+> 原验收项是按旧玩法（自动吸附）写的，归并后按新玩法重写。旧项标作废但仍保留，方便对照阶段 0 的基线。
+
+- [ ] `9.1` ~~移动、吸附、跟随、链不散~~ —— 旧玩法，作废
+- [ ] `9.2` 相机取景正确，船体拼大后整体可见
+- [ ] `9.3` ~~随机生成不叠、不贴脸~~ —— 不再随机刷游离木筏，作废
+- [ ] `9.4` 物理回调里回收 / 改父节点不报错
+- [ ] `9.5` 性能抽查：没有敌人时状态机不空跑
 - [ ] `9.6` 已知问题、未做事项分别落到附录 B / D
+- [ ] `9.7` 归并后原项目能启动、能拼船、能打怪，无任何 C# 残留
 
 ---
 
@@ -682,6 +823,30 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 1. `0` 从“Up”变成“无方向”，任何未初始化字段都会静默读成“无方向”；
 2. `opposite()` 只对单一位有定义，传入 `UP|DOWN` 这类组合值必须 `assert` 拦下，否则会返回错误方向。
 
+**D-10 从 `Script` 造实例要求无参构造**
+`EnemyConfig` 里存的是 `Script`，`new()` 传不进 `enemy_ship` 这类运行时依赖。任何打算被数据驱动创建的类（状态、状态机、将来子弹的状态）都必须能无参构造，依赖走 `_setup_state` / setter 注入。带必需参数的 `_init` 会让 `new()` 返回 null，症状是“状态目录里有文件但一个都没注册”。
+→ `_init` 只做与外部依赖无关的初始化，比如 `state_name = &"chase"`。
+
+**D-11 状态实例不能跨状态机共享**
+`register_state` 会写 `state.state_machine = self`，`_setup_state` 会写 `state.enemy_ship = ...`。两个敌人共用同一批状态实例（缓存 / 单例 / 脚本级池）时，后注册的覆盖先注册的，表现是“A 敌人的状态在操作 B 敌人”。
+→ 一次扫描 = 一批新实例，生命周期 1:1 跟状态机，不跨状态机复用。
+
+**D-12 `String` 和 `StringName` 在 Dictionary 里是不同 key**
+`&"chase"` 和 `"chase"` 用 `==` 比较相等，但哈希不同，`dict[&"chase"]` 取不到 `dict["chase"]`。
+→ 注册和查询入口统一 `StringName()` 归一化，不要指望调用方传对类型。
+
+**D-13 `Resource` 经 `load()` 全局共享**
+`EnemyConfig` 被多个敌人引用时拿到的是同一个实例，往里写 hp / 冷却会同时污染全场。
+→ config 只读；运行时状态落在 `EnemyStats`、状态实例、`EnemyShip` 上。
+
+**D-14 Inspector 里能拖进任何脚本**
+`@export var state_machine_script: Script` 不限制具体类型，拖错脚本只在 `new()` 后才暴露，甚至可能构造出一个能跑但类型不对的对象。
+→ `new()` 之后必须 `is EnemyStateMachine` / `is State` 校验，失败 `push_error` 并带上 config 名字。
+
+**D-15 通用敌人场景的碰撞形状是共享子资源**
+`enemy_ship.tscn` 里内联的 `CircleShape2D` 是 `SubResource`，所有实例共用一个。按 config 改 `radius` 会改掉场上所有敌人的判定箱。
+→ 改之前 `shape = shape.duplicate()`，或者把形状做成独立 `.tres` 由 config 引用。
+
 ---
 
 ## 附录 C · 变更记录
@@ -696,6 +861,10 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-02 | 新增阶段 0.5：玩法改为「拼木筏打怪」，两阶段循环、子弹改装链、手动拼船；标注现有代码处置 | 0.5 / 2.x / 4.x / 5.x / 6.x |
 | 2026-12-02 | 0.5 迭代：改为子弹路由玩法（导流/复制/吸收）、木筏可旋转、可视化、增量数值模型；新增 0.5.11 子弹三层架构、0.5.12 BulletManager 方案 | 0.5 |
 | 2026-12-02 | 新增阶段 0.6 沙盒原型；调整执行顺序 sprite→core→manager→raft；勾选 0.6.1 | 0.6 / 1.4 |
+| 2026-12-04 | 状态机改为目录自动注册：`State.state_name` + `StateMachine.register_states_from_dir()` + `_setup_state` 注入钩子；两个基类按官方 Code order 重排；新增 D-10~D-15 | 0.8.5 / D-10~D-15 |
+| 2026-12-04 | 新增 `0.8.5b` 数据驱动敌人（`EnemyConfig` / `EnemyStats`）；`0.8.7` 生成逻辑改为读 config；修正 `0.8.5` 里"补 `class_name`"的过时写法；`N-13` 重号改为 `N-14` | 0.8.5 / 0.8.5b / 0.8.7 / N-13 / N-14 |
+| 2026-12-04 | 按实际代码补勾 `0.7.1` / `0.7.4` 前半（`BulletState` 枚举、`RaftConfig` 接入均已存在）；推进度速览表补 0.5~0.8 四行 | 0.7.1 / 0.7.4 / 第 1 节 |
+| 2026-12-04 | **归并策略变更**：原型验证完直接并入原项目，此后不再维护原型；新增阶段 0.9（原型收尾与归并）；阶段 2 / 4 / 5 标作废、阶段 6 缩减、阶段 9 改归并验收；`0.8.8` 补「木筏行为也由状态机控制」的方向 | 0.9 / 0.8.8 / 2 / 4 / 5 / 6 / 9 |
 
 ---
 
@@ -716,4 +885,4 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 - [ ] `N-11` 视觉平滑：逻辑继续跑在 `_physics_process`，表现层在 `_process` 用 `Engine.get_physics_interpolation_fraction()` 在最近两个物理帧之间插值；或者直接开启 Godot 内建的 `physics_interpolation`。**后置**——60Hz 下台阶感不明显，等目标平台确认是 120Hz+ 再动
 - [ ] `N-12` 玩家船碰撞箱：固定大框 vs 按木筏形状动态更新。**建议固定框**——船级血量不需要精确到木筏；动态形状合并涉及凸包拆分、多形状、旋转顶点变换，原型阶段不值得。如果以后要“打坏某个木筏”，正确方向是“每个木筏带一个受击区、把伤害转发给 `PlayerShip`”，而不是合并成一个船级大形状
 - [ ] `N-13` 尺寸比例：玩家单个木筏（`Raft.CELL_SIZE`）相对 `EnemyShip` 仍然偏大。当前靠压缩 `CELL_SIZE` 权宜，**更合理的方向是放大敌船**，让“小木筏 vs 大船”的比例由敌人侧承担，而不是一直缩小格子尺寸
-- [ ] `N-13` `Tickable` 基类：把 `MoveState`、`ShipStats` 等“需要每帧推进”的类抽共同基类。**暂不做**——“有 tick 方法”不足以构成共同抽象；等出现第三个需要 `tick` 的类，或出现“统一调度 / 暂停 / 序列化”这类共同约束时再抽，否则基类会是空壳
+- [ ] `N-14` `Tickable` 基类：把 `MoveState`、`ShipStats` 等“需要每帧推进”的类抽共同基类。**暂不做**——“有 tick 方法”不足以构成共同抽象；等出现第三个需要 `tick` 的类，或出现“统一调度 / 暂停 / 序列化”这类共同约束时再抽，否则基类会是空壳
