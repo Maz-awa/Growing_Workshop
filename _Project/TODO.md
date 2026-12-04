@@ -440,17 +440,19 @@
 
 **状态机与敌人攻击（进行中）**
 
-- [x] `state/state.gd`：`State extends RefCounted`，`on_enter` / `on_exit` / `update(delta)` / `physics_update(delta)` ✅ 2026-12-04
-- [x] `state/state_machine.gd`：`StateMachine extends State`，`change_state` / `get_current_state` / `can_handle` / `allowed_state_script` / `fallback_state` ✅ 2026-12-04
-- [ ] `EnemyState extends State`，持有 `enemy: EnemyShip`
-- [ ] `EnemyStateMachine extends StateMachine`，持有 `enemy`，设 `allowed_state_script` 或覆写 `can_handle`
-- [ ] `StraightChaseState`：直线追，进入 `attack_range` 切 `AttackState`
-- [ ] `AttackState`：按 `attack_interval_frames` 攻击，超距 / 无目标切回 `StraightChaseState`
-- [ ] `EnemyShip` 持有 `state_machine`，`_physics_process` 调 `state_machine.physics_update(delta)`
-- [ ] `EnemyShip` 加 `attack_interval_frames: int`（整数帧）
-- [ ] `EnemyShip` 加 `change_state(next: State)` 转发方法
-- [ ] `EnemyShip` 删除 `behavior` 字段
-- [ ] 删除 `behavior/` 目录下的 `behavior.gd`、`enemy_behavior.gd`、`straight_chase_behavior.gd`（被状态机取代）
+- [x] `basic_classes/state.gd`：`State extends RefCounted`，实函数 `on_enter` / `on_exit` / `update` / `physics_update` 处理 `is_alive` 与门禁，子类只覆写 `_on_enter` / `_on_exit` / `_update` / `_physics_update` ✅ 2026-12-04
+- [x] `basic_classes/state_machine.gd`：`StateMachine extends State`，覆写实函数 + `super()` 转发给 `_current` ✅ 2026-12-04
+- [x] 状态注册表：`register_state(key, state)` / `change_state_by_key(key)`，`State.change_state_to(state_key: StringName)` ✅ 2026-12-04
+- [x] `restart_state()`、`can_handle()`、`allowed_state_script`、`fallback_state` ✅ 2026-12-04
+- [x] `ship/enemy_ship/enemy_state.gd`：`EnemyState extends State`，持有 `enemy_ship` ✅ 2026-12-04
+- [x] `ship/enemy_ship/enemy_state_machine.gd`：`EnemyStateMachine extends StateMachine`，持有 `enemy_ship`，设 `allowed_state_script` ✅ 2026-12-04
+- [ ] `straight_chase_state.gd`：补 `class_name StraightChaseState`；删掉未赋值的 `const NEXT_STATE`，改成 `const NEXT_STATE := &"attack"`；`change_state_to(NEXT_STATE)` 替代 `AttackState.new(...)`
+- [ ] `attack_state.gd`：补 `class_name AttackState` 和完整实现（`_on_enter` 重置 `_cooldown_frames`，`_physics_update` 里判目标、判距离、按 `attack_interval_frames` 扣血、超距/无目标切回 `&"chase"`）
+- [ ] 新建 `straight_chase_enemy_state_machine.gd`：`StraightChaseEnemyStateMachine extends EnemyStateMachine`，注册 `KEY_CHASE` / `KEY_ATTACK` 两个状态
+- [ ] 新建 `straight_chase_enemy_ship.gd`：`StraightChaseEnemyShip extends EnemyShip`，覆写 `_create_state_machine()`
+- [ ] `enemy_ship.gd`：删 `behavior` 字段；加 `state_machine: EnemyStateMachine`、`attack_interval_frames: int`、`_create_state_machine()` 钩子；`_physics_process` 改调 `state_machine.physics_update(delta)`；`_on_ready` 里创建并 `on_enter`
+- [ ] 场景调整：`enemy_ship.tscn` 换挂 `straight_chase_enemy_ship.gd`，或 `sandbox.tscn` 换成 `StraightChaseEnemyShip` 实例
+- [ ] 删除 `behavior/` 目录（`behavior.gd`、`enemy_behavior.gd`、`straight_chase_behavior.gd`）
 
 **血量联动（未做）**
 
