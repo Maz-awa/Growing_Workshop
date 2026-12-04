@@ -6,7 +6,7 @@ extends Raft
 signal core_fired(dir: int)
 
 ## 每多少物理帧发射一轮
-const FIRE_INTERVAL_FRAMES: int = 60
+const FIRE_INTERVAL_FRAMES: int = 30
 const DEFAULT_CORE_CONFIG := preload("res://_Project/raft/core/core_config.tres")
 
 ## 是否允许发射，拼船阶段由阶段状态机关闭

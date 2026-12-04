@@ -15,8 +15,7 @@ const BULLET_SCENE = preload("res://_Project/bullet/bullet.tscn")
 @export var world_node: Node2D
 
 ## 子弹移动一个木筏距离需要的时间
-## 格子从 40 缩到 16 后按比例缩短，保证子弹的视觉速度还是 40 像素/秒
-var bullet_move_time := 0.4
+var bullet_move_time := 0.5
 ## 木筏查询入口，由宿主船在初始化时注入
 var raft_manager: RaftManager
 
@@ -103,9 +102,6 @@ func _tick_staying(sprite: BulletSprite) -> void:
 	sprite.stay_frames_left -= 1
 	if sprite.stay_frames_left > 0:
 		return
-
-	if is_instance_valid(sprite.current_raft):
-		sprite.current_raft.is_occupied = false
 
 	_handover(sprite, sprite.is_passable)
 
@@ -214,17 +210,26 @@ func _kill(sprite: BulletSprite, p_cause: int) -> void:
 
 	_staying.erase(sprite)
 	_moving.erase(sprite)
+
+	# 必须在 die 置空 current_raft 之前释放占用
+	if is_instance_valid(sprite.current_raft):
+		sprite.current_raft.is_occupied = false
+
 	sprite.die(p_cause)
 
 	if not _dying.has(sprite):
 		_dying.append(sprite)
 
 
-## 无条件回收：重置字段并归还对象池
+## 无条件回收：释放占用、重置字段并归还对象池
 func _recycle(sprite: BulletSprite) -> void:
 	_staying.erase(sprite)
 	_moving.erase(sprite)
 	_dying.erase(sprite)
+
+	# 清场路径不经过 _kill，这里也要放一次占用
+	if is_instance_valid(sprite.current_raft):
+		sprite.current_raft.is_occupied = false
 
 	sprite.reset_for_reuse()
 	PoolManager.return_instance(sprite)

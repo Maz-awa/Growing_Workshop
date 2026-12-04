@@ -8,7 +8,7 @@
 script = ExtResource("2_bhca0")
 out_ports_mask = 10
 default_out_dir = 2
-stay_time = 0.5
+stay_time = 0.25
 state_machine_script = ExtResource("3_sm")
 initial_state_key = &"split"
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
