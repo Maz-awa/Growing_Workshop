@@ -11,6 +11,8 @@ const TRANSITION_TIME: float = 1.2
 @export var play_area_margin: float = 48.0
 ## 战斗阶段的相机缩放，位置由它和宽高比自动算出
 @export var battle_camera_zoom: float = 1.0
+## 战斗时 (0,0) 距离游玩区底边的像素，玩家在下方迎击
+@export var battle_player_bottom_offset: float = 80.0
 ## 拼船阶段的相机缩放
 @export var build_camera_zoom: float = 4.0
 
@@ -66,7 +68,8 @@ func world_to_cell(p_position: Vector2) -> Vector2i:
 ## 高度吃满视口高度，宽度 = 高度 × play_area_aspect，四边再各内收 play_area_margin 像素
 func get_play_bounds() -> Rect2:
 	var viewport_world := _get_viewport_size_for(battle_camera_zoom)
-	var full_min := _get_camera_position_for(battle_camera_zoom) - viewport_world * 0.5
+	var camera_position := _get_camera_position_for(battle_camera_zoom, battle_player_bottom_offset)
+	var full_min := camera_position - viewport_world * 0.5
 
 	var play_height := viewport_world.y
 	var play_width := play_height * play_area_aspect
@@ -89,12 +92,13 @@ func set_all_cores_firing(p_is_firing: bool) -> void:
 
 ## 切到战斗阶段的相机
 func apply_battle_camera() -> void:
-	_set_camera(battle_camera_zoom)
+	_set_camera(battle_camera_zoom, battle_player_bottom_offset)
 
 
-## 切到拼船阶段的相机
+## 切到拼船阶段的相机，船居中
 func apply_build_camera() -> void:
-	_set_camera(build_camera_zoom)
+	var center_offset := _get_viewport_size_for(build_camera_zoom).y * 0.5
+	_set_camera(build_camera_zoom, center_offset)
 
 
 ## 带黑屏过场的阶段切换
@@ -117,17 +121,20 @@ func change_phase_with_transition(p_key: StringName) -> void:
 	_is_transitioning = false
 
 
-## 让 (0,0) 正好落在游玩区中心的相机位置
+## (0,0) 距游玩区底边 p_bottom_offset 像素时的相机位置
 ## 游玩区从屏幕左边开始，所以相机 x 是「视口世界宽 - 游玩区宽」的一半
-func _get_camera_position_for(p_zoom: float) -> Vector2:
+func _get_camera_position_for(p_zoom: float, p_bottom_offset: float) -> Vector2:
 	var viewport_world := _get_viewport_size_for(p_zoom)
 	var play_width := viewport_world.y * play_area_aspect
-	return Vector2((viewport_world.x - play_width) * 0.5, 0.0)
+	return Vector2(
+		(viewport_world.x - play_width) * 0.5,
+		p_bottom_offset - viewport_world.y * 0.5
+	)
 
 
-func _set_camera(p_zoom: float) -> void:
+func _set_camera(p_zoom: float, p_bottom_offset: float) -> void:
 	camera.zoom = Vector2.ONE * p_zoom
-	camera.global_position = _get_camera_position_for(p_zoom)
+	camera.global_position = _get_camera_position_for(p_zoom, p_bottom_offset)
 
 
 ## 游玩区在屏幕宽度上占的比例，用作 UI 面板的左锚点
