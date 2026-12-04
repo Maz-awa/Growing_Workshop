@@ -6,10 +6,10 @@ extends Behavior
 # 用 godot 和用 unity 的看完钩子名都释怀了
 
 ## 由 _process 函数调用的行为钩子
-func update(_enemy: EnemyShip, _delta: float) -> void:
+func _update(_enemy: EnemyShip, _delta: float) -> void:
 	pass
 
 
 ## 由 _physics_process 函数调用的行为钩子
-func fixed_update(_enemy: EnemyShip, _delta: float) -> void:
+func _fixed_update(_enemy: EnemyShip, _delta: float) -> void:
 	pass

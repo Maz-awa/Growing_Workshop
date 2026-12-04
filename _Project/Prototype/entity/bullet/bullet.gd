@@ -36,6 +36,6 @@ func die() -> void:
 
 
 func _on_area_entered(area: Area2D) -> void:
-	if area is Enemy:
+	if area is EnemyShip:
 		area.take_damage(data.get_damage())
 		die()
