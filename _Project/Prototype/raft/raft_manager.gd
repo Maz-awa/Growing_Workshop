@@ -29,6 +29,8 @@ func has_raft(cell: Vector2i) -> bool:
 func place_raft(raft: Raft, cell: Vector2i) -> void:
 	raft.cell = cell
 	get_parent().add_child(raft)
+	# 动态节点默认 owner 为空，% 唯名访问会解析不到，这里补上
+	raft.owner = get_parent()
 	grid[cell] = raft
 
 

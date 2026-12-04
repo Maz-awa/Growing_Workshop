@@ -22,6 +22,8 @@ var is_occupied: bool = false
 ## 行为状态机，config 没配状态机脚本时为空
 var state_machine: RaftStateMachine
 
+var _bullet_manager: BulletManager
+
 
 func _ready() -> void:
 	if config == null:
@@ -50,22 +52,14 @@ func can_exit(world_dir: int) -> bool:
 	return Direction.has(_get_world_ports(config.out_ports_mask), world_dir)
 
 
-## 子弹到达此木筏中心点时触发
-## 因为全局方向与木筏本地方向的一大堆问题，子类不得直接重写此方法
-func on_bullet_reached_center(data: BulletData, in_dir: int) -> BulletCenterResult:
-	# 把 in_dir 这个世界方向转成本地方向并丢给 _handle_bullet 获取返回值
-	var res := _handle_bullet(data, Direction.dir_rotate(in_dir, raft_rot, true))
-
-	# 把 res 里的本地方向全部转回世界方向
-	res.rotate_all(raft_rot)
-
-	return res
+## 子弹到达此木筏中心点时触发，由 BulletManager 调用
+## 为了把「世界方向 → 本地方向」的换算锁死在这一处，子类不得直接重写此方法
+func on_bullet_reached_center(data: BulletData, in_dir: int, p_sprite: BulletSprite) -> BulletCenterResult:
+	return _handle_bullet(data, Direction.dir_rotate(in_dir, raft_rot, true), p_sprite)
 
 
-## 在 on_bullet_reached_center 内部被调用
-## 此函数内的所有涉及的 dir 均为相对木筏的输入方向
-## 先走基础端口路由，再交给当前状态补充特殊行为
-func _handle_bullet(data:BulletData, in_dir: int) -> BulletCenterResult:
+## 在 on_bullet_reached_center 内部被调用，这里的 dir 都是本地方向
+func _handle_bullet(data: BulletData, in_dir: int, p_sprite: BulletSprite) -> BulletCenterResult:
 	var res := BulletCenterResult.new()
 
 	_apply_bullet_config(data, res)
@@ -73,19 +67,42 @@ func _handle_bullet(data:BulletData, in_dir: int) -> BulletCenterResult:
 	if state_machine != null:
 		var current_state := state_machine.get_current_state() as RaftState
 		if current_state != null:
-			current_state.handle_bullet(data, res, in_dir)
+			current_state.handle_bullet(data, res, in_dir, p_sprite)
+
+	# 状态没有消费这颗子弹时，按默认出口交给下一颗
+	if res.is_passable:
+		var world_out_dir := Direction.dir_rotate(_resolve_out_dir(), raft_rot)
+		request_spawn(cell, world_out_dir, data, p_sprite)
 
 	return res
 
 
-## 根据木筏的 config 数据配置子弹的 data 数据，并更改 res 的信息
-## 如果要覆写此函数，最好在开头调用 super 配置一下默认数据，不然bro鱼脑发力少写东西就老实了
+## 根据木筏的 config 数据配置子弹的 data 数据
 func _apply_bullet_config(data: BulletData, res: BulletCenterResult) -> void:
 	res.stay_time = config.stay_time
-	res.out_dir = _resolve_out_dir()
 
 	for buff in config.buffs:
 		data.buffs.append(buff.duplicate(true))
+
+
+## 请求生成下一颗舱内子弹
+func request_spawn(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_sprite: BulletSprite) -> void:
+	var bullet_manager := _get_bullet_manager()
+	if bullet_manager == null:
+		push_error("木筏 %s 找不到 BulletManager" % name)
+		return
+
+	bullet_manager.spawn_bullet(p_cell, p_dir, p_data, p_sprite.step_count + 1, p_sprite)
+
+
+## 请求直接发射一颗真实子弹，用于「木筏把子弹变成实弹」这类特殊规则
+func request_launch(p_data: BulletData, p_angle: float, p_position: Vector2) -> void:
+	var bullet_manager := _get_bullet_manager()
+	if bullet_manager == null:
+		push_error("木筏 %s 找不到 BulletManager" % name)
+		return
+
+	bullet_manager.request_launch(p_data, p_angle, p_position)
 
 
 # ↓ 这玩意是ai写的 ↓
@@ -169,3 +186,10 @@ func _create_state_machine() -> RaftStateMachine:
 		machine.change_state_by_key(machine.initial_state_key)
 
 	return machine
+
+
+## 懒加载子弹管理器，避免在 _ready 阶段依赖节点顺序
+func _get_bullet_manager() -> BulletManager:
+	if _bullet_manager == null:
+		_bullet_manager = %BulletManager as BulletManager
+	return _bullet_manager
