@@ -1,0 +1,256 @@
+class_name BulletManager
+extends Node2D
+## 舱内子弹的帧驱动调度器
+## 每物理帧按「停留 → 运动 → 待生成舱内子弹 → 待发射真实子弹」四段处理
+## 子弹节点本身不参与计算，所有判断都在这里
+
+## 子弹最多允许经过的木筏数
+const MAX_STEPS: int = 8
+## 船内子弹的场景文件
+const BULLET_SPRITE_SCENE := preload("res://_Project/bullet/bullet_sprite.tscn")
+## 真实子弹的场景文件
+const BULLET_SCENE = preload("res://_Project/bullet/bullet.tscn")
+
+## 核心木筏节点
+@export var core: CoreRaft
+## 世界层节点，用于挂载真实子弹或者别的船外的东西
+@export var world_node: Node2D
+
+## 子弹移动一个木筏距离需要的时间
+var bullet_move_time := 1.0
+## 木筏查询入口，由宿主船在初始化时注入
+var raft_manager: RaftManager
+
+## 停留中的子弹，每帧最先处理
+var _staying: Array[BulletSprite] = []
+## 运动中的子弹
+var _moving: Array[BulletSprite] = []
+## 本帧待生成的舱内子弹
+var _pending_sprites: Array[Dictionary] = []
+## 本帧待发射的真实子弹
+var _pending_launches: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	core.core_fired.connect(_on_core_fired)
+
+
+func _physics_process(_delta: float) -> void:
+	for sprite in _staying.duplicate():
+		_tick_staying(sprite)
+	for sprite in _moving.duplicate():
+		_tick_moving(sprite)
+
+	_flush_pending_sprites()
+	_flush_pending_launches()
+
+
+# ---- 对外接口 ----
+
+## 请求生成一颗舱内子弹
+## 木筏在特殊规则里调它。请求先挂在来源 sprite 上，交接时才进入本帧队列
+func spawn_bullet(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: int, p_source: BulletSprite = null) -> void:
+	var entry := {"cell": p_cell, "dir": p_dir, "data": p_data, "step": p_step}
+
+	if p_source != null:
+		p_source.pending_spawns.append(entry)
+	else:
+		_pending_sprites.append(entry)
+
+
+## 请求发射一颗真实子弹，本帧末尾统一发射
+func request_launch(p_data: BulletData, p_angle: float, p_position: Vector2) -> void:
+	_pending_launches.append({"data": p_data, "angle": p_angle, "position": p_position})
+
+
+func clear_all_ship_bullets() -> void:
+	for sprite in _staying + _moving:
+		if is_instance_valid(sprite):
+			sprite.die(BulletSprite.DeathCause.CLEARED)
+
+	_staying.clear()
+	_moving.clear()
+	_pending_sprites.clear()
+
+
+func clear_all_world_bullets() -> void:
+	for bullet: Bullet in get_tree().get_nodes_in_group(&"world_bullet"):
+		if bullet is not Bullet:
+			continue
+
+		bullet.die()
+
+
+func cell_to_world(cell: Vector2i) -> Vector2:
+	return Vector2(cell) * Raft.CELL_SIZE
+
+
+## 查询某个格子上的木筏
+func _get_raft_at(cell: Vector2i) -> Raft:
+	if raft_manager == null:
+		return null
+	return raft_manager.get_raft(cell)
+
+
+# ---- 每帧处理 ----
+
+func _tick_staying(sprite: BulletSprite) -> void:
+	if not is_instance_valid(sprite) or not sprite.is_alive():
+		_staying.erase(sprite)
+		return
+
+	sprite.stay_frames_left -= 1
+	if sprite.stay_frames_left > 0:
+		return
+
+	if is_instance_valid(sprite.current_raft):
+		sprite.current_raft.is_occupied = false
+
+	_staying.erase(sprite)
+	_handover(sprite, sprite.is_passable)
+
+
+func _tick_moving(sprite: BulletSprite) -> void:
+	if not is_instance_valid(sprite) or not sprite.is_alive():
+		_moving.erase(sprite)
+		return
+
+	if sprite.step_count > MAX_STEPS:
+		_moving.erase(sprite)
+		sprite.die(BulletSprite.DeathCause.EXHAUSTED)
+		return
+
+	var event := sprite.tick()
+	if event != BulletSprite.Event.ARRIVED:
+		return
+
+	match sprite.state:
+		BulletSprite.BulletState.LEAVING:
+			_on_left_old_cell(sprite)
+		BulletSprite.BulletState.ENTERING:
+			_on_reached_center(sprite)
+
+
+## 走完半个格子，到达旧格与新格的交界处
+func _on_left_old_cell(sprite: BulletSprite) -> void:
+	var new_cell := sprite.cell + Vector2i(Direction.dir_to_vec2(sprite.dir))
+	var new_raft := _get_raft_at(new_cell)
+
+	if new_raft == null:
+		_launch_from_sprite(sprite)
+		_moving.erase(sprite)
+		return
+
+	if not new_raft.can_enter(Direction.opposite(sprite.dir)):
+		_moving.erase(sprite)
+		sprite.die(BulletSprite.DeathCause.BLOCKED)
+		return
+
+	if new_raft.is_occupied:
+		_moving.erase(sprite)
+		sprite.die(BulletSprite.DeathCause.OCCUPIED)
+		return
+
+	sprite.state = BulletSprite.BulletState.ENTERING
+	sprite.target_cell = new_cell
+	sprite.current_raft = new_raft
+	sprite.start_move(cell_to_world(new_cell), sprite.move_time)
+
+
+## 走完另外半个格子，到达木筏中心
+func _on_reached_center(sprite: BulletSprite) -> void:
+	_moving.erase(sprite)
+
+	sprite.cell = sprite.target_cell
+	sprite.state = BulletSprite.BulletState.PROCESSING
+
+	var raft := sprite.current_raft
+	if not is_instance_valid(raft):
+		sprite.die(BulletSprite.DeathCause.BLOCKED)
+		return
+
+	var res := raft.on_bullet_reached_center(sprite.bullet_data, Direction.opposite(sprite.dir), sprite)
+	sprite.is_passable = res.is_passable
+
+	if res.stay_time > 0.0:
+		sprite.state = BulletSprite.BulletState.STAYING
+		sprite.stay_frames_left = maxi(int(round(res.stay_time * Engine.physics_ticks_per_second)), 1)
+		sprite.current_raft.is_occupied = true
+		_staying.append(sprite)
+		return
+
+	_handover(sprite, res.is_passable)
+
+
+## 把来源 sprite 攒下的生成请求交给本帧队列，然后销毁来源
+func _handover(sprite: BulletSprite, p_is_passable: bool) -> void:
+	for entry in sprite.pending_spawns:
+		_pending_sprites.append(entry)
+	sprite.pending_spawns.clear()
+
+	if p_is_passable:
+		sprite.die(BulletSprite.DeathCause.HANDOVER)
+	else:
+		sprite.die(BulletSprite.DeathCause.ABSORBED)
+
+
+# ---- 队列消费 ----
+
+func _flush_pending_sprites() -> void:
+	for entry in _pending_sprites:
+		_create_sprite(entry["cell"], entry["dir"], entry["data"], entry["step"])
+
+	_pending_sprites.clear()
+
+
+func _flush_pending_launches() -> void:
+	for entry in _pending_launches:
+		_launch_now(entry["data"], entry["angle"], entry["position"])
+
+	_pending_launches.clear()
+
+
+# ---- 生成 ----
+
+func _create_sprite(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: int) -> void:
+	var sprite := BULLET_SPRITE_SCENE.instantiate() as BulletSprite
+	if sprite == null:
+		push_error("兄啊，你这 bullet_sprite.tscn 怎么没挂脚本啊")
+		return
+
+	sprite.bullet_data = p_data
+	sprite.cell = p_cell
+	sprite.target_cell = p_cell
+	sprite.dir = p_dir
+	sprite.step_count = p_step
+	sprite.state = BulletSprite.BulletState.LEAVING
+	sprite.position = cell_to_world(p_cell)
+	sprite.current_raft = _get_raft_at(p_cell)
+	sprite.move_time = bullet_move_time * 0.5
+	sprite.add_to_group(&"ship_bullet")
+
+	add_child(sprite)
+
+	var offset := Direction.dir_to_vec2(p_dir) * Raft.CELL_SIZE * 0.5
+	sprite.start_move(cell_to_world(p_cell) + offset, sprite.move_time)
+
+	_moving.append(sprite)
+
+
+## 舱内子弹飞出船体，交给真实子弹
+func _launch_from_sprite(sprite: BulletSprite) -> void:
+	request_launch(sprite.bullet_data, Direction.dir_to_angle(sprite.dir), sprite.position)
+	sprite.die(BulletSprite.DeathCause.LAUNCHED)
+
+
+func _launch_now(p_data: BulletData, p_angle: float, p_position: Vector2) -> void:
+	var bullet := BULLET_SCENE.instantiate() as Bullet
+	bullet.setup(p_data, p_angle, p_position)
+	bullet.add_to_group(&"world_bullet")
+
+	var parent := world_node if world_node != null else get_tree().current_scene
+	parent.add_child(bullet)
+
+
+func _on_core_fired(dir: int) -> void:
+	spawn_bullet(core.cell, dir, BulletData.new(), 0)

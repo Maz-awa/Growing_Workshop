@@ -1,0 +1,39 @@
+class_name CoreRaft
+extends Raft
+## 核心木筏
+## 周期向外发射子弹
+## 目前暂定为四向发射，具体的后面再说
+
+signal core_fired(dir: int)
+
+const FIRE_INTERVAL := 1.0
+const DEFAULT_CORE_CONFIG := preload("res://_Project/raft/core/core_config.tres")
+
+## 是否允许发射，拼船阶段由阶段状态机关闭
+var is_firing: bool = true
+
+## 子弹发射的冷却计时
+var _cooldown := 1.0
+
+
+func _init() -> void:
+	config = DEFAULT_CORE_CONFIG
+
+
+func _ready() -> void:
+	super()
+	# 原型阶段用暖色和普通木筏区分开
+	modulate = Color(1.0, 0.65, 0.45)
+
+
+func _physics_process(delta: float) -> void:
+	if not is_firing:
+		return
+
+	_cooldown -= delta
+	if _cooldown > 0.0:
+		return
+	_cooldown = FIRE_INTERVAL
+
+	for fire_dir in Direction.mask_to_dirs(config.out_ports_mask):
+		core_fired.emit(fire_dir)

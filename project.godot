@@ -15,10 +15,6 @@ run/main_scene="uid://bca5ghctvddee"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://_Project/Arts/icon.svg"
 
-[autoload]
-
-PlayerInputHandle="*res://_Project/Scripts/Managers/PlayerInputHandle.cs"
-
 [display]
 
 window/stretch/mode="canvas_items"

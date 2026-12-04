@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="BulletData" format=3 uid="uid://dut4kbl15aoiw"]
+
+[ext_resource type="Script" uid="uid://cwdsnkrjkq8r" path="res://_Project/bullet/bullet_data.gd" id="1_data"]
+[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/bullet/bullet_buff.gd" id="1_uae8e"]
+
+[resource]
+script = ExtResource("1_data")
+move_speed = 400.0
+base_damage = 0.25

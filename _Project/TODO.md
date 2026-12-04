@@ -649,32 +649,40 @@ machine.change_state_by_key(initial_key)    # 首次进入
 - [ ] 木筏数量上限、船体尺寸上限、复制次数上限这些数值约束
 - [ ] **木筏改由 `RaftManager` 按 config 创建**：现在 `player_ship.tscn` 里预置的 `SplitRaft` / `SplitRaft2` 只是手工摆的测试木筏，最终应当和 `EnemyManager` 同构——「初始船体配置」列出每块木筏的 `cell` / `raft_rot` / `RaftConfig`，由 manager 实例化并登记，场景里只留核心和几个 manager
 
-### 0.9.3 归并时要从原项目转写的
+### 0.9.3 归并执行结果
 
-> 只列**原型缺、原项目有**的部分。下表没列到的 C# 资产一律不转写。
+> **决策变更（2026-12-05）**：输入 / 相机 / 对象池**都不转写**，归并只做「让原项目跑原型」。这三项留到归并后的独立阶段。
 
-| 原项目资产 | 处理 |
-| --- | --- |
-| `PoolManager` | 转写为 `pool_manager.gd`，原型验收后再接入 |
-| `RaftManager` | 转写为 `raft_manager.gd`（预制体登记）；若 `RaftConfig` 已经覆盖，可直接弃用 |
-| `CameraAutoZoom` | 转写为 `camera_auto_zoom.gd`，算法原样搬 |
-| `PlayerInputHandle` | 转写为 `player_input.gd`，按 `3.1`~`3.5` 收敛接口 |
-| `Direction` / `Enums` | 已完成，在 `_Project/Scripts/base_classes/` |
-| `CheckPoint` / `TryClaimConnection` / `SpliceState` / `FollowState` | **作废**，自动吸附整套不再需要 |
-| `RaftSpawner` | **作废**，不再随机刷游离木筏 |
-| `LifeCycle` | **删除** |
-| `CenterRaft` / `RaftBase` | **不转写**，原型已有 `CoreRaft` / `Raft` |
-| `RelayGame3.csproj` / `.sln` / 全部 `.cs` / `.godot/mono/` | **删除** |
+**目录**
 
-### 0.9.4 归并步骤
+- [x] `_Project/Prototype/` 下的内容全部上移到 `_Project/`，空目录删除 ✅ 2026-12-05
+- [x] 全局替换 `res://_Project/Prototype/` → `res://_Project/`，涉及 5 处 `preload` 与 9 个场景 / 配置 ✅ 2026-12-05
+- [x] `Scripts/base_classes/direction.gd` 移到 `_Project/basic_classes/` ✅ 2026-12-05
+- [x] 删 `enums.gd`（全项目无引用）✅ 2026-12-05
 
-- [ ] 把原型场景树（`Sandbox` 结构）搬进 `Scenes/main.tscn`，以原型为准，不迁就原项目的旧层级
-- [ ] 只对实际用到的节点重挂 `.gd`（`8.1`~`8.8` 的流程，但范围收窄到"归并后跑得起来"）
-- [ ] `project.godot` 的 `[autoload]` 指向新 `.gd`
-- [ ] `project.godot` 去掉 `"C#"` 特性、删整个 `[dotnet]` 段
-- [ ] 删 `.cs` / `.cs.uid` / `.csproj` / `.sln` / `.godot/mono/`
-- [ ] 打开编辑器确认无 `missing script` / `unknown uid` / `Could not resolve class`
-- [ ] 归并后原型目录标记为归档，不再维护
+**场景**
+
+- [x] `Scenes/main.tscn` 换成 `sandbox.tscn` 的实例，保留 uid `uid://bca5ghctvddee`（`run/main_scene` 指着它）✅ 2026-12-05
+
+**C# 处置**
+
+- [x] 删全部 14 个 `.cs` 与 `.cs.uid`：`RaftBase` / `LifeCycle` / `CenterRaft` / `NormalRaft` / `CheckPoint` / `StateBase` / `Idle` `Splice` `Follow` / `RaftManager` / `PoolManager` / `RaftSpawner` / `CameraAutoZoom` / `PlayerInputHandle` ✅ 2026-12-05
+- [x] 删 `Prefabs/normal_raft.tscn` ✅ 2026-12-05
+- [x] 清掉 `[autoload] PlayerInputHandle`（指向已删的 `.cs`，留着启动直接失败）✅ 2026-12-05
+- [x] **保留** `RelayGame3.csproj` / `.sln` / `[dotnet]` 段 / `config/features` 的 `"C#"` / `.godot/mono/`，下一棒想用 C# 可以直接写 ✅ 2026-12-05
+- [x] 已验证：删光 `.cs` 后保留 `"C#"` 特性，headless 启动无报错 ✅ 2026-12-05
+
+**验收**
+
+- [x] headless 全量导入零报错 ✅ 2026-12-05
+- [x] 运行 `main.tscn` 180 帧，正常进入战斗、无脚本错误 ✅ 2026-12-05
+
+**归并后待做**
+
+- [ ] `3.1`~`3.5` 输入层 + 玩家移动
+- [ ] `7.1`~`7.4` 相机跟随
+- [ ] `6.2` / `6.3` 对象池取舍与接入
+- [ ] 木筏改由 `RaftManager` 按配置创建（见 `0.9.2`）
 
 ---
 
@@ -930,6 +938,8 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-04 | `0.8.6` 完成：新增 `RaftManager` 接管木筏登记，`BulletManager` 剥离 `grid` 只负责子弹；阶段机 `GameState` / `GameStateMachine` + `battle` / `build`；`CoreRaft.is_firing`；拼船放置 / 旋转 / 拆除 | 0.8.6 / 0.9.1 / N-10 |
 | 2026-12-04 | `0.8.7` 完成：`EnemyManager` 波次生成 + `wave_cleared` 自动切阶段；`EnemyConfig` / `BulletData` 抽成独立 `.tres`；`sandbox.tscn` 移除静态敌人；`Raft` / `CoreRaft` 加临时 `_draw`，拼船加鼠标格子预览 | 0.8.7 / 0.9.1 |
 | 2026-12-04 | `0.8.8` 完成：木筏行为改由 `RaftState` / `RaftStateMachine` 驱动，`RaftConfig` 加 `texture` / `state_machine_script` / `states_dir_path` / `initial_state_key`；`Raft` 改 `Sprite2D`；删 `SplitRaft` / `DamageBuffRaft` | 0.8.8 / 0.9.1 |
+| 2026-12-05 | **归并完成**：`Prototype/` 内容上移到 `_Project/`、路径全局替换；`main.tscn` 改为实例化 `sandbox.tscn`；删全部 14 个旧 C# 与 `normal_raft.tscn`；**保留 csproj / sln / C# 工具链**；清 autoload；删 `enums.gd` | 0.9.3 / 9 |
+| 2026-12-05 | 舱内子弹改为帧驱动：`BulletSprite` 退化为数据 + 贴图、`tick() -> Event`；`BulletManager` 四段处理 + 停留 / 运动双表；木筏通过 `%BulletManager` 请求生成；每格交接 `HANDOVER` | 0.8.8 / 0.9.3 |
 | 2026-12-04 | **原型闭环完成**：战斗 → 拼船 → 战斗循环跑通；阶段切换清全部子弹；`0.9.1` 六项全部达成 | 0.9.1 |
 
 ---

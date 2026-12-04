@@ -1,0 +1,46 @@
+[gd_scene format=3 uid="uid://djw4ktosl4wt"]
+
+[ext_resource type="Script" uid="uid://dfi8flwm7aqiq" path="res://_Project/ship/player_ship/player_ship.gd" id="1_05p40"]
+[ext_resource type="Script" uid="uid://cm8nmxvxittvw" path="res://_Project/raft/core/core_raft.gd" id="2_4axun"]
+[ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/raft/raft.gd" id="4_541dh"]
+[ext_resource type="Script" uid="uid://gy0mpu0t7tm1" path="res://_Project/bullet/bullet_manager.gd" id="8_l671f"]
+[ext_resource type="Script" uid="uid://nfiu68a5djxs" path="res://_Project/raft/raft_manager.gd" id="9_raftmgr"]
+[ext_resource type="Resource" uid="uid://dv7lipsdry1yq" path="res://_Project/raft/split_raft_config.tres" id="10_splitcfg"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_fwa1v"]
+
+[node name="PlayerShip" type="Area2D" unique_id=579477068]
+script = ExtResource("1_05p40")
+faction = 1
+metadata/_custom_type_script = "uid://dfi8flwm7aqiq"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=211200047]
+shape = SubResource("CircleShape2D_fwa1v")
+
+[node name="CoreRaft" type="Sprite2D" parent="." unique_id=1987245397]
+script = ExtResource("2_4axun")
+metadata/_custom_type_script = "uid://cm8nmxvxittvw"
+
+[node name="SplitRaft" type="Sprite2D" parent="." unique_id=94447169]
+script = ExtResource("4_541dh")
+config = ExtResource("10_splitcfg")
+cell = Vector2i(1, 0)
+raft_rot = 2
+metadata/_custom_type_script = "uid://d1qjv6bvl30kq"
+
+[node name="SplitRaft2" type="Sprite2D" parent="." unique_id=1232200491]
+script = ExtResource("4_541dh")
+config = ExtResource("10_splitcfg")
+cell = Vector2i(-1, 0)
+raft_rot = 8
+metadata/_custom_type_script = "uid://d1qjv6bvl30kq"
+
+[node name="BulletManager" type="Node2D" parent="." unique_id=712730065 node_paths=PackedStringArray("core")]
+unique_name_in_owner = true
+script = ExtResource("8_l671f")
+core = NodePath("../CoreRaft")
+metadata/_custom_type_script = "uid://gy0mpu0t7tm1"
+
+[node name="RaftManager" type="Node2D" parent="." unique_id=1090614414]
+script = ExtResource("9_raftmgr")
+metadata/_custom_type_script = "uid://nfiu68a5djxs"

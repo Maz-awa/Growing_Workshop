@@ -1,37 +1,36 @@
 # Godot_Relay
 
-拼木筏打怪的 Godot 4 原型。核心发射子弹，子弹在木筏之间逐格路由（导流 / 分裂 / 吸收），飞出船体后命中敌人。玩家在战斗阶段移动整船，在拼船阶段摆木筏、改子弹路径。
+拼木筏打怪的 Godot 4 项目。核心发射子弹，子弹在木筏之间逐格路由（导流 / 分裂 / 吸收），飞出船体后命中敌人。玩家在战斗阶段移动整船，在拼船阶段摆木筏、改子弹路径。
 
-> 本文只描述 `_Project/Prototype/`。`_Project/Scripts/` 是上一棒 C# 项目的 GDScript 类型地基，归并时并入。
-> 原型只负责验证玩法，对象池、数值模型、完整美术都排在归并之后。
+> 项目已从上一棒的 C# 版本归并为纯 GDScript：旧 C# 源码和自动吸附玩法全部移除，`.csproj` / `.sln` 和 C# 工具链保留，下一棒想用 C# 可以直接写。
+> 还没做的：玩家移动、相机跟随、对象池、完整数值模型。
 
 ## 怎么跑
 
-用 Godot 4.7 打开项目，运行 `res://_Project/Prototype/sandbox.tscn`。
+用 Godot 4.7 打开项目，运行 `res://_Project/Scenes/main.tscn`（主场景，只实例化 `sandbox.tscn`）。
 
 - 自动进入战斗阶段，核心每秒向上发一颗子弹，敌人从上方生成并反击
-- `空格` 手动切到拼船阶段；本波敌人清空后会自动切过去
-- 拼船阶段：鼠标左键放置木筏（必须贴着已有木筏），`←` `→` 旋转朝向，右键拆除，`空格` 回战斗
-- 木筏方块上的朝向就是子弹的出口方向，核心是暖色那个
+- 本波敌人清空后自动切到拼船阶段
+- 拼船阶段：鼠标左键放置木筏（必须贴着已有木筏），`Q` `E` 旋转朝向，右键拆除，`空格` 回战斗
+- 木筏贴图的朝向就是子弹的出口方向，核心是暖色那个
 
 ## 目录
 
 ```
 _Project/
-  Prototype/                 唯一活跃代码
-    sandbox.tscn             原型入口场景
-    sandbox.gd               阶段机宿主，持有船体与两个 manager 的引用
-    basic_classes/           Entity / State / StateMachine
-    bullet/                  子弹数据、船内表现、真实子弹、BulletManager
-    raft/                    木筏、木筏配置、木筏管理器、木筏行为状态
-      core/                  核心木筏
-      states/                木筏行为状态（normal / split）
-    ship/                    船基类、玩家船、敌人、敌人管理器、敌人状态
-      enemy_ship/
-        straight_chase_enemy/  敌人状态机与状态
-    game/                    游戏阶段机与阶段状态
-  Scripts/base_classes/      Direction / Enums（归并时并入正式项目）
-  Arts/                      美术资源
+  Scenes/main.tscn          项目主场景，只实例化 sandbox
+  sandbox.tscn              游戏入口场景
+  sandbox.gd                阶段机宿主，持有船体与两个 manager 的引用
+  basic_classes/            Entity / State / StateMachine / Direction
+  bullet/                   子弹数据、船内表现、真实子弹、BulletManager
+  raft/                     木筏、木筏配置、木筏管理器、木筏行为状态
+    core/                   核心木筏
+    states/                 木筏行为状态（normal / split）
+  ship/                     船基类、玩家船、敌人、敌人管理器、敌人状态
+    enemy_ship/
+      straight_chase_enemy/ 敌人状态机与状态
+  game/                     游戏阶段机与阶段状态
+  Arts/                     美术资源
 ```
 
 ## 核心概念
@@ -257,7 +256,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `dir_rotate(dir, rot, reverse)` / `mask_rotate(mask, rot)` / `opposite(dir)` / `has(mask, dir)`
 - `to_str(mask)` / `mask_to_dirs(mask)` / `dir_to_vec2(dir)` / `dir_to_angle(dir)`
 
-**`Enums extends RefCounted`** — 旧项目的枚举集合，目前基本没用上
+> 旧的 `Enums` 已随归并删除，当前项目里没有任何枚举集合脚本。
 
 ## 约定
 
