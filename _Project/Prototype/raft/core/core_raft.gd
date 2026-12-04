@@ -7,7 +7,7 @@ extends Raft
 signal core_fired(dir: int)
 
 const FIRE_INTERVAL := 1.0
-const DEFAULT_CORE_CONFIG := preload("res://_Project/Prototype/core/core_config.tres")
+const DEFAULT_CORE_CONFIG := preload("res://_Project/Prototype/raft/core/core_config.tres")
 
 ## 子弹发射的冷却计时
 var _cooldown := 1.0

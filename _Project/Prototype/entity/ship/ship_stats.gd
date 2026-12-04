@@ -43,7 +43,6 @@ func take_damage(amount: float) -> void:
 		return
 
 	hp -= amount
-	hp_changed.emit(hp, max_hp)
 
 	if is_zero_approx(hp):
 		die()
@@ -54,6 +53,8 @@ func take_damage(amount: float) -> void:
 func die(death_cause: DeathCause = DeathCause.UNKNOWN) -> void:
 	if death_cause == DeathCause.UNKNOWN:
 		push_warning("喂喂喂，为什么这里会有一个不知道自己 DeathCause 的 ShipStats 啊")
+	if not is_alive():
+		return
 	
 	_is_dead = true
 	died.emit(death_cause)
