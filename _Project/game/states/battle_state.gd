@@ -1,10 +1,14 @@
 extends GameState
 ## 战斗阶段：核心开火，清完一波后先停一会儿再进拼船
 
-## 波次清空到开始过场之间的间隔帧数，用来给「关卡完成」表现留时间
+## 进入战斗到开始刷怪之间的间隔帧数，给「关卡开始」表现留时间
+const WAVE_START_DELAY_FRAMES: int = 60
+## 波次清空到开始过场之间的间隔帧数，给「关卡完成」表现留时间
 const WAVE_CLEAR_DELAY_FRAMES: int = 90
 
-## 距离开始过场还剩下的帧数，0 表示尚未开始计时
+## 距离开始刷怪还剩下的帧数
+var _wave_start_frames: int = 0
+## 距离开始过场还剩下的帧数
 var _wave_clear_frames: int = 0
 
 
@@ -23,10 +27,10 @@ func _on_enter() -> void:
 
 	if not sandbox.enemy_manager.wave_cleared.is_connected(_on_wave_cleared):
 		sandbox.enemy_manager.wave_cleared.connect(_on_wave_cleared)
-	sandbox.enemy_manager.start_wave()
 
+	_wave_start_frames = WAVE_START_DELAY_FRAMES
 	_wave_clear_frames = 0
-	print("[阶段] 进入战斗")
+	print("[阶段] 进入战斗，%.1f 秒后开始刷怪" % (WAVE_START_DELAY_FRAMES / 60.0))
 
 
 func _on_exit() -> void:
@@ -38,6 +42,14 @@ func _on_exit() -> void:
 
 
 func _physics_update(_delta: float) -> void:
+	# 关卡开始前的准备期
+	if _wave_start_frames > 0:
+		_wave_start_frames -= 1
+		if _wave_start_frames == 0:
+			sandbox.enemy_manager.start_wave()
+		return
+
+	# 关卡完成后的收尾期
 	if _wave_clear_frames <= 0:
 		return
 
