@@ -51,6 +51,17 @@
 
 `EnemyConfig`（Resource）里放 `state_machine_script: Script`，`EnemyShip._create_state_machine()` 从 config 读，`StraightChaseEnemyShip` 这类子类将来可删。所以现在写子类时保持 `_create_state_machine()` 只做一件事。
 
+## 仓库与提交
+
+- 分支 `relay2-gdscript`，基线 tag `relay2-csharp-baseline`（对应 `21fa5d3`）。
+- 远程 `http://61.147.247.66:28515/Maz/Godot_Relay.git`。
+- 提交脚本：`push.ps1`（PowerShell 5.1 + UTF-8 BOM），入口用 `push.cmd`。**不要用 `pwsh`**，用户机器上没有。
+- 调用方式：`& 'D:\GodotProductions\Godot_Relay\push.ps1' '提交信息'`。脚本自己 `git add -A`，无信息时用 `wip: <timestamp>` 兜底。
+- 提交信息前缀：`feat:` / `fix:` / `refactor:` / `docs:` / `chore:` / `test:`。
+- **推送经常认证失败**（`remote: Failed to authenticate user`）。失败时不要盲目重试，告诉用户跑一次 `git push` 或重新登录；本地提交会保留，等用户处理后一次推上去。
+- 文档改动也要提交。commit 后如果推送失败，明确告诉用户"本地已提交，待推送"。
+- 改目录结构前让用户关掉 Godot 编辑器，否则 `.tres` / `.tscn` 会被旧 uid 缓存回写。
+
 ## 坑
 
 - `CELL_SIZE` 统一在 `raft/raft.gd`，`bullet/bullet_manager.gd` 直接引用 `Raft.CELL_SIZE`
