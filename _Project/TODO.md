@@ -453,7 +453,16 @@
 
 > 待 0.8.5 完成后细化：拖拽、旋转、装配、进入战斗的切换。
 
-### 0.8.7 木筏数据驱动改造
+### 0.8.7 敌人管理与对象池
+
+> 出怪需要一个统一入口，顺便把对象池接上。不急，等战斗侧结构稳定后再做。
+
+- [ ] `EnemyManager`：负责生成、回收敌人
+- [ ] 生成时注入 `ship` 引用与 `behavior` 资源
+- [ ] 敌人对象池：`_on_death` 里从 `queue_free` 改成归还池
+- [ ] 波次配置（数量、间隔、类型）后续再细化
+
+### 0.8.8 木筏数据驱动改造
 
 > 待 0.8.6 完成后细化：`BulletBuff` 内部实现、`RaftBehavior` 组件、删除 `SplitRaft` / `DamageBuffRaft`。
 
@@ -689,3 +698,4 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 - [ ] `N-09` `out_dir` 在 Inspector 里的合法性约束：可用 `_validate_property()` 按 `out_ports_mask` 动态生成下拉，配合 `_get_configuration_warnings()` 兜底。**低优先级**——运行时已经有 `assert`，编辑器体验可以后补
 - [ ] `N-10` 船体结构从 `BulletManager` 剥离：之后把 `grid` 移到独立的 `ShipGrid`（或 `Boat` 聚合根），`BulletManager` 只依赖最小接口。**推荐依赖 `ShipGrid` 而不是 `Boat`**，避免 `Boat` 变上帝对象；`Boat` 若要通知发射，用信号而不是持有 `BulletManager`，否则两个 `class_name` 互相引用会循环。原型阶段先把 `grid.get()` 收成一个 `get_raft()` 方法即可
 - [ ] `N-11` 视觉平滑：逻辑继续跑在 `_physics_process`，表现层在 `_process` 用 `Engine.get_physics_interpolation_fraction()` 在最近两个物理帧之间插值；或者直接开启 Godot 内建的 `physics_interpolation`。**后置**——60Hz 下台阶感不明显，等目标平台确认是 120Hz+ 再动
+- [ ] `N-12` 玩家船碰撞箱：固定大框 vs 按木筏形状动态更新。**建议固定框**——船级血量不需要精确到木筏；动态形状合并涉及凸包拆分、多形状、旋转顶点变换，原型阶段不值得。如果以后要“打坏某个木筏”，正确方向是“每个木筏带一个受击区、把伤害转发给 `PlayerShip`”，而不是合并成一个船级大形状
