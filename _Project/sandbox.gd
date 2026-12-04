@@ -10,7 +10,8 @@ const TRANSITION_TIME: float = 1.2
 ## 游玩区四边各自向内收的像素
 @export var play_area_margin: float = 48.0
 ## 战斗阶段的相机参数
-@export var battle_camera_position: Vector2 = Vector2(377.0, -200.0)
+## zoom 1 下视口世界宽 1152，游玩区宽 583.2；位置取 284.4 让 (0,0) 落在游玩区水平中心
+@export var battle_camera_position: Vector2 = Vector2(284.4, -200.0)
 @export var battle_camera_zoom: Vector2 = Vector2(1.0, 1.0)
 ## 拼船阶段的相机参数
 ## zoom 4 下世界可见宽 288，游玩区宽 145.8，位置取 71 让 (0,0) 落在游玩区中心
