@@ -8,12 +8,9 @@
 [ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/raft_placement.gd" id="12_placement"]
 [ext_resource type="Resource" uid="uid://dv7lipsdry1yq" path="res://_Project/raft/split_raft_config.tres" id="13_splitcfg"]
 
-[sub_resource type="CircleShape2D" id="CircleShape2D_fwa1v"]
-
 [sub_resource type="Resource" id="RaftPlacement_core"]
 script = ExtResource("12_placement")
 scene = ExtResource("11_corescene")
-cell = Vector2i(0, 0)
 
 [sub_resource type="Resource" id="RaftPlacement_split_right"]
 script = ExtResource("12_placement")
@@ -29,13 +26,12 @@ config = ExtResource("13_splitcfg")
 cell = Vector2i(-1, 0)
 raft_rot = 8
 
+[sub_resource type="CircleShape2D" id="CircleShape2D_fwa1v"]
+
 [node name="PlayerShip" type="Area2D" unique_id=579477068]
 script = ExtResource("1_05p40")
 faction = 1
 metadata/_custom_type_script = "uid://dfi8flwm7aqiq"
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=211200047]
-shape = SubResource("CircleShape2D_fwa1v")
 
 [node name="BulletManager" type="Node2D" parent="." unique_id=712730065]
 unique_name_in_owner = true
@@ -47,3 +43,6 @@ script = ExtResource("9_raftmgr")
 raft_scene = ExtResource("10_raftscene")
 initial_layout = Array[ExtResource("12_placement")]([SubResource("RaftPlacement_core"), SubResource("RaftPlacement_split_right"), SubResource("RaftPlacement_split_left")])
 metadata/_custom_type_script = "uid://nfiu68a5djxs"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=211200047]
+shape = SubResource("CircleShape2D_fwa1v")

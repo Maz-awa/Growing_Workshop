@@ -273,8 +273,9 @@ func _create_sprite(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: in
 
 
 ## 舱内子弹飞出船体，交给真实子弹
+## 用 global_position 而不是局部 position：船会移动，而真实子弹挂在世界层
 func _launch_from_sprite(sprite: BulletSprite) -> void:
-	request_launch(sprite.bullet_data, Direction.dir_to_angle(sprite.dir), sprite.position)
+	request_launch(sprite.bullet_data, Direction.dir_to_angle(sprite.dir), sprite.global_position)
 	_kill(sprite, BulletSprite.DeathCause.LAUNCHED)
 
 
@@ -285,3 +286,5 @@ func _launch_now(p_data: BulletData, p_angle: float, p_position: Vector2) -> voi
 
 	var parent := world_node if world_node != null else get_tree().current_scene
 	parent.add_child(bullet)
+	# setup 里设的是局部坐标，进树之后按世界坐标校正一次
+	bullet.global_position = p_position

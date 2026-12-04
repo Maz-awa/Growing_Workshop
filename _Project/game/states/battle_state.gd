@@ -1,5 +1,11 @@
 extends GameState
-## 战斗阶段：核心开火，清完一波后自动进入拼船
+## 战斗阶段：核心开火，清完一波后先停一会儿再进拼船
+
+## 波次清空到开始过场之间的间隔帧数，用来给「关卡完成」表现留时间
+const WAVE_CLEAR_DELAY_FRAMES: int = 90
+
+## 距离开始过场还剩下的帧数，0 表示尚未开始计时
+var _wave_clear_frames: int = 0
 
 
 func _init() -> void:
@@ -10,6 +16,7 @@ func _on_enter() -> void:
 	# 从拼船切回来时清掉残留子弹，避免拼船阶段留下的旧子弹继续飞
 	if is_instance_valid(sandbox.player_ship):
 		sandbox.player_ship.clear_all_bullets()
+		sandbox.player_ship.is_movement_enabled = true
 
 	sandbox.apply_battle_camera()
 	sandbox.set_all_cores_firing(true)
@@ -18,6 +25,7 @@ func _on_enter() -> void:
 		sandbox.enemy_manager.wave_cleared.connect(_on_wave_cleared)
 	sandbox.enemy_manager.start_wave()
 
+	_wave_clear_frames = 0
 	print("[阶段] 进入战斗")
 
 
@@ -29,6 +37,17 @@ func _on_exit() -> void:
 	sandbox.enemy_manager.clear_all()
 
 
-func _on_wave_cleared() -> void:
-	print("[阶段] 本波清空")
+func _physics_update(_delta: float) -> void:
+	if _wave_clear_frames <= 0:
+		return
+
+	_wave_clear_frames -= 1
+	if _wave_clear_frames > 0:
+		return
+
 	sandbox.change_phase_with_transition(&"build")
+
+
+func _on_wave_cleared() -> void:
+	print("[阶段] 本波清空，%.1f 秒后进入拼船" % (WAVE_CLEAR_DELAY_FRAMES / 60.0))
+	_wave_clear_frames = WAVE_CLEAR_DELAY_FRAMES

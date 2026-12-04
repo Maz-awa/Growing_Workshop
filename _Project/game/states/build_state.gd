@@ -18,6 +18,7 @@ func _on_enter() -> void:
 	if is_instance_valid(sandbox.player_ship):
 		sandbox.player_ship.clear_all_bullets()
 		sandbox.player_ship.reset_to_origin()
+		sandbox.player_ship.is_movement_enabled = false
 
 	sandbox.apply_build_camera()
 	sandbox.set_all_cores_firing(false)

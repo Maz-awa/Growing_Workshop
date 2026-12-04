@@ -56,12 +56,11 @@ func get_cores() -> Array[CoreRaft]:
 	return cores
 
 
-## 从宿主船的子树里重建格子表
-## 用宿主船的子节点而不是全场景扫组，避免两条船同时在场时互相串
+## 从自己的子树里重建格子表
 func rebuild() -> void:
 	grid.clear()
 
-	for child in get_parent().get_children():
+	for child in get_children():
 		if child is Raft:
 			grid[child.cell] = child
 
@@ -74,12 +73,12 @@ func has_raft(cell: Vector2i) -> bool:
 	return grid.has(cell)
 
 
-## 登记木筏并挂到宿主船下
+## 登记木筏并挂到自己下面
 ## 进树后 Raft._ready 会自己按 cell 摆位置
 func place_raft(raft: Raft, cell: Vector2i) -> void:
 	raft.cell = cell
-	get_parent().add_child(raft)
-	# 动态节点默认 owner 为空，% 唯名访问会解析不到，这里补上
+	add_child(raft)
+	# owner 指向船根，木筏里的 % 唯名访问才能解析到 BulletManager 等节点
 	raft.owner = get_parent()
 	grid[cell] = raft
 

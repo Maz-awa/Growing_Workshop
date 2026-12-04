@@ -3,7 +3,7 @@ extends Node2D
 ## 原型沙盒，负责创建阶段状态机并给状态提供船体引用
 
 ## 黑屏过场的单程时长，秒
-const TRANSITION_TIME: float = 0.2
+const TRANSITION_TIME: float = 1.2
 
 ## 战斗阶段的相机参数
 @export var battle_camera_position: Vector2 = Vector2(377.0, -200.0)
