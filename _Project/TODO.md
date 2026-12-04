@@ -633,7 +633,7 @@ machine.change_state_by_key(initial_key)    # 首次进入
 - [x] `0.8.6` 拼船阶段：放置、旋转、拆除、战斗 / 拼船切换（试发射与视觉表现后置）✅ 2026-12-04
 - [x] `0.8.7` `EnemyManager`：波次生成、`wave_cleared` 自动切阶段（对象池后置）✅ 2026-12-04
 - [x] `0.8.8` 木筏数据驱动：`RaftConfig` + `RaftState` / `RaftStateMachine`，删遗留子类 ✅ 2026-12-04
-- [ ] 原型验收：能打完一波、能拼一次船、木筏能改变子弹路由并打出伤害
+- [x] 原型验收：能打完一波、能拼一次船、木筏能改变子弹路由并打出伤害 ✅ 2026-12-04
 
 ### 0.9.2 原型阶段明确后置的
 
@@ -929,6 +929,7 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-04 | `0.8.6` 完成：新增 `RaftManager` 接管木筏登记，`BulletManager` 剥离 `grid` 只负责子弹；阶段机 `GameState` / `GameStateMachine` + `battle` / `build`；`CoreRaft.is_firing`；拼船放置 / 旋转 / 拆除 | 0.8.6 / 0.9.1 / N-10 |
 | 2026-12-04 | `0.8.7` 完成：`EnemyManager` 波次生成 + `wave_cleared` 自动切阶段；`EnemyConfig` / `BulletData` 抽成独立 `.tres`；`sandbox.tscn` 移除静态敌人；`Raft` / `CoreRaft` 加临时 `_draw`，拼船加鼠标格子预览 | 0.8.7 / 0.9.1 |
 | 2026-12-04 | `0.8.8` 完成：木筏行为改由 `RaftState` / `RaftStateMachine` 驱动，`RaftConfig` 加 `texture` / `state_machine_script` / `states_dir_path` / `initial_state_key`；`Raft` 改 `Sprite2D`；删 `SplitRaft` / `DamageBuffRaft` | 0.8.8 / 0.9.1 |
+| 2026-12-04 | **原型闭环完成**：战斗 → 拼船 → 战斗循环跑通；阶段切换清全部子弹；`0.9.1` 六项全部达成 | 0.9.1 |
 
 ---
 
