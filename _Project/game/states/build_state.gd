@@ -5,6 +5,9 @@ extends GameState
 ## 顺时针 90 度一档的朝向序列
 const ROT_STEPS: Array[int] = [Direction.UP, Direction.RIGHT, Direction.DOWN, Direction.LEFT]
 
+## 船体锚点所在格，这里的木筏不允许拆除
+const ANCHOR_CELL := Vector2i.ZERO
+
 ## 当前预览的朝向
 var _preview_rot: int = Direction.UP
 
@@ -50,7 +53,7 @@ func _physics_update(_delta: float) -> void:
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_try_place(cell)
 	elif Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		sandbox.raft_manager.remove_raft(cell)
+		_try_remove(cell)
 
 
 func _rotate_preview(p_steps: int) -> void:
@@ -65,9 +68,26 @@ func _try_place(cell: Vector2i) -> void:
 	if not _has_neighbor(cell):
 		return
 
-	var raft := Raft.new()
+	var scene := sandbox.raft_manager.raft_scene
+	if scene == null:
+		push_error("RaftManager 没有配置木筏场景")
+		return
+
+	var raft := scene.instantiate() as Raft
+	if raft == null:
+		push_error("木筏场景的根节点不是 Raft")
+		return
+
 	raft.raft_rot = _preview_rot
 	sandbox.raft_manager.place_raft(raft, cell)
+
+
+## 锚点格是整条船的基准，拆了之后木筏的格子坐标全乱
+func _try_remove(cell: Vector2i) -> void:
+	if cell == ANCHOR_CELL:
+		return
+
+	sandbox.raft_manager.remove_raft(cell)
 
 
 func _has_neighbor(cell: Vector2i) -> bool:
