@@ -17,6 +17,7 @@ script = ExtResource("4_enemymgr")
 enemy_scene = ExtResource("1_fvegi")
 enemy_config = ExtResource("5_config")
 target_entity = NodePath("../PlayerShip")
+spawn_x_range = 0.0
 metadata/_custom_type_script = "uid://cvnd8wd7daqyq"
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1434469844]

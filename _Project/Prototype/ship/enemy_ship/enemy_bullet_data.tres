@@ -5,4 +5,4 @@
 [resource]
 script = ExtResource("1_data")
 move_speed = 400.0
-base_damage = 1.0
+base_damage = 0.25

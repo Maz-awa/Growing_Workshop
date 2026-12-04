@@ -35,7 +35,5 @@ func _physics_process(delta: float) -> void:
 		return
 	_cooldown = FIRE_INTERVAL
 
-	# 目前为了测试，只向上方发射子弹
-	#for fire_dir in Direction.mask_to_dirs(config.out_ports_mask):
-	for dir: int in [Direction.UP]:
-		core_fired.emit(dir)
+	for fire_dir in Direction.mask_to_dirs(config.out_ports_mask):
+		core_fired.emit(fire_dir)

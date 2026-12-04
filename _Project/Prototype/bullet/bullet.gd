@@ -16,6 +16,8 @@ var angle: float = -PI / 2.0
 
 
 func _on_ready() -> void:
+	# 和舱内子弹保持同一层，飞出船体后仍压在木筏贴图之上
+	z_index = 1
 	entity_entered.connect(_on_entity_entered)
 	if data == null:
 		push_error("bro 试图创造一个没用 BulletData 的棍母 Bullet")
