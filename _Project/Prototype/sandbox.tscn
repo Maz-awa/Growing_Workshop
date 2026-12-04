@@ -11,6 +11,7 @@ metadata/_custom_type_script = "uid://bj3pnsxlf2dqk"
 [node name="Sandbox" type="Node2D" unique_id=734282718]
 
 [node name="EnemyShip" parent="." unique_id=1677583489 node_paths=PackedStringArray("target_entity") instance=ExtResource("1_fvegi")]
+visible = false
 position = Vector2(145, -525)
 target_entity = NodePath("../PlayerShip")
 behavior = SubResource("Resource_fvegi")

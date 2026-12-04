@@ -30,6 +30,14 @@ func change_state(next: State) -> void:
 		_current.on_enter()
 
 
+## 强制重新进入当前状态（先 exit 再 enter），用于重置状态内部数据
+func restart_state() -> void:
+	if _current == null:
+		return
+	_current.on_exit()
+	_current.on_enter()
+
+
 ## 默认实现：判断 next 是否继承自 allowed_state_script
 ## 子类可以覆写成更精确的判断（比如用 is 直接判类型）
 func can_handle(next: State) -> bool:
