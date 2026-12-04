@@ -10,7 +10,10 @@ const DEFAULT_CONFIG := preload("res://_Project/Prototype/raft/basic_raft_config
 ## 木筏的船体内坐标
 @export var cell: Vector2i = Vector2i.ZERO
 ## 木筏朝向，UP 视作未旋转方向
-@export_enum("UP:1", "RIGHT:2", "DOWN:4", "LEFT:8") var raft_rot: int = Direction.UP
+@export_enum("UP:1", "RIGHT:2", "DOWN:4", "LEFT:8") var raft_rot: int = Direction.UP:
+	set(value):
+		raft_rot = value
+		queue_redraw()
 
 ## 是否被子弹占用
 var is_occupied: bool = false
@@ -23,6 +26,22 @@ func _ready() -> void:
 	position = Vector2(cell) * CELL_SIZE
 	
 	add_to_group(&"raft")
+
+
+## 原型阶段的临时表现：画一个方块，并用一条线标出当前出口方向
+## 正式版应换成真正的贴图，这里只为了保证拼船时能看见放了什么
+func _draw() -> void:
+	var half := CELL_SIZE * 0.5
+	var rect := Rect2(Vector2(-half, -half), Vector2(CELL_SIZE, CELL_SIZE))
+
+	draw_rect(rect, Color(0.2, 0.5, 0.7, 0.35))
+	draw_rect(rect, Color(0.5, 0.85, 1.0, 0.9), false, 1.5)
+
+	if config == null:
+		return
+
+	var world_out_dir := Direction.dir_rotate(config.default_out_dir, raft_rot)
+	draw_line(Vector2.ZERO, Direction.dir_to_vec2(world_out_dir) * half, Color(1.0, 0.8, 0.2), 2.0)
 
 
 ## 返回世界方向下指定的 dir 是否有准入口

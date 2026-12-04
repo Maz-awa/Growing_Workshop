@@ -37,3 +37,12 @@ func _physics_process(delta: float) -> void:
 	#for fire_dir in Direction.mask_to_dirs(config.out_ports_mask):
 	for dir: int in [Direction.UP]:
 		core_fired.emit(dir)
+
+
+## 原型阶段的临时表现：核心用暖色，和普通木筏区分开
+func _draw() -> void:
+	var half := CELL_SIZE * 0.5
+	var rect := Rect2(Vector2(-half, -half), Vector2(CELL_SIZE, CELL_SIZE))
+
+	draw_rect(rect, Color(0.9, 0.35, 0.2, 0.45))
+	draw_rect(rect, Color(1.0, 0.65, 0.3, 0.95), false, 2.0)

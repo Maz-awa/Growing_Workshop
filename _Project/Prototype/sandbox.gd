@@ -4,6 +4,10 @@ extends Node2D
 
 var phase_machine: GameStateMachine
 
+## 拼船阶段的鼠标格子预览
+var preview_cell: Vector2i = Vector2i.ZERO
+var is_preview_visible: bool = false
+
 @onready var player_ship: PlayerShip = $PlayerShip
 @onready var core_raft: CoreRaft = $PlayerShip/CoreRaft
 @onready var raft_manager: RaftManager = $PlayerShip/RaftManager
@@ -16,6 +20,18 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if phase_machine != null:
 		phase_machine.physics_update(delta)
+
+
+func _draw() -> void:
+	if not is_preview_visible:
+		return
+
+	var half := Raft.CELL_SIZE * 0.5
+	var center := Vector2(preview_cell) * Raft.CELL_SIZE
+	var rect := Rect2(center - Vector2(half, half), Vector2(Raft.CELL_SIZE, Raft.CELL_SIZE))
+
+	draw_rect(rect, Color(1.0, 1.0, 1.0, 0.15))
+	draw_rect(rect, Color(1.0, 1.0, 1.0, 0.8), false, 1.5)
 
 
 ## 世界坐标转格子坐标

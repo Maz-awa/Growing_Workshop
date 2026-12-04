@@ -15,12 +15,15 @@ func _init() -> void:
 
 func _on_enter() -> void:
 	sandbox.core_raft.is_firing = false
+	sandbox.is_preview_visible = true
 	_preview_rot = Direction.UP
 	print("[阶段] 进入拼船")
 
 
 func _on_exit() -> void:
 	sandbox.core_raft.is_firing = true
+	sandbox.is_preview_visible = false
+	sandbox.queue_redraw()
 
 
 func _physics_update(_delta: float) -> void:
@@ -34,6 +37,8 @@ func _physics_update(_delta: float) -> void:
 		_rotate_preview(1)
 
 	var cell := sandbox.world_to_cell(sandbox.get_global_mouse_position())
+	sandbox.preview_cell = cell
+	sandbox.queue_redraw()
 
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_try_place(cell)

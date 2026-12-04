@@ -9,6 +9,7 @@ script = ExtResource("3_sandbox")
 metadata/_custom_type_script = "uid://yygk1avav6bu"
 
 [node name="EnemyShip" parent="." unique_id=1677583489 node_paths=PackedStringArray("target_entity") instance=ExtResource("1_fvegi")]
+process_mode = 4
 position = Vector2(-46, -525)
 target_entity = NodePath("../PlayerShip")
 
