@@ -409,16 +409,19 @@
 > 先抽 `Ship` 作为“可被攻击实体”的统一基类，再建立行为结构，最后补“敌人能打船”。
 > `CoreRaft` 不是根节点，它是船上的一个特殊木筏，**不**继承 `Ship`。
 
-**前置：Ship 基类与场景根改造**
+**前置：Entity / Ship 基类与场景根改造**
 
+- [ ] `entity.gd`：`class_name Entity extends Area2D`，**只**提供 `get_aim_position() -> Vector2`（默认返回 `global_position`）；不放血量、伤害、死亡
 - [ ] `ship_stats.gd`：`class_name ShipStats extends RefCounted`，持有 `max_hp` / `hp` / `_is_dead`，实现 `take_damage(amount: float)`，发 `hp_changed` / `died` 信号
 - [ ] **`ShipStats` 不依赖 `BulletData`**，只接收 `float`；伤害取值由调用方完成
-- [ ] `ship.gd`：`class_name Ship extends Area2D`，`@export var max_hp`，`_ready` 里 `stats = ShipStats.new(max_hp)` 并连接 `died`
+- [ ] `ship.gd`：`class_name Ship extends Entity`，`@export var max_hp`，`_ready` 里 `if stats == null: stats = ShipStats.new(max_hp)` 并连接 `died`
+- [ ] `ShipStats` 的 `max_hp` 允许运行时修改（减最大生命类效果），修改时 clamp 当前 `hp`
 - [ ] `Ship.take_damage()` 转发给 `stats.take_damage()`
 - [ ] `player_ship.gd`：`class_name PlayerShip extends Ship`，覆写 `_on_death()`（不销毁），代表玩家船，作为场景根节点
+- [ ] `bullet.gd`：从 `extends Area2D` 改成 `extends Entity`
 - [ ] `sandbox.tscn` 根节点改为 `PlayerShip`，`CoreRaft`、`BulletManager`、`WorldLayer` 等挂为其子节点
 - [ ] `BulletManager.core` 的 `NodePath` 改成指向 `../CoreRaft`
-- [ ] `Enemy extends Ship`，`ship: PlayerShip` 指向玩家船
+- [ ] `Enemy extends Ship`，`ship: PlayerShip` 指向玩家船，`get_target_position()` 改用 `target.get_aim_position()`
 - [ ] `CoreRaft` 保持 `extends Raft`，**不**继承 `Ship`
 
 **行为基类**

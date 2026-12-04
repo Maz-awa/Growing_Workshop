@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://c5i78ffay4ntg"]
+
+[ext_resource type="Script" uid="uid://daox8jqwkw6qe" path="res://_Project/Prototype/enemy/enemy_ship.gd" id="1_mgh7s"]
+[ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_mh5h2"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_1t0nm"]
+radius = 20.0
+
+[node name="EnemyShip" type="Area2D" unique_id=1677583489]
+script = ExtResource("1_mgh7s")
+metadata/_custom_type_script = "uid://daox8jqwkw6qe"
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=166608969]
+scale = Vector2(0.25, 0.25)
+texture = ExtResource("2_mh5h2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1432687178]
+shape = SubResource("CircleShape2D_1t0nm")

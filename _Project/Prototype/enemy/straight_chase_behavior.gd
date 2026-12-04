@@ -2,7 +2,7 @@ class_name StraightChaseBehavior
 extends EnemyBehavior
 ## 直线冲向船体，进入攻击距离后停下
 
-func fixed_update(enemy: Enemy, delta: float) -> void:
+func fixed_update(enemy: EnemyShip, delta: float) -> void:
 	var target := enemy.get_target_position()
 	if enemy.global_position.distance_to(target) <= enemy.attack_range:
 		return
