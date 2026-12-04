@@ -35,9 +35,9 @@ func _physics_update(_delta: float) -> void:
 		change_state_to(&"battle")
 		return
 
-	if Input.is_action_just_pressed(&"ui_left"):
+	if Input.is_action_just_pressed(&"rotate_left"):
 		_rotate_preview(-1)
-	elif Input.is_action_just_pressed(&"ui_right"):
+	elif Input.is_action_just_pressed(&"rotate_right"):
 		_rotate_preview(1)
 
 	var cell := sandbox.world_to_cell(sandbox.get_global_mouse_position())

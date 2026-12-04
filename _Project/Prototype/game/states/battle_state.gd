@@ -28,12 +28,6 @@ func _on_exit() -> void:
 	sandbox.enemy_manager.clear_all()
 
 
-func _physics_update(_delta: float) -> void:
-	# 调试用：不打敌人也能手动跳到拼船阶段
-	if Input.is_action_just_pressed(&"ui_accept"):
-		change_state_to(&"build")
-
-
 func _on_wave_cleared() -> void:
 	print("[阶段] 本波清空")
 	change_state_to(&"build")
