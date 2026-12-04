@@ -1,26 +1,51 @@
 class_name State
 extends RefCounted
 ## 所有状态的基类
-## 具体接口由子类体系自己定义（敌人状态和木筏状态的宿主参数不同）
-# 状态和状态机的基类代码是ai写的，我不保证没问题
-# 好吧我自己手写的代码也不能保证没问题
+## 子类只覆写带下划线的钩子，其余逻辑由本类统一处理
+
+## 管理本状态的状态机，由状态机在进入时注入
+var state_machine: StateMachine
+## 本状态是否仍然有效。on_enter 时置 true，on_exit 时置 false
+var is_alive := false
 
 
-## 进入此状态时
+## 请求状态机切换到 next
+func change_state_to(next: State) -> void:
+	if state_machine == null:
+		push_warning("State 没有绑定状态机，无法切换")
+		return
+	state_machine.change_state(next)
+
+
 func on_enter() -> void:
-	pass
+	is_alive = true
+	_on_enter()
 
 
-## 离开此状态时
 func on_exit() -> void:
+	_on_exit()
+	is_alive = false
+
+
+func update(delta: float) -> void:
+	_update(delta)
+
+
+func physics_update(delta: float) -> void:
+	_physics_update(delta)
+
+
+func _on_enter() -> void:
 	pass
 
 
-## 按 process 更新时
-func update(_delta: float) -> void:
+func _on_exit() -> void:
 	pass
 
 
-## 按 physics_process 更新时
-func physics_update(_delta: float) -> void:
+func _update(_delta: float) -> void:
+	pass
+
+
+func _physics_update(_delta: float) -> void:
 	pass

@@ -2,8 +2,8 @@ class_name StateMachine
 extends State
 ## 状态机基类
 ## 本身也是 State，可以被父状态机整体当作一个状态切换
+## 实函数在这里处理转发与生命周期；子类覆写 _xxx 钩子
 
-## 状态机内部当前运行的状态
 var _current: State
 ## 不合规的状态被拒绝时，改切到这个状态；为空则保持原状态
 var fallback_state: State
@@ -28,6 +28,7 @@ func change_state(next: State) -> void:
 	_current = next
 
 	if _current != null:
+		_current.state_machine = self
 		_current.on_enter()
 
 
@@ -59,6 +60,7 @@ func get_current_state() -> State:
 
 
 func on_enter() -> void:
+	super()
 	if _current != null:
 		_current.on_enter()
 
@@ -66,13 +68,16 @@ func on_enter() -> void:
 func on_exit() -> void:
 	if _current != null:
 		_current.on_exit()
+	super()
 
 
 func update(delta: float) -> void:
+	super(delta)
 	if _current != null:
 		_current.update(delta)
 
 
 func physics_update(delta: float) -> void:
+	super(delta)
 	if _current != null:
 		_current.physics_update(delta)
