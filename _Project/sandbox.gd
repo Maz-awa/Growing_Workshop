@@ -7,8 +7,8 @@ const TRANSITION_TIME: float = 1.2
 
 ## 游玩区占视口宽度的比例，右侧剩下的部分留给 UI
 @export_range(0.3, 0.9, 0.01) var play_area_ratio: float = 0.6
-## 游玩区左、上、下三边向内收的像素，避免贴着屏幕边缘
-@export var play_area_margin: float = 48.0
+## 游玩区四边各自向内收缩的比例，宽高同比缩小，不改变长宽比
+@export_range(0.0, 0.3, 0.01) var play_area_shrink: float = 0.05
 ## 战斗阶段的相机参数
 @export var battle_camera_position: Vector2 = Vector2(377.0, -200.0)
 @export var battle_camera_zoom: Vector2 = Vector2(1.0, 1.0)
@@ -65,7 +65,8 @@ func world_to_cell(p_position: Vector2) -> Vector2i:
 
 
 ## 按视口、战斗相机和游玩区比例算出玩家可移动的世界矩形
-## 左、上、下三边内收 play_area_margin，右边止步于 play_area_ratio
+## 先按 play_area_ratio 切出左侧游玩区，四边再各自收缩 play_area_shrink 的比例
+## 宽高同比缩小，所以长宽比不会变
 ## 视口尺寸取 project.godot 的配置值，headless 下 get_viewport_rect() 不可靠
 func get_play_bounds() -> Rect2:
 	var viewport_size := Vector2(
@@ -74,12 +75,16 @@ func get_play_bounds() -> Rect2:
 	) / battle_camera_zoom
 	var full_min := battle_camera_position - viewport_size * 0.5
 
-	var left := full_min.x + play_area_margin
-	var top := full_min.y + play_area_margin
-	var right := full_min.x + viewport_size.x * play_area_ratio
-	var bottom := full_min.y + viewport_size.y - play_area_margin
+	var play_width := viewport_size.x * play_area_ratio
+	var play_height := viewport_size.y
 
-	return Rect2(left, top, right - left, bottom - top)
+	var shrink_x := play_width * play_area_shrink
+	var shrink_y := play_height * play_area_shrink
+
+	return Rect2(
+		full_min + Vector2(shrink_x, shrink_y),
+		Vector2(play_width - shrink_x * 2.0, play_height - shrink_y * 2.0)
+	)
 
 
 ## 统一开关所有核心的发射

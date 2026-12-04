@@ -4,15 +4,16 @@
 [ext_resource type="PackedScene" uid="uid://djw4ktosl4wt" path="res://_Project/ship/player_ship/player_ship.tscn" id="1_gbu0c"]
 [ext_resource type="Script" uid="uid://yygk1avav6bu" path="res://_Project/sandbox.gd" id="3_sandbox"]
 [ext_resource type="Script" uid="uid://cvnd8wd7daqyq" path="res://_Project/ship/enemy_ship/enemy_manager.gd" id="4_enemymgr"]
-[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemy_config.tres" id="5_config"]
+[ext_resource type="Resource" uid="uid://cuysn0qrdqdj3" path="res://_Project/ship/enemy_ship/enemy_config.tres" id="5_config"]
 
 [node name="Sandbox" type="Node2D" unique_id=734282718]
 script = ExtResource("3_sandbox")
+play_area_ratio = 0.4
 metadata/_custom_type_script = "uid://yygk1avav6bu"
 
 [node name="PlayerShip" parent="." unique_id=579477068 instance=ExtResource("1_gbu0c")]
 
-[node name="EnemyManager" type="Node2D" parent="." node_paths=PackedStringArray("target_entity")]
+[node name="EnemyManager" type="Node2D" parent="." unique_id=1647602019 node_paths=PackedStringArray("target_entity")]
 script = ExtResource("4_enemymgr")
 enemy_scene = ExtResource("1_fvegi")
 enemy_config = ExtResource("5_config")
@@ -23,13 +24,12 @@ metadata/_custom_type_script = "uid://cvnd8wd7daqyq"
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1434469844]
 position = Vector2(377, -200)
 
-[node name="UILayer" type="CanvasLayer" parent="."]
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=502663777]
 layer = 10
 
-[node name="UIPanel" type="ColorRect" parent="UILayer"]
+[node name="UIPanel" type="ColorRect" parent="UILayer" unique_id=1701453092]
 anchors_preset = -1
-anchor_left = 0.6
-anchor_top = 0.0
+anchor_left = 0.4
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 0
@@ -37,10 +37,10 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.08, 0.12, 0.28, 1)
 
-[node name="FadeLayer" type="CanvasLayer" parent="."]
+[node name="FadeLayer" type="CanvasLayer" parent="." unique_id=1504754364]
 layer = 100
 
-[node name="FadeRect" type="ColorRect" parent="FadeLayer"]
+[node name="FadeRect" type="ColorRect" parent="FadeLayer" unique_id=1773165443]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
