@@ -411,11 +411,14 @@
 
 **前置：Ship 基类与场景根改造**
 
-- [ ] `ship.gd`：`class_name Ship extends Area2D`，含 `max_hp`、`hp`、`take_damage(amount)`、`target_position`、`died` 信号
-- [ ] `player_ship.gd`：`class_name PlayerShip extends Ship`，代表玩家船，作为场景根节点
+- [ ] `ship_stats.gd`：`class_name ShipStats extends RefCounted`，持有 `max_hp` / `hp` / `_is_dead`，实现 `take_damage(amount: float)`，发 `hp_changed` / `died` 信号
+- [ ] **`ShipStats` 不依赖 `BulletData`**，只接收 `float`；伤害取值由调用方完成
+- [ ] `ship.gd`：`class_name Ship extends Area2D`，`@export var max_hp`，`_ready` 里 `stats = ShipStats.new(max_hp)` 并连接 `died`
+- [ ] `Ship.take_damage()` 转发给 `stats.take_damage()`
+- [ ] `player_ship.gd`：`class_name PlayerShip extends Ship`，覆写 `_on_death()`（不销毁），代表玩家船，作为场景根节点
 - [ ] `sandbox.tscn` 根节点改为 `PlayerShip`，`CoreRaft`、`BulletManager`、`WorldLayer` 等挂为其子节点
 - [ ] `BulletManager.core` 的 `NodePath` 改成指向 `../CoreRaft`
-- [ ] `Enemy extends Ship`，`ship: Ship` 指向 `PlayerShip`
+- [ ] `Enemy extends Ship`，`ship: PlayerShip` 指向玩家船
 - [ ] `CoreRaft` 保持 `extends Raft`，**不**继承 `Ship`
 
 **行为基类**
