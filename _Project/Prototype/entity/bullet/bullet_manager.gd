@@ -1,8 +1,7 @@
 class_name BulletManager
 extends Node2D
 
-## 单个木筏节点的边长（引用 Raft 的常量，保持单一来源）
-const CELL_SIZE: float = Raft.CELL_SIZE
+## 单个木筏节点的边长，统一由 Raft 定义
 ## 前方木筏被占用时子弹的最长等待帧数（注意单位是物理帧数不是秒）
 ## 不要问我为什么名字用的是土狼时间，问就是之前跟着平台跳跃教程搞得我路径依赖了
 const COYOTE_FRAMES: int = 5
@@ -45,7 +44,7 @@ func clear_all_world_bullets() -> void:
 
 
 func cell_to_world(cell: Vector2i) -> Vector2:
-	return Vector2(cell) * CELL_SIZE
+	return Vector2(cell) * Raft.CELL_SIZE
 
 
 func _init_rafts_grid() -> void:
@@ -77,7 +76,7 @@ func _spawn_bullet_sprite(cell: Vector2i, dir: int, data: BulletData = null) -> 
 func _run(sprite: BulletSprite, data: BulletData, cell: Vector2i, dir: int) -> void:
 	for _step in MAX_STEPS:
 		var new_cell := cell + Vector2i(Direction.dir_to_vec2(dir))
-		var offset := Direction.dir_to_vec2(dir) * CELL_SIZE
+		var offset := Direction.dir_to_vec2(dir) * Raft.CELL_SIZE
 		
 		# 1 离开旧木筏
 		sprite.state = BulletSprite.State.LEAVING

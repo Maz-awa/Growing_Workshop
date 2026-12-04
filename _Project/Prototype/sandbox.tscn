@@ -11,10 +11,11 @@ metadata/_custom_type_script = "uid://bj3pnsxlf2dqk"
 [node name="Sandbox" type="Node2D" unique_id=734282718]
 
 [node name="EnemyShip" parent="." unique_id=1677583489 node_paths=PackedStringArray("target_entity") instance=ExtResource("1_fvegi")]
-position = Vector2(335, -465)
+position = Vector2(145, -525)
 target_entity = NodePath("../PlayerShip")
 behavior = SubResource("Resource_fvegi")
 
 [node name="PlayerShip" parent="." unique_id=579477068 instance=ExtResource("1_gbu0c")]
 
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1434469844]
+position = Vector2(377, -200)
