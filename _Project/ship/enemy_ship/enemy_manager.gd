@@ -19,6 +19,8 @@ signal wave_cleared
 @export var spawn_y: float = -280.0
 ## 敌人生成的横向随机范围
 @export var spawn_x_range: float = 200.0
+## 敌人子弹飞出这个矩形就销毁，由 Sandbox 注入
+var despawn_bounds: Rect2 = Rect2()
 
 ## 本波还没生成的敌人数量
 var _remaining: int = 0
@@ -62,6 +64,7 @@ func spawn_one() -> EnemyShip:
 	if enemy_config != null:
 		enemy.config = enemy_config
 	enemy.target_entity = target_entity
+	enemy.despawn_bounds = despawn_bounds
 	enemy.position = Vector2(
 		randf_range(-spawn_x_range, spawn_x_range),
 		spawn_y

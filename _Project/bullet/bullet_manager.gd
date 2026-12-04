@@ -18,6 +18,8 @@ const BULLET_SCENE = preload("res://_Project/bullet/bullet.tscn")
 var bullet_move_time := 0.5
 ## 木筏查询入口，由宿主船在初始化时注入
 var raft_manager: RaftManager
+## 真实子弹飞出这个矩形就销毁，由 Sandbox 注入
+var despawn_bounds: Rect2 = Rect2()
 
 ## 停留中的子弹，每帧最先处理
 var _staying: Array[BulletSprite] = []
@@ -294,3 +296,4 @@ func _launch_now(p_data: BulletData, p_angle: float, p_position: Vector2) -> voi
 	parent.add_child(bullet)
 	# setup 里设的是局部坐标，进树之后按世界坐标校正一次
 	bullet.global_position = p_position
+	bullet.despawn_bounds = despawn_bounds

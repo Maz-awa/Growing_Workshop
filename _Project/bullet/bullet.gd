@@ -12,6 +12,8 @@ var data: BulletData = BulletData.new()	# new 一个测试下
 var angle: float = -PI / 2.0
 ## 移动状态机，为空时走内置的 move_straight
 var state_machine: BulletStateMachine
+## 飞出这个矩形就销毁，由 BulletManager 注入
+var despawn_bounds: Rect2 = Rect2()
 
 ## 子弹的碰撞箱
 ## 虽然但是圆形的碰撞箱是不是应该叫碰撞桶
@@ -32,6 +34,11 @@ func _on_ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# 飞出屏幕直接销毁，避免在摄像机范围外继续参与判定
+	if despawn_bounds.has_area() and not despawn_bounds.has_point(global_position):
+		die()
+		return
+
 	if state_machine != null:
 		state_machine.physics_update(delta)
 		return

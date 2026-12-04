@@ -7,6 +7,9 @@ const ROT_STEPS: Array[int] = [Direction.UP, Direction.RIGHT, Direction.DOWN, Di
 
 ## 船体锚点所在格，这里的木筏不允许拆除
 const ANCHOR_CELL := Vector2i.ZERO
+## 拼船可放置范围：左右各 3 格、上下各 5 格
+const PLACE_HALF_WIDTH: int = 3
+const PLACE_HALF_HEIGHT: int = 5
 
 ## 当前预览的朝向
 var _preview_rot: int = Direction.UP
@@ -63,6 +66,10 @@ func _rotate_preview(p_steps: int) -> void:
 
 ## 木筏必须贴着已有木筏放，不能悬空
 func _try_place(cell: Vector2i) -> void:
+	if cell == ANCHOR_CELL:
+		return
+	if absi(cell.x) > PLACE_HALF_WIDTH or absi(cell.y) > PLACE_HALF_HEIGHT:
+		return
 	if sandbox.raft_manager.has_raft(cell):
 		return
 	if not _has_neighbor(cell):

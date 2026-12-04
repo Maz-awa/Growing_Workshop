@@ -12,6 +12,8 @@ const BULLET_SCENE := preload("res://_Project/bullet/bullet.tscn")
 
 var target_position: Vector2
 var state_machine: EnemyStateMachine
+## 自己发射的子弹飞出这个矩形就销毁，由 EnemyManager 注入
+var despawn_bounds: Rect2 = Rect2()
 
 ## 敌人的碰撞箱
 ## 因为 bullet.gd 里已经玩过了“圆形的碰撞箱是不是应该叫碰撞桶”这个梗，这里就不玩了
@@ -45,6 +47,8 @@ func fire_at(p_target_position: Vector2) -> void:
 	bullet.setup(data, (p_target_position - global_position).angle(), global_position)
 	bullet.add_to_group(&"world_bullet")
 	get_tree().current_scene.add_child(bullet)
+	bullet.global_position = global_position
+	bullet.despawn_bounds = despawn_bounds
 
 
 func get_stats() -> EnemyStats:

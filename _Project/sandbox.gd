@@ -35,6 +35,8 @@ var _is_transitioning := false
 func _ready() -> void:
 	ui_panel.anchor_left = _get_play_area_screen_ratio()
 	player_ship.move_bounds = get_play_bounds()
+	player_ship.bullet_manager.despawn_bounds = get_battle_view_bounds()
+	enemy_manager.despawn_bounds = get_battle_view_bounds()
 
 	phase_machine = _create_phase_machine()
 
@@ -82,6 +84,13 @@ func get_play_bounds() -> Rect2:
 	)
 
 	return Rect2(full_rect.position + margin, inner_size)
+
+
+## 战斗相机的完整可见区域，子弹飞出这里就销毁
+func get_battle_view_bounds() -> Rect2:
+	var viewport_world := _get_viewport_size_for(battle_camera_zoom)
+	var camera_position := _get_camera_position_for(battle_camera_zoom, battle_player_bottom_offset)
+	return Rect2(camera_position - viewport_world * 0.5, viewport_world)
 
 
 ## 统一开关所有核心的发射
