@@ -38,5 +38,6 @@ func die() -> void:
 
 func _on_entity_entered(entity: Entity) -> void:
 	if entity is Ship:
-		entity.take_damage(data.get_damage())
+		var ship := entity as Ship
+		ship.take_damage(data.get_damage())
 		die()
