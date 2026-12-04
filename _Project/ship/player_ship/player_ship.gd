@@ -6,9 +6,8 @@ extends Ship
 @export var move_speed: float = 200.0
 ## 低速模式的倍率
 @export var slow_ratio: float = 0.4
-## 战斗阶段的移动范围，世界坐标
-## 按视口 1152x648、相机 (377,-200) 算：左 60% 到 x=492，四边各内收 48
-@export var move_bounds: Rect2 = Rect2(-151.0, -476.0, 643.0, 552.0)
+## 移动范围，由 Sandbox 在初始化时按游玩区比例注入
+var move_bounds: Rect2 = Rect2(-151.0, -476.0, 643.0, 552.0)
 
 ## 是否允许移动，拼船阶段由阶段状态机关闭
 var is_movement_enabled: bool = true
