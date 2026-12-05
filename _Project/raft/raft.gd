@@ -36,13 +36,24 @@ var visual_state: RaftVisualState
 var _bullet_manager: BulletManager
 ## 本地方向 -> 通道 Sprite2D
 var _port_sprites: Dictionary = {}
-## 中心覆盖层，z_index 高于子弹
-var _center_sprite: Sprite2D
+
+@onready var _port_up: Sprite2D = $PortUp
+@onready var _port_right: Sprite2D = $PortRight
+@onready var _port_down: Sprite2D = $PortDown
+@onready var _port_left: Sprite2D = $PortLeft
+@onready var _center_sprite: Sprite2D = $Center
 
 
 func _ready() -> void:
 	if config == null:
 		config = DEFAULT_CONFIG
+
+	_port_sprites = {
+		Direction.UP: _port_up,
+		Direction.RIGHT: _port_right,
+		Direction.DOWN: _port_down,
+		Direction.LEFT: _port_left,
+	}
 
 	_apply_texture()
 
@@ -50,8 +61,8 @@ func _ready() -> void:
 
 	add_to_group(&"raft")
 
-	_rebuild_port_visuals()
-	_create_center_sprite()
+	_refresh_port_visuals()
+	_refresh_center_sprite()
 	_create_visual_state()
 
 	state_machine = _create_state_machine()
@@ -75,10 +86,12 @@ func _on_physics_update(_delta: float) -> void:
 
 
 ## 画单向端口上的箭头：只进或只出的端口才有，双向端口不画
+## 坐标要按父节点缩放折算，否则会被 Raft.scale 再缩一次
 func _draw() -> void:
 	if config == null:
 		return
 
+	var local_cell := CELL_SIZE / maxf(scale.x, 0.001)
 	var in_mask := config.in_ports_mask
 	var out_mask := config.out_ports_mask
 	var both := in_mask & out_mask
@@ -88,9 +101,9 @@ func _draw() -> void:
 			continue
 
 		var vec := Direction.dir_to_vec2(dir)
-		var tip := vec * CELL_SIZE * ARROW_SIZE_RATIO
-		var base := vec * CELL_SIZE * (ARROW_SIZE_RATIO * 0.55)
-		var side := Vector2(-vec.y, vec.x) * CELL_SIZE * (ARROW_SIZE_RATIO * 0.28)
+		var tip := vec * local_cell * ARROW_SIZE_RATIO
+		var base := vec * local_cell * (ARROW_SIZE_RATIO * 0.55)
+		var side := Vector2(-vec.y, vec.x) * local_cell * (ARROW_SIZE_RATIO * 0.28)
 
 		var points: PackedVector2Array
 		if Direction.has(out_mask, dir):
@@ -105,7 +118,7 @@ func _draw() -> void:
 func apply_config(p_config: RaftConfig) -> void:
 	config = p_config
 	_apply_texture()
-	_rebuild_port_visuals()
+	_refresh_port_visuals()
 	_refresh_center_sprite()
 	queue_redraw()
 
@@ -234,14 +247,9 @@ func _apply_texture() -> void:
 		scale = Vector2.ONE * (CELL_SIZE / longest)
 
 
-## 按 config 的端口重建通道 Sprite2D
-## 通道用和木筏一样的贴图拉伸成细条，方向按本地方向旋转
-func _rebuild_port_visuals() -> void:
-	for sprite in _port_sprites.values():
-		if is_instance_valid(sprite):
-			sprite.queue_free()
-	_port_sprites.clear()
-
+## 按 config 的端口开关场景里预置的通道节点
+## 子节点会继承 Raft 的 scale，所以 position 和 scale 都要除以父级缩放
+func _refresh_port_visuals() -> void:
 	if config == null:
 		return
 
@@ -253,30 +261,27 @@ func _rebuild_port_visuals() -> void:
 	if texture_size.x <= 0.0 or texture_size.y <= 0.0:
 		return
 
+	var parent_scale := maxf(scale.x, 0.001)
 	var all_mask := config.in_ports_mask | config.out_ports_mask
 
-	for dir in Direction.mask_to_dirs(all_mask):
-		var sprite := Sprite2D.new()
+	for dir in _port_sprites:
+		var sprite: Sprite2D = _port_sprites[dir]
+		var port_enabled := Direction.has(all_mask, dir)
+		sprite.visible = port_enabled
+
+		if not port_enabled:
+			continue
+
 		sprite.texture = port_texture
 		sprite.rotation = _rot_to_angle(dir)
-		sprite.position = Direction.dir_to_vec2(dir) * CELL_SIZE * 0.25
+		sprite.position = Direction.dir_to_vec2(dir) * CELL_SIZE * 0.25 / parent_scale
 		sprite.scale = Vector2(
-			CELL_SIZE * 0.5 / texture_size.x,
-			CELL_SIZE * PORT_WIDTH_RATIO / texture_size.y
+			CELL_SIZE * 0.5 / (texture_size.x * parent_scale),
+			CELL_SIZE * PORT_WIDTH_RATIO / (texture_size.y * parent_scale)
 		)
 
-		add_child(sprite)
-		_port_sprites[dir] = sprite
 
-
-## 创建盖在子弹之上的中心覆盖层
-func _create_center_sprite() -> void:
-	_center_sprite = Sprite2D.new()
-	_center_sprite.z_index = 10
-	add_child(_center_sprite)
-	_refresh_center_sprite()
-
-
+## 中心覆盖层：贴图和缩放同样要按父级缩放折算
 func _refresh_center_sprite() -> void:
 	if _center_sprite == null:
 		return
@@ -289,8 +294,9 @@ func _refresh_center_sprite() -> void:
 
 	var texture_size := center_texture.get_size()
 	var longest := maxf(texture_size.x, texture_size.y)
+	var parent_scale := maxf(scale.x, 0.001)
 	if longest > 0.0:
-		_center_sprite.scale = Vector2.ONE * (CELL_SIZE / longest)
+		_center_sprite.scale = Vector2.ONE * (CELL_SIZE / (longest * parent_scale))
 
 
 ## 建表现状态；没配脚本时用默认的占用闪烁
