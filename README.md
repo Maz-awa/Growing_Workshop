@@ -175,8 +175,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 **`BulletData extends Resource`** — 一颗子弹的数据
 
 - `signal data_changed`
-- `move_speed` / `faction` / `max_steps` / `base_shield` / `base_body` / `base_energy` / `bullet_type` / `damage_buffs`
-- `max_steps`：舱内子弹能走过的格数上限，默认 16，木筏状态可以改写它
+- `move_speed` / `faction` / `base_shield` / `base_body` / `base_energy` / `bullet_type` / `damage_buffs`
 - `enum Factions { NO_FACTION, PLAYER, ENEMY }`
 - `get_damage() -> Damage`：按「加算 → 乘算」算出三种类型的最终值
 
@@ -200,7 +199,8 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `enum Event { MOVING, ARRIVED, DEATH_FINISHED }`
 - `enum Phase { ENTERING, PROCESSING, STAYING, LEAVING }`
 - `enum DeathCause { LAUNCHED, BLOCKED, OCCUPIED, ABSORBED, EXHAUSTED, HANDOVER, CLEARED, ... }`
-- `var phase` / `var cell` / `var target_cell` / `var dir` / `var step_count` / `var stay_frames_left` / `var current_raft` / `var is_passable` / `var bullet_data`
+- `var phase` / `var cell` / `var target_cell` / `var dir` / `var step_count` / `var life_left` / `var stay_frames_left` / `var current_raft` / `var is_passable` / `var bullet_data`
+- `life_left`：剩余寿命（格），每到达一个木筏中心减 1，归零就 `EXHAUSTED`；木筏状态可以给它续命
 - `var is_dying` / `var dying_frames_left`：死亡表现
 - `var pending_spawns: Array[Dictionary]`：木筏请求生成的下游子弹
 - `tick() -> Event`：前进一个物理帧
@@ -214,9 +214,10 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`BulletManager extends Node2D`** — 船内子弹调度器
 
-- `@export var world_node: Node2D`
+- `@export var world_node: Node2D` / `@export var initial_life: int`
 - `var raft_manager: RaftManager` / `var despawn_bounds: Rect2` / `var bullet_move_time: float`
-- `spawn_bullet(cell, dir, data, step, source = null)`：请求生成
+- `initial_life`：核心生成子弹时的初始寿命（格），默认 16
+- `spawn_bullet(cell, dir, data, step, source = null, life_left = -1)`：请求生成，`life_left` 为负时用 `initial_life`
 - `request_launch(data, angle, position)`：请求发射真实子弹
 - `clear_all_ship_bullets()` / `clear_all_world_bullets()`
 - `cell_to_world(cell) -> Vector2`
