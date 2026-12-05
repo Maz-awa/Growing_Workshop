@@ -38,6 +38,7 @@ _Project/
     sprite/                 船内子弹（BulletSprite / MoveState）
     data/                   子弹数据（BulletData / BulletBuff / BulletType / BulletCenterResult）
     basic_buffs/            默认伤害 buff + 默认子弹类型（BulletType 是 BulletBuff 子类）
+    common_buffs/           通用 buff 预留目录，跨木筏、跨敌人复用的放这里
     bullet_manager.gd       船内子弹调度器
   raft/                     木筏基础（实体、管理器、基类）
     data/                   RaftConfig / RaftPlacement
