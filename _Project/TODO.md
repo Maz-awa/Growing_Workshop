@@ -1022,7 +1022,7 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 	  > 如果以后觉得敌人还不够大，继续放大敌船贴图即可，不用再动 `CELL_SIZE`
 - [ ] `N-14` `Tickable` 基类：把 `MoveState`、`ShipStats` 等“需要每帧推进”的类抽共同基类。**暂不做**——“有 tick 方法”不足以构成共同抽象；等出现第三个需要 `tick` 的类，或出现“统一调度 / 暂停 / 序列化”这类共同约束时再抽，否则基类会是空壳
 - [ ] `N-15` **所有行为都归状态决定** ✅ 已落地（2026-12-05）：`EnemyConfig` 只留 `max_hp` / `move_speed`，攻击参数拆成 `EnemyAttackConfig`，由 `AttackState` 自己 `preload`。不会攻击的敌人不需要这份配置。
-- [ ] `N-16` **子弹类型的 `states_dir_path` / `initial_state_key` 要不要内置进状态机脚本**（2026-12-05 讨论，用户决定先搁置）：
-	  > 内置：每种子弹类型一个 `XxxBulletStateMachine extends BulletStateMachine` 子类，`_init` 里设初始状态，和敌人那套一致；好处是入口状态和 state 文件同目录，不容易漏配；代价是每加一种弹多一个空壳脚本
-	  > 外置（现状）：`bullet_state_machine.gd` 通用，类型资源只写 `initial_state_key`；好处是加类型只加 `.tres`；代价是配了不存在的 key 时 `change_state_by_key` 静默失败，子弹停住不动
-	  > 无论选哪个，都建议在 `Bullet._create_state_machine` 里补一句「切完检查 `get_current_state()` 是否为空，为空就 `push_error` 并退回直线」
+- [x] `N-16` **子弹类型的 `states_dir_path` / `initial_state_key` 要不要内置进状态机脚本** ✅ 已落地（2026-12-05）：
+	  > 最终方案：三个配置类（`BulletType` / `RaftConfig` / `EnemyConfig`）统一为 `behavior_script`（State 子类，状态机也是 State）+ `state_scripts`（可配子状态数组），删掉 `state_machine_script` / `states_dir_path` / `initial_state_key`
+	  > 状态机在 `_init` 里设 `initial_state_key` 和 `default_state_scripts`（preload），`on_enter()` 自动注册并切初始状态；外部 `state_scripts` 非空时覆盖默认
+	  > 自定义木筏放 `raft/rafts/<名字>/`，自定义敌人放 `ship/enemy_ship/enemies/<名字>/`，各自自带 config / 状态 / 状态机；随机池递归扫 `raft/rafts/` 按 `is_core` 排除核心

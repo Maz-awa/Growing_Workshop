@@ -33,20 +33,26 @@ _Project/
   sandbox.gd                阶段机宿主 + 画面布局参数（游玩区、相机、过场）
   autoload/                 全局自动加载脚本（对象池、音效）
   basic_classes/            Entity / State / StateMachine / Direction / Damage
-  bullet/
-    actual/                 船外真实子弹（Bullet / 状态机 / states/）
+  bullet/                   子弹基础（脚本、数据、默认配置）
+    actual/                 船外真实子弹（Bullet / BulletState / BulletStateMachine / 默认直线状态机）
     sprite/                 船内子弹（BulletSprite / MoveState）
-    data/                   子弹数据与配置（BulletData / BulletBuff / BulletType / buffs / types）
+    data/                   子弹数据（BulletData / BulletBuff / BulletType / BulletCenterResult）
+    basic_types/            默认子弹类型资源
+    basic_buffs/            默认伤害 buff
     bullet_manager.gd       船内子弹调度器
-  raft/                     木筏、木筏配置、木筏管理器、木筏行为状态
-    configs/                拼船随机池的候选配置
-    core/                   核心木筏的配置（不再有独立场景）
-    states/                 木筏行为状态（normal / split）
-    visual_states/          木筏表现状态（default：占用闪烁）
-  ship/                     船基类、玩家船、敌人、敌人管理器、敌人状态
+  raft/                     木筏基础（脚本、管理器、基础状态）
+    states/                 基础行为状态（normal）
+    visual_states/          表现状态（default：占用闪烁）
+    rafts/                  自定义木筏，每个一个目录，自带 config / 状态 / 状态机
+      basic_raft/           普通木筏
+      core_raft/            核心木筏
+      split_raft/           分裂木筏
+      homing_raft/          追踪木筏
+  ship/                     船基类、玩家船、敌人
     player_ship/            玩家船场景与脚本
-    enemy_ship/             敌人场景、配置、管理器
-      straight_chase_enemy/ 敌人状态机与状态
+    enemy_ship/             敌人脚本、配置、管理器
+      enemies/              自定义敌人，每个一个目录
+        straight_chase_enemy/
   game/                     游戏阶段机与阶段状态
   Arts/
     sounds/                 音效与人声切片，按文件名当 key 自动登记
@@ -91,20 +97,22 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 约定：
 
 - 状态文件不写 `class_name`，靠 `_init` 里 `state_name` 作为注册键
-- 状态机在自己的脚本同级 `states/` 目录里扫 `.gd`，`can_handle` 通过才注册
+- 配置里只有一个 `behavior_script`，指向 `State` 子类——可以是单个状态，也可以是状态机（状态机本身也是 `State`）
+- 状态机在 `_init` 里设 `initial_state_key` 和 `default_state_scripts`（preload 子状态脚本），`on_enter()` 时自动注册子状态并切到初始状态
+- 外部想覆盖子状态，就往配置的 `state_scripts` 数组塞脚本，非空时优先于 `default_state_scripts`
 - 状态实例复用，`_on_enter` 必须重置内部字段
 - 状态之间只通过 `change_state_to(&"key")` 切换，不直接持引用
 
 ### 数据驱动
 
-敌人、木筏、子弹都不写子类，靠「配置资源 + 状态机脚本」描述：
+敌人、木筏、子弹都不写子类，靠「配置资源 + 行为脚本」描述：
 
-- `EnemyConfig`：血量、移速、射程、攻击间隔、子弹模板、状态机脚本
-- `RaftConfig`：进出端口、默认出口、停留时间、buff、贴图、状态机脚本
-- `BulletType`：移动状态机脚本 + 伤害修正
+- `EnemyConfig`：血量、移速、`behavior_script`
+- `RaftConfig`：进出端口、默认出口、停留时间、buff、贴图、`behavior_script`
+- `BulletType`：`behavior_script` + 伤害修正
 - `RaftPlacement`：一块木筏的 `scene` / `config` / `cell` / `raft_rot`，由 `RaftManager.initial_layout` 批量生成
 
-配置里的 `state_machine_script` 是 `Script` 引用，`states_dir_path` 为空时用状态机脚本同级的 `states/`。
+自定义木筏放 `raft/rafts/<名字>/`，自定义敌人放 `ship/enemy_ship/enemies/<名字>/`，每个目录自带自己的 config、状态、状态机。拼船随机池递归扫 `raft/rafts/`，加载所有 `RaftConfig`，`is_core` 为 true 的排除。
 
 ### 画面布局
 
@@ -140,11 +148,12 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`StateMachine extends State`** — 状态机基类
 
-- `var fallback_state: State` / `var states_dir_path: String` / `var initial_state_key: StringName`
+- `var fallback_state: State` / `var initial_state_key: StringName` / `var state_scripts: Array[Script]` / `var default_state_scripts: Array[Script]`
 - `register_state(key, state)`：手动注册
-- `register_states_from_dir()`：扫 `states_dir_path` 自动注册，**必须显式调用**
+- `register_state_from_script(script)`：从脚本实例化并注册，key 用 `state_name`
 - `change_state_by_key(key)` / `change_state(next)` / `restart_state()` / `get_current_state()`
 - `can_handle(next) -> bool`：子类覆写成 `is XxxState`
+- `on_enter()` 自动注册 `state_scripts`（空则 `default_state_scripts`）并切到 `initial_state_key`
 - `[钩子] _setup_state(state) -> bool`：注册时注入依赖，返回 false 拒绝注册
 
 ### 子弹
@@ -159,7 +168,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`BulletType extends BulletBuff`** — 子弹类型，唯一能改变行为的 buff
 
-- `state_machine_script: Script` / `states_dir_path: String` / `initial_state_key: StringName`
+- `behavior_script: Script`（State 子类，状态机或单个状态）/ `state_scripts: Array[Script]`
 
 **`BulletData extends Resource`** — 一颗子弹的数据
 
@@ -170,9 +179,9 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`Bullet extends Entity`** — 船外真实子弹
 
-- `data: BulletData` / `angle: float` / `state_machine: BulletStateMachine` / `despawn_bounds: Rect2`
+- `data: BulletData` / `angle: float` / `behavior: State` / `despawn_bounds: Rect2`
 - `setup(data, angle, position)`：发射前调用
-- `move_straight(delta)`：直线推进一帧，命中就结算；状态机可以调它
+- `move_straight(delta)`：直线推进一帧，命中就结算；行为脚本可以调它
 - `die()`：销毁
 - `[钩子] _can_interact_with(entity) -> bool`：默认只和不同阵营的 `Ship` 交互
 - `[钩子] _on_hit(entity)`：命中结算
@@ -181,7 +190,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`BulletStateMachine extends StateMachine`** — `can_handle` 判 `is BulletState`
 
-**子弹状态**：`bullet/states/straight_state.gd`（每帧调 `bullet.move_straight(delta)`）
+**子弹状态**：`bullet/actual/basic_bullet_state.gd`（默认直线，每帧调 `bullet.move_straight(delta)`）、`raft/rafts/homing_raft/homing_state.gd`（追踪）
 
 **`BulletSprite extends Sprite2D`** — 船内子弹，纯数据 + 贴图
 
@@ -219,23 +228,21 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 - `const CELL_SIZE: float = 16.0`
 - `@export var config: RaftConfig` / `@export var cell: Vector2i` / `@export var raft_rot: int`
-- `var is_occupied: bool` / `var state_machine: RaftStateMachine`
+- `var is_occupied: bool` / `var behavior: State` / `var visual_state: RaftVisualState`
 - `can_enter(world_dir)` / `can_exit(world_dir)`
 - `on_bullet_reached_center(data, in_dir, sprite) -> BulletCenterResult`：外部唯一入口，`in_dir` 是世界方向
 - `request_spawn(cell, dir, data, sprite)` / `request_launch(data, angle, position)`
 - `[钩子] _handle_bullet(data, in_dir, sprite)`：本地方向，基础路由 + 状态行为
 - `[钩子] _apply_bullet_config(data, res)`
-- `[钩子] _create_state_machine()`
+- `[钩子] _create_behavior() -> State`
 
-**`CoreRaft extends Raft`** — 核心木筏，每 `FIRE_INTERVAL_FRAMES` 帧向 `out_ports_mask` 各方向发一颗舱内子弹
-
-- `signal core_fired(dir: int)`
-- `var is_firing: bool`：拼船阶段由阶段机关闭
+核心木筏不是独立类，就是「`is_core = true` 的 `Raft`」，在 `_on_physics_update` 里按 `fire_interval_frames` 向 `out_ports_mask` 各方向发弹。`is_firing` 字段只在核心上有意义，拼船阶段由阶段机关闭。
 
 **`RaftConfig extends Resource`**
 
 - `in_ports_mask` / `out_ports_mask` / `default_out_dir` / `stay_time` / `buffs`
-- `texture` / `state_machine_script` / `states_dir_path` / `initial_state_key`
+- `texture` / `center_texture` / `bullet_type` / `visual_state_script` / `behavior_script` / `state_scripts`
+- `is_core` / `fire_interval_frames` / `modulate`
 
 **`RaftPlacement extends Resource`** — 一块木筏的初始摆放
 
@@ -246,14 +253,14 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `@export var raft_scene: PackedScene` / `@export var initial_layout: Array[RaftPlacement]`
 - `build_initial_layout()`：按 `initial_layout` 摆好整条船
 - `spawn_raft(placement) -> Raft`
-- `get_cores() -> Array[CoreRaft]`
+- `get_cores() -> Array[Raft]`
 - `get_raft(cell)` / `has_raft(cell)` / `place_raft(raft, cell)` / `remove_raft(cell)` / `rebuild()`
 
 **`RaftState extends State`**：`var raft: Raft`，`[钩子] handle_bullet(data, res, in_dir, sprite)`
 
 **`RaftStateMachine extends StateMachine`**：`can_handle` 判 `is RaftState`，`_setup_state` 注入 `raft`
 
-**木筏状态**：`raft/states/normal_state.gd`（空实现）、`raft/states/split_state.gd`（本地方向为 DOWN 时分裂左右两颗）
+**木筏状态**：`raft/states/normal_state.gd`（空实现，基础路由）、`raft/rafts/split_raft/split_state.gd`（本地方向为 DOWN 时分裂左右两颗）
 
 ### 船
 
@@ -281,13 +288,15 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 **`EnemyShip extends Ship`**
 
 - `@export var target_entity: Entity` / `@export var config: EnemyConfig`
-- `var target_position: Vector2` / `var state_machine: EnemyStateMachine` / `var despawn_bounds: Rect2`
-- `fire_at(target_position)`：朝目标发射一颗敌方子弹
+- `var target_position: Vector2` / `var behavior: State` / `var despawn_bounds: Rect2`
+- `fire_at(target_position, bullet_data)`：朝目标发射一颗敌方子弹
 - `get_stats() -> EnemyStats` / `get_target_position() -> Vector2`
 
-**`EnemyConfig extends Resource`**：`max_hp` / `move_speed` / `attack_range` / `attack_interval_frames` / `bullet_data` / `state_machine_script` / `states_dir_path`
+**`EnemyConfig extends Resource`**：`max_hp` / `move_speed` / `behavior_script` / `state_scripts`
 
-**`EnemyStats extends ShipStats`**：`move_speed` / `attack_range` / `attack_interval_frames` / `bullet_data`，`setup(config)`
+**`EnemyAttackConfig extends Resource`**：`attack_range` / `attack_interval_frames` / `bullet_data`，由攻击状态自己 `preload`
+
+**`EnemyStats extends ShipStats`**：`move_speed`，`setup(config)`
 
 **`EnemyManager extends Node2D`**
 
@@ -357,16 +366,20 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 | `autoload/audio_manager.gd` | `SFX_ROOT` | `res://_Project/Arts/sounds` |
 | `bullet/bullet_manager.gd` | `BULLET_SPRITE_SCENE` | `res://_Project/bullet/sprite/bullet_sprite.tscn` |
 | `bullet/bullet_manager.gd` | `BULLET_SCENE` | `res://_Project/bullet/actual/bullet.tscn` |
-| `bullet/actual/bullet.gd` | `DEFAULT_BULLET_TYPE_PATH` | `res://_Project/bullet/data/bullet_types/straight_type.tres` |
+| `bullet/actual/bullet.gd` | `DEFAULT_BULLET_TYPE_PATH` | `res://_Project/bullet/basic_types/basic_bullet_type.tres` |
 | `bullet/actual/bullet.gd` | `DEFAULT_STATE_MACHINE_PATH` | `res://_Project/bullet/actual/bullet_state_machine.gd` |
+| `bullet/actual/basic_bullet_state_machine.gd` | `STRAIGHT_STATE` | `res://_Project/bullet/actual/basic_bullet_state.gd` |
 | `ship/enemy_ship/enemy_ship.gd` | `BULLET_SCENE` | `res://_Project/bullet/actual/bullet.tscn` |
-| `raft/raft.gd` | `DEFAULT_CONFIG` | `res://_Project/raft/configs/basic_raft_config.tres` |
+| `raft/raft.gd` | `DEFAULT_CONFIG` | `res://_Project/raft/rafts/basic_raft/basic_raft_config.tres` |
 | `raft/raft.gd` | `DEFAULT_TEXTURE` | `res://_Project/Arts/icon.svg` |
 | `raft/raft.gd` | `DEFAULT_VISUAL_STATE_PATH` | `res://_Project/raft/visual_states/default_visual_state.gd` |
-| `sandbox.gd` | `RAFT_CONFIG_DIR` | `res://_Project/raft/configs` |
+| `sandbox.gd` | `RAFT_CONFIG_DIR` | `res://_Project/raft/rafts` |
 | `sandbox.gd` | `PREVIEW_RAFT_SCENE` | `res://_Project/raft/raft.tscn` |
-| `straight_chase_enemy/states/attack_state.gd` | `ATTACK_CONFIG` | `.../straight_chase_enemy/attack_config.tres` |
-| `straight_chase_enemy/states/straight_chase_state.gd` | `ATTACK_CONFIG` | 同上 |
+| `raft/rafts/split_raft/split_state_machine.gd` | `SPLIT_STATE` | `res://_Project/raft/rafts/split_raft/split_state.gd` |
+| `raft/rafts/homing_raft/homing_state_machine.gd` | `HOMING_STATE` | `res://_Project/raft/rafts/homing_raft/homing_state.gd` |
+| `enemies/straight_chase_enemy/state_machine.gd` | `CHASE_STATE` / `ATTACK_STATE` | 同级 `states/` 下两个文件 |
+| `enemies/straight_chase_enemy/states/attack_state.gd` | `ATTACK_CONFIG` | 同级 `attack_config.tres` |
+| `enemies/straight_chase_enemy/states/straight_chase_state.gd` | `ATTACK_CONFIG` | 同上 |
 
 ### 场景与资源引用
 
@@ -374,18 +387,17 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 |---|---|
 | `Scenes/main.tscn` | `sandbox.tscn` |
 | `sandbox.tscn` | `sandbox.gd` / `player_ship.tscn` / `enemy_ship.tscn` / `enemy_manager.gd` / `enemy_config.tres` / `Arts/icon.svg` |
-| `ship/player_ship/player_ship.tscn` | `player_ship.gd` / `bullet/bullet_manager.gd` / `raft/raft_manager.gd` / `raft/raft_placement.gd` / `raft/raft.tscn` / `raft/core/core_config.tres` / `raft/configs/split_raft_config.tres` |
+| `ship/player_ship/player_ship.tscn` | `player_ship.gd` / `bullet/bullet_manager.gd` / `raft/raft_manager.gd` / `raft/raft_placement.gd` / `raft/raft.tscn` / `raft/rafts/core_raft/core_config.tres` / `raft/rafts/split_raft/split_raft_config.tres` |
 | `ship/enemy_ship/enemy_ship.tscn` | `enemy_ship.gd` / `enemy_config.tres` / `Arts/icon.svg` |
 | `raft/raft.tscn` | `raft.gd` / `raft_arrow_overlay.gd` |
 | `bullet/actual/bullet.tscn` | `actual/bullet.gd` / `Arts/icon.svg` |
 | `bullet/sprite/bullet_sprite.tscn` | `sprite/bullet_sprite.gd` / `Arts/icon.svg` |
-| `bullet/data/bullet_types/*.tres` | `data/bullet_type.gd` / `actual/bullet_state_machine.gd` |
-| `bullet/data/bullet_buffs/*.tres` | `data/bullet_buff.gd` |
-| `raft/configs/*.tres` | `raft/raft_config.gd` / `bullet/data/bullet_buff.gd` / `bullet/data/bullet_types/homing_type.tres`（只有追踪那块） |
-| `raft/core/core_config.tres` | `raft/raft_config.gd` / `bullet/data/bullet_buff.gd` |
-| `ship/enemy_ship/enemy_config.tres` | `enemy_config.gd` / `straight_chase_enemy/state_machine.gd` |
+| `bullet/basic_types/basic_bullet_type.tres` | `data/bullet_type.gd` / `actual/basic_bullet_state_machine.gd` |
+| `bullet/basic_buffs/basic_damage_buff.tres` | `data/bullet_buff.gd` |
+| `raft/rafts/*/*.tres` | `raft/raft_config.gd` / `bullet/data/bullet_buff.gd` / 各自的 `*_state_machine.gd` / `homing_type.tres`（追踪那块） |
+| `ship/enemy_ship/enemy_config.tres` | `enemy_config.gd` / `enemies/straight_chase_enemy/state_machine.gd` |
 | `ship/enemy_ship/enemy_bullet_data.tres` | `bullet/data/bullet_data.gd` |
-| `ship/enemy_ship/straight_chase_enemy/attack_config.tres` | `enemy_attack_config.gd` / `enemy_bullet_data.tres` |
+| `ship/enemy_ship/enemies/straight_chase_enemy/attack_config.tres` | `enemy_attack_config.gd` / `enemy_bullet_data.tres` |
 
 ### 项目配置
 
