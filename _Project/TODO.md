@@ -726,12 +726,16 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 **遗留**
 
-- [ ] `BulletType` 的 `PIERCE` / `HOMING` 只有枚举定义，行为未实现
+- [x] 子弹类型行为：`BulletType.pierce_count` 穿透（记已命中 RID 防重打）、`homing_state` 追踪最近敌方 `Ship` ✅ 2026-12-05
+- [x] 音效接入：`AudioManager` 递归扫 `Arts/sounds/`，按文件名当 key；已接木筏放下 / 拆下、核心发射、子弹命中、进入战斗、本波清空、玩家死亡 ✅ 2026-12-05
+- [x] autoload 脚本收进 `_Project/autoload/` ✅ 2026-12-05
+- [x] 音效文件中文名改英文 ✅ 2026-12-05
 - [ ] `ShipStats` 的护盾字段有了，但没有任何敌人或玩家配护盾
-- [ ] **右键拆掉的木筏改为进右侧 UI 暂存**，允许反悔重放；现在 `remove_raft` 直接 `queue_free` 掉了
-- [ ] **放置前看不到目标木筏的朝向**，需要一个随鼠标移动的朝向预览；现在只有 `Sandbox._draw` 画的白框
+- [x] **右键拆掉的木筏进右侧 UI 暂存**，允许反悔重放 ✅ 2026-12-05
+- [x] **放置前的朝向预览**：`Sandbox.set_build_preview` 实例化真实木筏当虚影，通道 / 箭头跟着走 ✅ 2026-12-05
 - [ ] **拆除没有连通性检测**，可以把船拆成孤立的一块；用户表示可以留给后人
-- [x] **木筏显示相关**：端口通道（场景预置 `Sprite2D`）、单向端口箭头（`_draw`）、中心覆盖层（`z_index = 10`）、`RaftVisualState` 占用闪烁、拼船预览改用实例化木筏 ✅ 2026-12-05
+- [x] **木筏显示相关**：端口通道（场景预置 `Sprite2D`）、单向端口箭头（`ArrowOverlay`）、中心覆盖层（`z_index = 10`）、`RaftVisualState` 占用闪烁、拼船预览改用实例化木筏 ✅ 2026-12-05
+- [ ] **敌人死亡音效**：素材还没导进来，代码里暂时不接，等用户补齐后再加一行 `play_sfx`
 
 ---
 
@@ -992,6 +996,8 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 | 2026-12-05 | 木筏改由 `RaftPlacement` + `RaftManager.initial_layout` 生成，核心也进布局并支持多个；`CoreRaft` 自发射 + 帧计数；`BulletManager.core` 删除；`PoolManager` 对象池（`BulletSprite` 死亡表现后回池）；子弹命中改 `cast_motion` 扫掠 | 0.9.2 / 0.9.3 |
 | 2026-12-05 | 伤害模型：`Damage`（护盾 / 本体 / 能量）+ `BulletBuff`（三类型加算 + 独立乘区）+ `BulletType extends BulletBuff`；`ShipStats` 加护盾与穿透比例结算；`Bullet` 移动状态机（`BulletState` / `BulletStateMachine` / `straight_state`） | 0.9.2 / 0.9.4 |
 | 2026-12-05 | 玩家操作与画面：输入映射（WASD + 方向键 / Shift + 右键低速）、`PlayerShip` 移动 clamp、两套相机参数由缩放和宽高比自动算、黑屏淡入淡出过场、右侧深蓝 UI 占位；拼船范围限制与锚点保护；阶段节奏拆成「进入 → 刷怪」和「清波 → 过场」两段计时；子弹出屏销毁 | 0.9.2 / 0.9.4 |
+| 2026-12-05 | 拼船随机池 + 候选横排 UI；拆除回收进候选；拼船预览改用实例化木筏；`Raft` 端口通道 / 箭头 / 中心盖板 / `RaftVisualState`；核心木筏数据化（`is_core` + `fire_interval_frames`，删 `CoreRaft`）；`RaftConfig` 加 `display_name` / `center_texture` / `visual_state_script` / `modulate` | 0.9.4 |
+| 2026-12-05 | 音效：`AudioManager` 递归扫 `Arts/sounds/` 按文件名登记，8 个播放器轮转；接入 7 个事件。子弹类型行为：`pierce_count` 穿透 + `homing_state` 追踪。autoload 脚本收进 `_Project/autoload/`，音效文件中文名改英文 | 0.9.4 |
 | 2026-12-04 | **原型闭环完成**：战斗 → 拼船 → 战斗循环跑通；阶段切换清全部子弹；`0.9.1` 六项全部达成 | 0.9.1 |
 
 ---

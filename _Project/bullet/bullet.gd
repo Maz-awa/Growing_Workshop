@@ -15,6 +15,11 @@ var state_machine: BulletStateMachine
 ## 飞出这个矩形就销毁，由 BulletManager 注入
 var despawn_bounds: Rect2 = Rect2()
 
+## 剩余穿透次数，0 表示命中即死
+var _remaining_pierce: int = 0
+## 已经打过的目标 RID，避免穿透弹对同一目标反复结算
+var _hit_rids: Array[RID] = []
+
 ## 子弹的碰撞箱
 ## 虽然但是圆形的碰撞箱是不是应该叫碰撞桶
 ## 头脑风暴.gif
@@ -30,6 +35,7 @@ func _on_ready() -> void:
 	if data.bullet_type == null:
 		data.bullet_type = load(DEFAULT_BULLET_TYPE_PATH) as BulletType
 
+	_remaining_pierce = data.bullet_type.pierce_count
 	state_machine = _create_state_machine()
 
 
@@ -105,6 +111,8 @@ func _sweep(p_displacement: Vector2) -> Dictionary:
 ## 子类覆写它来支持特殊规则（子弹打子弹、穿过友军木筏等）
 func _can_interact_with(p_entity: Entity) -> bool:
 	if p_entity is Ship:
+		if _hit_rids.has(p_entity.get_rid()):
+			return false
 		return (p_entity as Ship).faction != data.faction
 	return false
 
@@ -117,8 +125,17 @@ func _on_hit(p_entity: Entity) -> void:
 			p_entity.name, damage.shield, damage.body, damage.energy,
 		])
 		(p_entity as Ship).take_damage(damage)
+		_hit_rids.append(p_entity.get_rid())
 
-	die()
+	AudioManager.play_sfx(&"xmanbox2")
+
+	# 还有穿透次数就继续飞，否则销毁
+	if _remaining_pierce == 0:
+		die()
+		return
+
+	if _remaining_pierce > 0:
+		_remaining_pierce -= 1
 
 
 ## 初始化时用

@@ -31,20 +31,23 @@ _Project/
   Scenes/main.tscn          项目主场景，只实例化 sandbox
   sandbox.tscn              游戏入口场景
   sandbox.gd                阶段机宿主 + 画面布局参数（游玩区、相机、过场）
-  pool_manager.gd           通用对象池，autoload
+  autoload/                 全局自动加载脚本（对象池、音效）
   basic_classes/            Entity / State / StateMachine / Direction
   bullet/                   子弹数据、伤害模型、船内表现、真实子弹、管理器
-    states/                 船外子弹的移动状态（straight）
+    states/                 船外子弹的移动状态（straight / homing）
     bullet_types/           子弹类型资源（straight_type.tres）
   raft/                     木筏、木筏配置、木筏管理器、木筏行为状态
-    core/                   核心木筏
+    configs/                拼船随机池的候选配置
+    core/                   核心木筏的配置（不再有独立场景）
     states/                 木筏行为状态（normal / split）
+    visual_states/          木筏表现状态（default：占用闪烁）
   ship/                     船基类、玩家船、敌人、敌人管理器、敌人状态
     player_ship/            玩家船场景与脚本
     enemy_ship/             敌人场景、配置、管理器
       straight_chase_enemy/ 敌人状态机与状态
   game/                     游戏阶段机与阶段状态
-  Arts/                     美术资源
+  Arts/
+    sounds/                 音效与人声切片，按文件名当 key 自动登记
 ```
 
 ## 核心概念
@@ -155,6 +158,8 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 **`BulletType extends BulletBuff`** — 子弹类型，唯一能改变行为的 buff
 
 - `state_machine_script: Script` / `states_dir_path: String` / `initial_state_key: StringName`
+- `pierce_count: int`：0 命中即死，-1 无限穿透，正数是还能穿几次
+- `homing_turn_rate: float`：追踪转向速度（弧度/秒），0 不追踪
 
 **`BulletData extends Resource`** — 一颗子弹的数据
 
@@ -176,7 +181,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`BulletStateMachine extends StateMachine`** — `can_handle` 判 `is BulletState`
 
-**子弹状态**：`bullet/states/straight_state.gd`（每帧调 `bullet.move_straight(delta)`）
+**子弹状态**：`bullet/states/straight_state.gd`（每帧调 `bullet.move_straight(delta)`）、`homing_state.gd`（朝最近敌方 `Ship` 转向后再推进）
 
 **`BulletSprite extends Sprite2D`** — 船内子弹，纯数据 + 贴图
 
@@ -332,6 +337,13 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `return_instance(node)`：摘出树并入池，靠节点 meta 记录来源场景
 - `clear()`：清空所有池
 - 池不认业务字段，重置由使用方负责（`BulletSprite.reset_for_reuse()`）
+
+**`AudioManager`（autoload，无 `class_name`）** — 全局音效播放器
+
+- 内部 8 个 `AudioStreamPlayer` 轮转
+- `play_sfx(key: StringName)`：库里没有这个 key 就静默返回
+- 启动时递归扫描 `res://_Project/Arts/sounds/`，**文件名去扩展名就是 key**（`destroy`、`lives`、`xjimix`…），重名时后者覆盖并报警
+- 当前接入的事件：木筏放下 `wow`、木筏拆下 `oh_yeah`、核心发射 `xjimix`、子弹命中 `xmanbox2`、进入战斗 `xomajirimanbox`、本波清空 `xwashaimanbox`、玩家死亡 `lives`
 
 ## 约定
 

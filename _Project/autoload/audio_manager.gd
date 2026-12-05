@@ -4,8 +4,10 @@ extends Node
 
 ## 同时可播放的音效数量
 const VOICE_COUNT: int = 8
+## 音效根目录，递归扫描里面所有 .wav
+const SFX_ROOT := "res://_Project/Arts/sounds"
 
-## key -> AudioStream，由外部往里填；留空时所有播放请求都会被忽略
+## key -> AudioStream，key 是去掉扩展名的文件名
 var sfx_map: Dictionary = {}
 
 var _players: Array[AudioStreamPlayer] = []
@@ -17,6 +19,8 @@ func _ready() -> void:
 		var player := AudioStreamPlayer.new()
 		add_child(player)
 		_players.append(player)
+
+	_load_sfx(SFX_ROOT)
 
 
 ## 播放一个音效。key 不存在时静默返回，方便素材还没到位时先接调用点
@@ -30,3 +34,27 @@ func play_sfx(p_key: StringName) -> void:
 
 	player.stream = stream
 	player.play()
+
+
+## 递归扫描目录，key 用文件名（去扩展名）；重名时后扫到的覆盖并报警
+func _load_sfx(p_dir_path: String) -> void:
+	var dir := DirAccess.open(p_dir_path)
+	if dir == null:
+		return
+
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+
+	while file_name != "":
+		if dir.current_is_dir():
+			if not file_name.begins_with("."):
+				_load_sfx(p_dir_path.path_join(file_name))
+		elif file_name.ends_with(".wav"):
+			var key := file_name.get_basename()
+			if sfx_map.has(key):
+				push_warning("音效 key 重复，后者覆盖: %s" % key)
+			sfx_map[key] = load(p_dir_path.path_join(file_name))
+
+		file_name = dir.get_next()
+
+	dir.list_dir_end()

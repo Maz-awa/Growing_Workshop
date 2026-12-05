@@ -31,6 +31,7 @@ func _on_enter() -> void:
 	_wave_start_frames = WAVE_START_DELAY_FRAMES
 	_wave_clear_frames = 0
 	print("[阶段] 进入战斗，%.1f 秒后开始刷怪" % (WAVE_START_DELAY_FRAMES / 60.0))
+	AudioManager.play_sfx(&"xomajirimanbox")
 
 
 func _on_exit() -> void:
@@ -63,3 +64,4 @@ func _physics_update(_delta: float) -> void:
 func _on_wave_cleared() -> void:
 	print("[阶段] 本波清空，%.1f 秒后进入拼船" % (WAVE_CLEAR_DELAY_FRAMES / 60.0))
 	_wave_clear_frames = WAVE_CLEAR_DELAY_FRAMES
+	AudioManager.play_sfx(&"xwashaimanbox")

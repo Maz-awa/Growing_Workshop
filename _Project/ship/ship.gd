@@ -10,6 +10,7 @@ var stats: ShipStats
 func _ready() -> void:
 	stats = _create_stats()
 	stats.died.connect(_on_death)
+	add_to_group(&"entity_ship")
 	super()   
 
 

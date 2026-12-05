@@ -155,6 +155,7 @@ func _try_place(cell: Vector2i) -> void:
 	raft.raft_rot = _preview_rot
 	sandbox.raft_manager.place_raft(raft, cell)
 	_consume_selected()
+	AudioManager.play_sfx(&"wow")
 
 
 ## 锚点格是整条船的基准，拆了之后木筏的格子坐标全乱
@@ -170,6 +171,7 @@ func _try_remove(cell: Vector2i) -> void:
 	_candidates.append(raft.config)
 	_selected_index = _candidates.size() - 1
 	sandbox.show_candidates(_candidates, _selected_index)
+	AudioManager.play_sfx(&"oh_yeah")
 
 
 func _has_neighbor(cell: Vector2i) -> bool:
