@@ -15,3 +15,5 @@ extends BulletBuff
 @export var scale: float = 1.0
 ## 速度倍率，1.0 是基准速度，会乘到 BulletData.move_speed 上
 @export var speed_ratio: float = 1.0
+## 命中后是否销毁自己。false 表示打穿继续飞，同一个目标只打一次
+@export var is_destroy_on_hit: bool = true

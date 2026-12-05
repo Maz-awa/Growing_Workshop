@@ -16,6 +16,8 @@ var angle: float = -PI / 2.0
 var behavior: State
 ## 飞出这个矩形就销毁，由 BulletManager 注入
 var despawn_bounds: Rect2 = Rect2()
+## 已经命中过的目标 RID，打穿型子弹不重复打同一个
+var _hit_rids: Array[RID] = []
 
 ## 子弹的碰撞箱
 ## 虽然但是圆形的碰撞箱是不是应该叫碰撞桶
@@ -119,6 +121,9 @@ func _sweep(p_displacement: Vector2) -> Dictionary:
 ## 子类覆写它来支持特殊规则（子弹打子弹、穿过友军木筏等）
 func _can_interact_with(p_entity: Entity) -> bool:
 	if p_entity is Ship:
+		# 打穿型子弹已经打过的目标不再交互，避免同一颗子弹反复扣血
+		if _hit_rids.has(p_entity.get_rid()):
+			return false
 		return (p_entity as Ship).faction != data.faction
 	return false
 
@@ -129,9 +134,13 @@ func _on_hit(p_entity: Entity) -> void:
 		var damage := data.get_damage()
 		var applied := (p_entity as Ship).take_damage(damage)
 		_show_damage_number(global_position, applied)
+		_hit_rids.append(p_entity.get_rid())
 
 	AudioManager.play_sfx(&"xmanbox2", -12.0)
-	die()
+
+	# 打穿型子弹不销毁，继续往前飞；普通子弹打中就死
+	if data.bullet_type == null or data.bullet_type.is_destroy_on_hit:
+		die()
 
 
 ## 在命中位置飘出一个伤害数字，0.5 秒内上飘并淡出
