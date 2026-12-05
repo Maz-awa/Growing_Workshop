@@ -304,11 +304,12 @@ func _on_candidate_button_pressed(p_index: int) -> void:
 func _create_phase_machine() -> GameStateMachine:
 	var machine := GameStateMachine.new()
 	machine.sandbox = self
+	# 阶段机的子状态在这里显式配置，状态机基类不再扫目录
+	machine.state_scripts = [
+		preload("res://_Project/game/states/battle_state.gd"),
+		preload("res://_Project/game/states/build_state.gd"),
+	]
 
-	machine.register_states_from_dir()
 	machine.on_enter()
-
-	if machine.initial_state_key != &"":
-		machine.change_state_by_key(machine.initial_state_key)
 
 	return machine

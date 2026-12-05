@@ -4,7 +4,7 @@ extends Entity
 ## 命中判定走形状扫掠，不用 area_entered 信号，避免高速穿过目标
 ## 移动方式由 BulletType 指定的状态机决定；没配状态机时退回内置直线
 
-const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/basic_types/basic_bullet_type.tres"
+const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/basic_buffs/basic_bullet_type.tres"
 ## 子弹类型没配状态机脚本时用的默认状态机
 const DEFAULT_STATE_MACHINE_PATH := "res://_Project/bullet/actual/bullet_state_machine.gd"
 

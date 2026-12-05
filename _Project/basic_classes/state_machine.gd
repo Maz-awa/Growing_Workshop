@@ -8,8 +8,6 @@ extends State
 var fallback_state: State
 ## 允许管理的状态基类脚本；为空表示不限制
 var allowed_state_script: Script
-## 状态脚本所在子目录，相对本状态机脚本所在目录；子类可在扫描前改
-var states_dir_path: String = "states"
 ## 默认进入状态的 key 值名称
 var initial_state_key: StringName = &""
 ## 外部配置的子状态脚本，非空时优先于 default_state_scripts
@@ -20,8 +18,6 @@ var default_state_scripts: Array[Script] = []
 var _current: State
 ## 状态注册表：key -> State 实例
 var _state_registry: Dictionary = {}
-## 已经处理过的脚本路径，避免重复扫描时反复 load
-var _scanned_script_paths: Dictionary = {}
 
 
 # ---- 覆写 State 的生命周期 ----
@@ -147,30 +143,6 @@ func register_state_from_script(p_script: Script) -> void:
 	register_state(state.state_name, state)
 
 
-## 遍历 states_dir_path 下的脚本并自动注册
-## 必须显式调用：状态的宿主依赖就位之后、首次切换之前
-## 不放进 _init，因为那时宿主和 states_dir_path 都还没就位
-func register_states_from_dir() -> void:
-	var script := get_script() as Script
-	if script == null:
-		push_error("StateMachine 没有脚本，无法推断 states 目录")
-		return
-
-	var dir_path := script.resource_path.get_base_dir().path_join(states_dir_path)
-	var dir := DirAccess.open(dir_path)
-	if dir == null:
-		push_error("状态目录打不开：%s" % dir_path)
-		return
-
-	dir.list_dir_begin()
-	var file_name := dir.get_next()
-	while file_name != "":
-		if not dir.current_is_dir():
-			_try_register_state_from_file(dir_path.path_join(file_name))
-		file_name = dir.get_next()
-	dir.list_dir_end()
-
-
 ## 强制重新进入当前状态（先 exit 再 enter），用于重置状态内部数据
 func restart_state() -> void:
 	if _current == null:
@@ -197,45 +169,3 @@ func _register_state_scripts() -> void:
 ## 返回 false 表示拒绝注册该状态
 func _setup_state(_state: State) -> bool:
 	return true
-
-
-## 从一个脚本文件构造并注册状态
-## 状态必须能被无参构造，依赖由 _setup_state 在注册时注入
-func _try_register_state_from_file(script_path: String) -> void:
-	var ext := script_path.get_extension()
-	# 导出后脚本可能是 .gd，也可能是 .gdc
-	if ext != "gd" and ext != "gdc":
-		return
-	if _scanned_script_paths.has(script_path):
-		return
-	_scanned_script_paths[script_path] = true
-
-	var res := load(script_path)
-	if res == null:
-		push_warning("状态脚本加载失败：%s" % script_path)
-		return
-	if not (res is GDScript):
-		return
-
-	var gd := res as GDScript
-	if not gd.can_instantiate():
-		return
-
-	var instance: Object = gd.new()
-	if instance == null:
-		push_warning("状态脚本无法无参构造，依赖请由 _setup_state 注入：%s" % script_path)
-		return
-	if not (instance is State):
-		return
-
-	var state := instance as State
-	if state.state_name == &"":
-		push_warning("状态脚本没有声明 state_name，已跳过：%s" % script_path)
-		return
-	if _state_registry.has(state.state_name):
-		push_warning("state_name 重复，已跳过：%s（%s）" % [state.state_name, script_path])
-		return
-	if not can_handle(state):
-		return
-
-	register_state(state.state_name, state)

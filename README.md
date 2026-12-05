@@ -37,12 +37,12 @@ _Project/
     actual/                 船外真实子弹（Bullet / BulletState / BulletStateMachine / 默认直线状态机）
     sprite/                 船内子弹（BulletSprite / MoveState）
     data/                   子弹数据（BulletData / BulletBuff / BulletType / BulletCenterResult）
-    basic_types/            默认子弹类型资源
-    basic_buffs/            默认伤害 buff
+    basic_buffs/            默认伤害 buff + 默认子弹类型（BulletType 是 BulletBuff 子类）
     bullet_manager.gd       船内子弹调度器
-  raft/                     木筏基础（脚本、管理器、基础状态）
+  raft/                     木筏基础（实体、管理器、基类）
+    data/                   RaftConfig / RaftPlacement
     states/                 基础行为状态（normal）
-    visual_states/          表现状态（default：占用闪烁）
+    visual_states/          表现状态基类 + 默认实现（占用闪烁）
     rafts/                  自定义木筏，每个一个目录，自带 config / 状态 / 状态机
       basic_raft/           普通木筏
       core_raft/            核心木筏
@@ -366,7 +366,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 | `autoload/audio_manager.gd` | `SFX_ROOT` | `res://_Project/Arts/sounds` |
 | `bullet/bullet_manager.gd` | `BULLET_SPRITE_SCENE` | `res://_Project/bullet/sprite/bullet_sprite.tscn` |
 | `bullet/bullet_manager.gd` | `BULLET_SCENE` | `res://_Project/bullet/actual/bullet.tscn` |
-| `bullet/actual/bullet.gd` | `DEFAULT_BULLET_TYPE_PATH` | `res://_Project/bullet/basic_types/basic_bullet_type.tres` |
+| `bullet/actual/bullet.gd` | `DEFAULT_BULLET_TYPE_PATH` | `res://_Project/bullet/basic_buffs/basic_bullet_type.tres` |
 | `bullet/actual/bullet.gd` | `DEFAULT_STATE_MACHINE_PATH` | `res://_Project/bullet/actual/bullet_state_machine.gd` |
 | `bullet/actual/basic_bullet_state_machine.gd` | `STRAIGHT_STATE` | `res://_Project/bullet/actual/basic_bullet_state.gd` |
 | `ship/enemy_ship/enemy_ship.gd` | `BULLET_SCENE` | `res://_Project/bullet/actual/bullet.tscn` |
@@ -387,14 +387,14 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 |---|---|
 | `Scenes/main.tscn` | `sandbox.tscn` |
 | `sandbox.tscn` | `sandbox.gd` / `player_ship.tscn` / `enemy_ship.tscn` / `enemy_manager.gd` / `enemy_config.tres` / `Arts/icon.svg` |
-| `ship/player_ship/player_ship.tscn` | `player_ship.gd` / `bullet/bullet_manager.gd` / `raft/raft_manager.gd` / `raft/raft_placement.gd` / `raft/raft.tscn` / `raft/rafts/core_raft/core_config.tres` / `raft/rafts/split_raft/split_raft_config.tres` |
+| `ship/player_ship/player_ship.tscn` | `player_ship.gd` / `bullet/bullet_manager.gd` / `raft/raft_manager.gd` / `raft/data/raft_placement.gd` / `raft/raft.tscn` / `raft/rafts/core_raft/core_config.tres` / `raft/rafts/split_raft/split_raft_config.tres` |
 | `ship/enemy_ship/enemy_ship.tscn` | `enemy_ship.gd` / `enemy_config.tres` / `Arts/icon.svg` |
 | `raft/raft.tscn` | `raft.gd` / `raft_arrow_overlay.gd` |
 | `bullet/actual/bullet.tscn` | `actual/bullet.gd` / `Arts/icon.svg` |
 | `bullet/sprite/bullet_sprite.tscn` | `sprite/bullet_sprite.gd` / `Arts/icon.svg` |
-| `bullet/basic_types/basic_bullet_type.tres` | `data/bullet_type.gd` / `actual/basic_bullet_state_machine.gd` |
+| `bullet/basic_buffs/basic_bullet_type.tres` | `data/bullet_type.gd` / `actual/basic_bullet_state_machine.gd` |
 | `bullet/basic_buffs/basic_damage_buff.tres` | `data/bullet_buff.gd` |
-| `raft/rafts/*/*.tres` | `raft/raft_config.gd` / `bullet/data/bullet_buff.gd` / 各自的 `*_state_machine.gd` / `homing_type.tres`（追踪那块） |
+| `raft/rafts/*/*.tres` | `raft/data/raft_config.gd` / `bullet/data/bullet_buff.gd` / 各自的 `*_state_machine.gd` / `homing_type.tres`（追踪那块） |
 | `ship/enemy_ship/enemy_config.tres` | `enemy_config.gd` / `enemies/straight_chase_enemy/state_machine.gd` |
 | `ship/enemy_ship/enemy_bullet_data.tres` | `bullet/data/bullet_data.gd` |
 | `ship/enemy_ship/enemies/straight_chase_enemy/attack_config.tres` | `enemy_attack_config.gd` / `enemy_bullet_data.tres` |
