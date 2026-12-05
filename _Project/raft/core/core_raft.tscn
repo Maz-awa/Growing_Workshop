@@ -6,16 +6,21 @@
 script = ExtResource("1_core")
 
 [node name="PortUp" type="Sprite2D" parent="."]
+z_index = 1
 visible = false
 
 [node name="PortRight" type="Sprite2D" parent="."]
+z_index = 1
 visible = false
 
 [node name="PortDown" type="Sprite2D" parent="."]
+z_index = 1
 visible = false
 
 [node name="PortLeft" type="Sprite2D" parent="."]
+z_index = 1
 visible = false
 
 [node name="Center" type="Sprite2D" parent="."]
 z_index = 10
+scale = Vector2(1, 1)

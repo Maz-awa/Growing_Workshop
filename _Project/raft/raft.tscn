@@ -1,21 +1,28 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://di2vel4xqrytl"]
 
 [ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/raft/raft.gd" id="1_raft"]
+[ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_yqcjq"]
 
-[node name="Raft" type="Sprite2D"]
+[node name="Raft" type="Sprite2D" unique_id=134314394]
 script = ExtResource("1_raft")
 
-[node name="PortUp" type="Sprite2D" parent="."]
+[node name="PortUp" type="Sprite2D" parent="." unique_id=1144562358]
 visible = false
+texture = ExtResource("2_yqcjq")
 
-[node name="PortRight" type="Sprite2D" parent="."]
+[node name="PortRight" type="Sprite2D" parent="." unique_id=366833]
 visible = false
+texture = ExtResource("2_yqcjq")
 
-[node name="PortDown" type="Sprite2D" parent="."]
+[node name="PortDown" type="Sprite2D" parent="." unique_id=485130832]
 visible = false
+texture = ExtResource("2_yqcjq")
 
-[node name="PortLeft" type="Sprite2D" parent="."]
+[node name="PortLeft" type="Sprite2D" parent="." unique_id=1032903500]
 visible = false
+texture = ExtResource("2_yqcjq")
 
-[node name="Center" type="Sprite2D" parent="."]
+[node name="Center" type="Sprite2D" parent="." unique_id=1070620545]
 z_index = 10
+scale = Vector2(0.02, 0.02)
+texture = ExtResource("2_yqcjq")

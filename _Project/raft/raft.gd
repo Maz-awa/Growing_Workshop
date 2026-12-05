@@ -275,28 +275,19 @@ func _refresh_port_visuals() -> void:
 		sprite.texture = port_texture
 		sprite.rotation = _rot_to_angle(dir)
 		sprite.position = Direction.dir_to_vec2(dir) * CELL_SIZE * 0.25 / parent_scale
+		# 未旋转时通道朝 UP，沿 Y 轴长、X 轴窄
 		sprite.scale = Vector2(
-			CELL_SIZE * 0.5 / (texture_size.x * parent_scale),
-			CELL_SIZE * PORT_WIDTH_RATIO / (texture_size.y * parent_scale)
+			CELL_SIZE * PORT_WIDTH_RATIO / (texture_size.x * parent_scale),
+			CELL_SIZE * 0.5 / (texture_size.y * parent_scale)
 		)
 
 
-## 中心覆盖层：贴图和缩放同样要按父级缩放折算
+## 中心覆盖层：只换贴图，大小留在场景里调，代码不覆盖 scale
 func _refresh_center_sprite() -> void:
 	if _center_sprite == null:
 		return
 
-	var center_texture := config.texture if config != null and config.texture != null else DEFAULT_TEXTURE
-	_center_sprite.texture = center_texture
-
-	if center_texture == null:
-		return
-
-	var texture_size := center_texture.get_size()
-	var longest := maxf(texture_size.x, texture_size.y)
-	var parent_scale := maxf(scale.x, 0.001)
-	if longest > 0.0:
-		_center_sprite.scale = Vector2.ONE * (CELL_SIZE / (longest * parent_scale))
+	_center_sprite.texture = config.texture if config != null and config.texture != null else DEFAULT_TEXTURE
 
 
 ## 建表现状态；没配脚本时用默认的占用闪烁
