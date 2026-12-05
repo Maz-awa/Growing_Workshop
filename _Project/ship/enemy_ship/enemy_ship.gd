@@ -36,6 +36,10 @@ func _physics_process(delta: float) -> void:
 
 ## 船创建完成后的初始化，Ship._ready 会先建好 stats 再走到这里
 func _on_ready() -> void:
+	# 整体缩放要在血条刷新前设好，否则血条宽度按基准值算会错位
+	if config != null and not is_equal_approx(config.scale, 1.0):
+		scale = Vector2(config.scale, config.scale)
+
 	behavior = _create_behavior()
 
 	# Ship._ready 已经建好 stats，这里接血条

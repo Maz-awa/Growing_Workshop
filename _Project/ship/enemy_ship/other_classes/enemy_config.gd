@@ -5,6 +5,8 @@ extends Resource
 @export var max_shield: float = 5.0
 ## 这个敌人在波次配置的字典里的键名
 @export var key: StringName = &""
+## 整体缩放比例，1.0 是基准大小。贴图、血条、碰撞箱一起缩放
+@export var scale: float = 1.0
 
 ## 行为脚本，State 子类（状态机或单个状态）
 @export var behavior_script: Script

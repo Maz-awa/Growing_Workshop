@@ -6,7 +6,7 @@ extends WaveState
 ## 要刷的敌人在波次配置字典里的 key
 const ENEMY_KEY: StringName = &"basic"
 ## 这一波刷几只
-const ENEMY_COUNT: int = 5
+const ENEMY_COUNT: int = 3
 ## 两只之间的间隔帧数
 const SPAWN_INTERVAL_FRAMES: int = 60
 ## 生成横线，战斗区域上边界是 -568，再往上一点就完全在屏幕外

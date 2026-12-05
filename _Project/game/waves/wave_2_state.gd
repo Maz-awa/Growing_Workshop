@@ -1,9 +1,9 @@
 extends WaveState
-## 波次 2：测试用，刷 6 只，配置和节奏跟波次 1 一样
+## 波次 2：5 只 basic，配置和节奏跟波次 1 一样
 
 
 const ENEMY_KEY: StringName = &"basic"
-const ENEMY_COUNT: int = 6
+const ENEMY_COUNT: int = 5
 const SPAWN_INTERVAL_FRAMES: int = 60
 const SPAWN_Y: float = -600.0
 const SPAWN_X_RANGE: float = 200.0
