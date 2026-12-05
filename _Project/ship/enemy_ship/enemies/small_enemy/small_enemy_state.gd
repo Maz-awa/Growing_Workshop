@@ -15,8 +15,6 @@ const BURST_INTERVAL: float = 0.1
 const CYCLE_TIME: float = 1.1
 ## 离开战斗区域后还要飞多久才消失，秒
 const OFF_SCREEN_LIFETIME: float = 0.5
-## 射击方向固定朝世界下方
-const SHOOT_AIM_OFFSET: Vector2 = Vector2(0.0, 100.0)
 
 ## 外部通过 enemy_ship.extra_data 传移动方向用的 key
 const MOVE_DIRECTION_KEY: StringName = &"move_direction"
@@ -61,7 +59,7 @@ func _update_shooting(delta: float) -> void:
 
 	# 连发区间内按每个发射点补发，一帧跨过多个点也不会漏
 	while _fire_index < BURST_COUNT and _cycle_time >= float(_fire_index) * BURST_INTERVAL:
-		enemy_ship.fire_at(enemy_ship.global_position + SHOOT_AIM_OFFSET, BULLET_DATA)
+		enemy_ship.fire_at(enemy_ship.get_target_position(), BULLET_DATA)
 		_fire_index += 1
 
 	if _cycle_time >= CYCLE_TIME:

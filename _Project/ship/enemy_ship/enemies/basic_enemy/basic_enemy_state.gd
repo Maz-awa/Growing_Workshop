@@ -1,5 +1,6 @@
 extends EnemyState
-## 逐渐减速向玩家移动一段距离后停下，并定时发射子弹
+## 逐渐减速向玩家移动一段距离后停下，并定时发射三连发子弹
+## 三发里中间一发瞄准玩家，左右各偏一点角度
 
 
 const INIT_MOVE_SPEED: float = 400.0
@@ -7,6 +8,12 @@ const MOVE_DURATION: float = 1.0
 const ATTACK_INTERVAL: float = 1.0
 
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
+## 相邻两发之间的角度偏移，度
+const SPREAD_DEGREE: float = 5.0
+## 三发相对瞄准方向的偏移序列，中间那发是 0
+const SPREAD_OFFSETS: Array[float] = [-SPREAD_DEGREE, 0.0, SPREAD_DEGREE]
+## 取瞄准点用的半径，只影响朝向，不影响落点
+const AIM_RADIUS: float = 100.0
 
 var elapsed: float = 0.0
 var attack_timer: float
@@ -36,5 +43,15 @@ func _physics_update(delta: float) -> void:
 
 	attack_timer -= delta
 	if attack_timer <= 0.0:
-		enemy_ship.fire_at(target_pos, BULLET_DATA)
+		_fire_spread(target_pos)
 		attack_timer = ATTACK_INTERVAL
+
+
+## 朝目标打三发，中间那发正对目标，左右各偏 SPREAD_DEGREE 度
+func _fire_spread(p_target_pos: Vector2) -> void:
+	var origin := enemy_ship.global_position
+	var base_angle := (p_target_pos - origin).angle()
+
+	for offset_degree in SPREAD_OFFSETS:
+		var aim := origin + Vector2.from_angle(base_angle + deg_to_rad(offset_degree)) * AIM_RADIUS
+		enemy_ship.fire_at(aim, BULLET_DATA)
