@@ -10,8 +10,6 @@ const SPREAD_DEGREE: float = 2.5
 ## 弹丸基础伤害相对原始基础伤害的倍率
 ## 只压基础值，不动 buff，所以加算类 buff 会在每颗弹丸上各算一次
 const BASE_DAMAGE_RATIO: float = 0.2
-## 弹丸速度相对原子弹的倍率
-const SPEED_RATIO: float = 1.5
 ## 弹丸用的子弹类型
 const PELLET_TYPE_PATH := "res://_Project/raft/rafts/shotgun_raft/shotgun_pellet_type.tres"
 const BULLET_SCENE := preload("res://_Project/bullet/actual/bullet.tscn")
@@ -56,8 +54,7 @@ func _spawn_pellets() -> void:
 		data.base_shield *= BASE_DAMAGE_RATIO
 		data.base_body *= BASE_DAMAGE_RATIO
 		data.base_energy *= BASE_DAMAGE_RATIO
-		# 弹丸飞得更快
-		data.move_speed *= SPEED_RATIO
+		# 速度倍率由 pellet_type.speed_ratio 提供，Bullet._on_ready 里乘上去
 
 		var pellet := BULLET_SCENE.instantiate() as Bullet
 		pellet.setup(data, bullet.angle + offset, bullet.global_position)

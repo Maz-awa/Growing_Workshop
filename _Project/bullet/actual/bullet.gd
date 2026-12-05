@@ -40,6 +40,10 @@ func _on_ready() -> void:
 		var type_scale := data.bullet_type.scale
 		scale = Vector2(type_scale, type_scale)
 
+	# 速度倍率乘到自己的数据上，data 是这颗子弹独占的
+	if not is_equal_approx(data.bullet_type.speed_ratio, 1.0):
+		data.move_speed *= data.bullet_type.speed_ratio
+
 	behavior = _create_behavior()
 
 
@@ -145,11 +149,7 @@ func _show_damage_number(p_position: Vector2, p_amount: float) -> void:
 	container.z_index = 4000
 
 	var label := Label.new()
-	# GDScript 不支持 %g，整数就显示整数，小数保留一位
-	if is_equal_approx(p_amount, roundf(p_amount)):
-		label.text = str(roundi(p_amount))
-	else:
-		label.text = "%.1f" % p_amount
+	label.text = "%.2f" % p_amount
 	label.add_theme_font_size_override("font_size", 14)
 	label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.4))
 	container.add_child(label)

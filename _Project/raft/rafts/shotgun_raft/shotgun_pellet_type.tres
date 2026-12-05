@@ -8,4 +8,5 @@ script = ExtResource("1_type")
 behavior_script = ExtResource("2_sm")
 modulate = Color(1, 0, 0, 1)
 scale = 0.5
+speed_ratio = 1.5
 metadata/_custom_type_script = "uid://bucxxbxxl567t"

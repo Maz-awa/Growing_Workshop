@@ -13,3 +13,5 @@ extends BulletBuff
 @export var modulate: Color = Color.WHITE
 ## 整体缩放比例，1.0 是基准大小。贴图和碰撞箱一起缩放
 @export var scale: float = 1.0
+## 速度倍率，1.0 是基准速度，会乘到 BulletData.move_speed 上
+@export var speed_ratio: float = 1.0
