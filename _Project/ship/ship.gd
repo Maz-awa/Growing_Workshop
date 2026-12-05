@@ -13,8 +13,9 @@ func _ready() -> void:
 	super()   
 
 
-func take_damage(damage: Damage) -> void:
-	stats.take_damage(damage)
+## 转发给 stats，返回实际造成的伤害总量
+func take_damage(damage: Damage) -> float:
+	return stats.take_damage(damage)
 
 
 func _on_death(_death_cause) -> void:

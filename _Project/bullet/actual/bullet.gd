@@ -118,13 +118,40 @@ func _can_interact_with(p_entity: Entity) -> bool:
 func _on_hit(p_entity: Entity) -> void:
 	if p_entity is Ship:
 		var damage := data.get_damage()
-		print("[子弹命中] %s → shield=%.2f body=%.2f energy=%.2f" % [
-			p_entity.name, damage.shield, damage.body, damage.energy,
-		])
-		(p_entity as Ship).take_damage(damage)
+		var applied := (p_entity as Ship).take_damage(damage)
+		_show_damage_number(global_position, applied)
 
 	AudioManager.play_sfx(&"xmanbox2", -12.0)
 	die()
+
+
+## 在命中位置飘出一个伤害数字，0.5 秒内上飘并淡出
+## 显示的是 take_damage 返回的实际伤害总和，护盾溢出打到本体时也只算一次
+func _show_damage_number(p_position: Vector2, p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+
+	var parent := get_tree().current_scene
+	if parent == null:
+		return
+
+	var container := Node2D.new()
+	container.position = p_position
+	container.z_index = 4000
+
+	var label := Label.new()
+	label.text = "%g" % p_amount
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.4))
+	container.add_child(label)
+
+	parent.add_child(container)
+
+	var tween := container.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(container, "position:y", p_position.y - 24.0, 0.5)
+	tween.tween_property(container, "modulate:a", 0.0, 0.5)
+	tween.chain().tween_callback(container.queue_free)
 
 
 ## 初始化时用

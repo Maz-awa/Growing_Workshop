@@ -62,21 +62,28 @@ func _init() -> void:
 
 ## 承受一次伤害
 ## 先扣护盾，护盾没吸收完的部分按比例穿透到本体
-func take_damage(damage: Damage) -> void:
+## 返回实际造成的伤害总量（护盾吸收 + 本体扣血），用于显示飘字
+func take_damage(damage: Damage) -> float:
 	if not is_alive():
-		return
+		return 0.0
 
+	var applied := 0.0
 	var body_ratio := 1.0
 
 	if damage.shield > 0.0 and shield > 0.0:
 		var absorbed := minf(damage.shield, shield)
 		shield -= absorbed
+		applied += absorbed
 		body_ratio = (damage.shield - absorbed) / damage.shield
 
-	hp -= damage.body * body_ratio
+	var body_damage := damage.body * body_ratio
+	hp -= body_damage
+	applied += body_damage
 
 	if is_zero_approx(hp):
 		die()
+
+	return applied
 
 
 # 可能会有外部强制清除的情况出现
