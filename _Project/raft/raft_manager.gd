@@ -46,11 +46,11 @@ func spawn_raft(p_placement: RaftPlacement) -> Raft:
 
 
 ## 收集场上所有核心木筏
-func get_cores() -> Array[CoreRaft]:
-	var cores: Array[CoreRaft] = []
+func get_cores() -> Array[Raft]:
+	var cores: Array[Raft] = []
 
 	for raft in grid.values():
-		if raft is CoreRaft:
+		if raft.config != null and raft.config.is_core:
 			cores.append(raft)
 
 	return cores

@@ -1,6 +1,9 @@
 class_name Raft
 extends Sprite2D
 ## 木筏的基类
+## 行为与表现全部由 RaftConfig 决定，核心木筏也只是配置里 is_core = true 的一种
+
+signal core_fired(dir: int)
 
 const CELL_SIZE: float = 16.0
 const DEFAULT_CONFIG := preload("res://_Project/raft/configs/basic_raft_config.tres")
@@ -28,11 +31,11 @@ const ARROW_SIZE_RATIO: float = 0.3
 		# 中心盖板不跟着木筏转，反向抵消
 		if is_node_ready() and _center_sprite != null:
 			_center_sprite.rotation = -rotation
-## 表现状态脚本，为空时用占用闪烁那套
-@export var visual_state_script: Script
 
 ## 是否被子弹占用
 var is_occupied: bool = false
+## 是否允许发射，只对 is_core 的配置有效
+var is_firing: bool = true
 ## 行为状态机，config 没配状态机脚本时为空
 var state_machine: RaftStateMachine
 ## 表现状态，不经过状态机，直接持有
@@ -41,12 +44,15 @@ var visual_state: RaftVisualState
 var _bullet_manager: BulletManager
 ## 本地方向 -> 通道 Sprite2D
 var _port_sprites: Dictionary = {}
+## 距离下一次核心发射的剩余帧数
+var _cooldown_frames: int = 0
 
 @onready var _port_up: Sprite2D = $PortUp
 @onready var _port_right: Sprite2D = $PortRight
 @onready var _port_down: Sprite2D = $PortDown
 @onready var _port_left: Sprite2D = $PortLeft
 @onready var _center_sprite: Sprite2D = $Center
+@onready var _arrow_overlay: RaftArrowOverlay = $Arrows
 
 
 func _ready() -> void:
@@ -63,16 +69,18 @@ func _ready() -> void:
 	_apply_texture()
 
 	position = Vector2(cell) * CELL_SIZE
+	modulate = config.modulate
 
 	add_to_group(&"raft")
 
+	_arrow_overlay.raft = self
 	_refresh_port_visuals()
 	_refresh_center_sprite()
 	_create_visual_state()
 
 	state_machine = _create_state_machine()
 
-	queue_redraw()
+	refresh_visuals()
 
 
 func _physics_process(delta: float) -> void:
@@ -86,46 +94,35 @@ func _physics_process(delta: float) -> void:
 
 
 ## 子类加自己的每帧逻辑就覆写这里，不要覆写 _physics_process
+## 默认实现只处理核心木筏的周期发射
 func _on_physics_update(_delta: float) -> void:
-	pass
-
-
-## 画单向端口上的箭头：只进或只出的端口才有，双向端口不画
-## 坐标要按父节点缩放折算，否则会被 Raft.scale 再缩一次
-func _draw() -> void:
-	if config == null:
+	if config == null or not config.is_core or not is_firing:
 		return
 
-	var local_cell := CELL_SIZE / maxf(scale.x, 0.001)
-	var in_mask := config.in_ports_mask
-	var out_mask := config.out_ports_mask
-	var both := in_mask & out_mask
+	if _cooldown_frames > 0:
+		_cooldown_frames -= 1
+		return
+	_cooldown_frames = config.fire_interval_frames
 
-	for dir in Direction.mask_to_dirs(in_mask | out_mask):
-		if Direction.has(both, dir):
-			continue
-
-		var vec := Direction.dir_to_vec2(dir)
-		var tip := vec * local_cell * ARROW_SIZE_RATIO
-		var base := vec * local_cell * (ARROW_SIZE_RATIO * 0.55)
-		var side := Vector2(-vec.y, vec.x) * local_cell * (ARROW_SIZE_RATIO * 0.28)
-
-		var points: PackedVector2Array
-		if Direction.has(out_mask, dir):
-			points = PackedVector2Array([tip, base + side, base - side])
-		else:
-			points = PackedVector2Array([base + side, base - side, tip])
-
-		draw_colored_polygon(points, Color(1.0, 1.0, 1.0, 0.9))
+	for fire_dir in Direction.mask_to_dirs(config.out_ports_mask):
+		_fire(fire_dir)
 
 
-## 换配置后刷新贴图与端口表现，拼船预览会调
+## 换配置后刷新全部表现，拼船预览会调
 func apply_config(p_config: RaftConfig) -> void:
 	config = p_config
 	_apply_texture()
+	modulate = config.modulate if config != null else Color.WHITE
 	_refresh_port_visuals()
 	_refresh_center_sprite()
+	refresh_visuals()
+
+
+## 刷新所有自绘节点
+func refresh_visuals() -> void:
 	queue_redraw()
+	if _arrow_overlay != null:
+		_arrow_overlay.queue_redraw()
 
 
 ## 中心覆盖层的亮度，由表现状态调
@@ -199,6 +196,17 @@ func request_launch(p_data: BulletData, p_angle: float, p_position: Vector2) -> 
 		return
 
 	bullet_manager.request_launch(p_data, p_angle, p_position)
+
+
+## 核心从自己的格子朝指定方向发一颗舱内子弹
+func _fire(p_dir: int) -> void:
+	var bullet_manager := _get_bullet_manager()
+	if bullet_manager == null:
+		push_error("核心 %s 找不到 BulletManager，无法发弹" % name)
+		return
+
+	bullet_manager.spawn_bullet(cell, p_dir, BulletData.new(), 0)
+	core_fired.emit(p_dir)
 
 
 # ↓ 这玩意是ai写的 ↓
@@ -288,19 +296,27 @@ func _refresh_port_visuals() -> void:
 		)
 
 
-## 中心覆盖层：只换贴图，大小留在场景里调，代码不覆盖 scale
+## 中心覆盖层：优先用 config.center_texture，大小留在场景里调
 ## 旋转反向抵消父级，保证盖板朝向不跟着木筏转
 func _refresh_center_sprite() -> void:
 	if _center_sprite == null:
 		return
 
-	_center_sprite.texture = config.texture if config != null and config.texture != null else DEFAULT_TEXTURE
+	var center_texture: Texture2D = null
+	if config != null:
+		center_texture = config.center_texture if config.center_texture != null else config.texture
+	if center_texture == null:
+		center_texture = DEFAULT_TEXTURE
+
+	_center_sprite.texture = center_texture
 	_center_sprite.rotation = -rotation
 
 
-## 建表现状态；没配脚本时用默认的占用闪烁
+## 建表现状态；优先级：config 里配的 > 默认
 func _create_visual_state() -> void:
-	var script := visual_state_script
+	var script: Script = null
+	if config != null:
+		script = config.visual_state_script
 	if script == null:
 		script = load(DEFAULT_VISUAL_STATE_PATH) as Script
 
@@ -309,7 +325,7 @@ func _create_visual_state() -> void:
 
 	var state := script.new() as RaftVisualState
 	if state == null:
-		push_error("Raft.visual_state_script 不是 RaftVisualState 的子类")
+		push_error("RaftConfig.visual_state_script 不是 RaftVisualState 的子类")
 		return
 
 	state.raft = self

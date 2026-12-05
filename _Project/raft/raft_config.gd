@@ -16,11 +16,22 @@ extends Resource
 ## 为子弹添加的 buff 数组
 @export var buffs: Array[BulletBuff] = []
 
+## 是否作为核心木筏，核心会按 fire_interval_frames 周期向外发射
+@export var is_core: bool = false
+## 核心的发射间隔帧数，is_core 为 false 时无效
+@export var fire_interval_frames: int = 30
+## 木筏整体的颜色调制，核心用暖色区分
+@export var modulate: Color = Color.WHITE
+
 ## 木筏贴图，为空时用 Raft.DEFAULT_TEXTURE
 @export var texture: Texture2D
+## 中心盖板贴图，为空时用木筏贴图
+@export var center_texture: Texture2D
+## 停留状态的表现脚本，为空时用默认的占用闪烁
+@export var visual_state_script: Script
 ## 行为状态机脚本，为空表示只做基础端口路由
 @export var state_machine_script: Script
-## 状态目录，空表示用状态机脚本同级的 states/
+## 行为状态目录，空表示用状态机脚本同级的 states/
 @export var states_dir_path: String
-## 初始状态 key
+## 行为初始状态 key
 @export var initial_state_key: StringName = &"normal"

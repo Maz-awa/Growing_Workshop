@@ -197,6 +197,15 @@ func show_candidates(p_configs: Array[RaftConfig], p_selected: int) -> void:
 		candidate_bar.add_child(button)
 
 
+## 隐藏拼船预览，阶段切走时调
+func hide_build_preview() -> void:
+	if preview_raft != null:
+		preview_raft.visible = false
+
+	is_preview_visible = false
+	queue_redraw()
+
+
 ## 隐藏候选条
 func hide_candidates() -> void:
 	candidate_bar.visible = false

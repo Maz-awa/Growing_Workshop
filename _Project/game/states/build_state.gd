@@ -47,6 +47,7 @@ func _on_enter() -> void:
 func _on_exit() -> void:
 	sandbox.set_all_cores_firing(true)
 	sandbox.is_preview_visible = false
+	sandbox.hide_build_preview()
 	sandbox.queue_redraw()
 
 	if sandbox.candidate_selected.is_connected(_on_candidate_selected):
