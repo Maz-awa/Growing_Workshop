@@ -4,6 +4,8 @@ extends Ship
 
 
 const BULLET_SCENE := preload("res://_Project/bullet/actual/bullet.tscn")
+## 血条满宽，两条共用
+const BAR_WIDTH: float = 24.0
 
 ## 攻击目标
 @export var target_entity: Entity
@@ -19,6 +21,11 @@ var despawn_bounds: Rect2 = Rect2()
 ## 因为 bullet.gd 里已经玩过了“圆形的碰撞箱是不是应该叫碰撞桶”这个梗，这里就不玩了
 @onready var hit_shape: CollisionShape2D = $CollisionShape2D
 
+## 护盾条，浅蓝色，在上面
+@onready var _shield_bar: ColorRect = $HealthBar/ShieldBar
+## 本体条，黄色，在下面
+@onready var _body_bar: ColorRect = $HealthBar/BodyBar
+
 
 func _physics_process(delta: float) -> void:
 	target_position = get_target_position()
@@ -30,6 +37,40 @@ func _physics_process(delta: float) -> void:
 ## 船创建完成后的初始化，Ship._ready 会先建好 stats 再走到这里
 func _on_ready() -> void:
 	behavior = _create_behavior()
+
+	# Ship._ready 已经建好 stats，这里接血条
+	get_stats().hp_changed.connect(_on_hp_changed)
+	get_stats().shield_changed.connect(_on_shield_changed)
+	_refresh_health_bars()
+
+
+## 本体血量变化
+func _on_hp_changed(_current: float, _maximum: float) -> void:
+	_refresh_health_bars()
+
+
+## 护盾变化
+func _on_shield_changed(_current: float, _maximum: float) -> void:
+	_refresh_health_bars()
+
+
+## 按当前血量和护盾刷新两根条，没有护盾上限时直接隐藏护盾条
+func _refresh_health_bars() -> void:
+	var enemy_stats := get_stats()
+	if enemy_stats == null:
+		return
+
+	var body_ratio := 0.0
+	if enemy_stats.max_hp > 0.0:
+		body_ratio = enemy_stats.hp / enemy_stats.max_hp
+
+	var shield_ratio := 0.0
+	if enemy_stats.max_shield > 0.0:
+		shield_ratio = enemy_stats.shield / enemy_stats.max_shield
+
+	_body_bar.size.x = BAR_WIDTH * clampf(body_ratio, 0.0, 1.0)
+	_shield_bar.size.x = BAR_WIDTH * clampf(shield_ratio, 0.0, 1.0)
+	_shield_bar.visible = enemy_stats.max_shield > 0.0
 
 
 ## 敌人死亡时放音效，之后交给 Ship._on_death 销毁

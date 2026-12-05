@@ -4,6 +4,7 @@ extends RefCounted
 
 
 signal hp_changed(current: float, maximum: float)
+signal shield_changed(current: float, maximum: float)
 signal died(death_cause: DeathCause)
 
 ## 船的死亡方式
@@ -47,6 +48,7 @@ var shield: float = 0.0:
 			return
 
 		shield = clampf(v, 0.0, max_shield)
+		shield_changed.emit(shield, max_shield)
 
 var _is_dead := false
 
