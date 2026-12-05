@@ -26,6 +26,8 @@ var despawn_bounds: Rect2 = Rect2()
 var wave: EnemyWaveConfig
 ## 当前波次的行为，由 wave.behavior_script 创建；为空时同样走默认流程
 var wave_behavior: State
+## 当前波次可用的敌人配置，key 是 EnemyConfig.key
+var wave_enemy_configs: Dictionary = {}
 
 ## 本波还没生成的敌人数量
 var _remaining: int = 0
@@ -43,6 +45,7 @@ func start_wave(p_wave: EnemyWaveConfig = null) -> void:
 	clear_all()
 
 	wave = p_wave
+	_build_wave_config_dict(p_wave)
 	wave_behavior = _create_wave_behavior(wave)
 
 	if wave_behavior != null:
@@ -53,10 +56,19 @@ func start_wave(p_wave: EnemyWaveConfig = null) -> void:
 	_is_spawning = true
 
 
+## 按 key 取当前波次里的敌人配置，波次状态刷怪时用
+func get_wave_enemy_config(p_key: StringName) -> EnemyConfig:
+	var config := wave_enemy_configs.get(p_key) as EnemyConfig
+	if config == null:
+		push_error("当前波次没有 key 为 %s 的敌人配置" % p_key)
+	return config
+
+
 func clear_all() -> void:
 	_is_spawning = false
 	_remaining = 0
 	_alive = 0
+	wave_enemy_configs.clear()
 
 	if wave_behavior != null:
 		wave_behavior.on_exit()
@@ -135,6 +147,29 @@ func _check_wave_cleared() -> void:
 	if _is_spawning or _remaining > 0 or _alive > 0:
 		return
 	wave_cleared.emit()
+
+
+## 按每个敌人配置的 key 建当前波次的字典
+## 空 key 和重复 key 都会报警并跳过，避免波次状态拿到不确定的配置
+func _build_wave_config_dict(p_wave: EnemyWaveConfig) -> void:
+	wave_enemy_configs.clear()
+
+	if p_wave == null:
+		return
+
+	for config in p_wave.enemy_configs:
+		if config == null:
+			continue
+
+		if config.key == &"":
+			push_error("敌人配置没有填 key：%s" % config.resource_path)
+			continue
+
+		if wave_enemy_configs.has(config.key):
+			push_error("敌人配置 key 重复，已跳过：%s" % config.key)
+			continue
+
+		wave_enemy_configs[config.key] = config
 
 
 ## 按波次资源创建行为，原理同木筏与敌人
