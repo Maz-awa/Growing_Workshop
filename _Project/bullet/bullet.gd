@@ -118,7 +118,7 @@ func _on_hit(p_entity: Entity) -> void:
 		])
 		(p_entity as Ship).take_damage(damage)
 
-	AudioManager.play_sfx(&"xmanbox2")
+	AudioManager.play_sfx(&"xmanbox2", -12.0)
 	die()
 
 

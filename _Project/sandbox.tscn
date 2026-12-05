@@ -31,6 +31,7 @@ layer = 10
 texture = ExtResource("6_icon")
 
 [node name="CandidateBar" type="HBoxContainer" parent="UILayer" unique_id=878056286]
+metadata/_edit_use_anchors_ = true
 
 [node name="FadeLayer" type="CanvasLayer" parent="." unique_id=2064250083]
 layer = 100
