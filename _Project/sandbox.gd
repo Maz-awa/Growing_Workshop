@@ -9,6 +9,8 @@ signal candidate_selected(index: int)
 const TRANSITION_TIME: float = 1.2
 ## 随机池扫描目录，只放非核心的木筏配置
 const RAFT_CONFIG_DIR := "res://_Project/raft/rafts"
+## 波次配置扫描目录，只认 wave_数字 这种命名的文件
+const WAVE_CONFIG_DIR := "res://_Project/game/waves"
 ## 拼船预览用的木筏场景
 const PREVIEW_RAFT_SCENE := preload("res://_Project/raft/raft.tscn")
 ## 右侧候选条的高度
@@ -28,6 +30,8 @@ const CANDIDATE_BAR_HEIGHT: float = 100.0
 var phase_machine: GameStateMachine
 ## 从 RAFT_CONFIG_DIR 扫出来的全部木筏配置，拼船随机池从这里抽
 var raft_configs: Array[RaftConfig] = []
+## 从 WAVE_CONFIG_DIR 扫出来的波次配置，按文件名末尾数字升序
+var wave_configs: Array[EnemyWaveConfig] = []
 
 ## 拼船阶段的鼠标格子预览
 var preview_cell: Vector2i = Vector2i.ZERO
@@ -49,6 +53,7 @@ var _is_transitioning := false
 
 func _ready() -> void:
 	_load_raft_configs()
+	_load_wave_configs()
 	_update_ui_layout()
 
 	test_fire_button.toggled.connect(_on_test_fire_toggled)
@@ -317,6 +322,47 @@ func _scan_raft_configs(p_dir_path: String) -> void:
 		file_name = dir.get_next()
 
 	dir.list_dir_end()
+
+
+## 扫描 WAVE_CONFIG_DIR，只收 wave_数字.tres，并按末尾数字升序排好
+func _load_wave_configs() -> void:
+	wave_configs.clear()
+
+	var dir := DirAccess.open(WAVE_CONFIG_DIR)
+	if dir == null:
+		push_warning("打不开波次配置目录: %s" % WAVE_CONFIG_DIR)
+		return
+
+	# 编号 -> 配置，最后按编号排序再铺进数组
+	var ordered: Dictionary = {}
+
+	for file_name in dir.get_files():
+		if not file_name.ends_with(".tres"):
+			continue
+
+		# 只认 wave_数字 这种命名，其它文件一律忽略
+		var base_name := file_name.get_basename()
+		if not base_name.begins_with("wave_"):
+			continue
+
+		var number_text := base_name.substr(5)
+		if not number_text.is_valid_int():
+			continue
+
+		var config := load(WAVE_CONFIG_DIR.path_join(file_name)) as EnemyWaveConfig
+		if config == null:
+			push_warning("波次配置文件不是 EnemyWaveConfig：%s" % file_name)
+			continue
+
+		var number := int(number_text)
+		if ordered.has(number):
+			push_warning("波次编号重复，后者覆盖前者：wave_%d" % number)
+		ordered[number] = config
+
+	var numbers := ordered.keys()
+	numbers.sort()
+	for number in numbers:
+		wave_configs.append(ordered[number])
 
 
 func _on_candidate_button_pressed(p_index: int) -> void:
