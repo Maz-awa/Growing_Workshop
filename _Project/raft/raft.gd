@@ -188,8 +188,8 @@ func request_spawn(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_sprite: B
 		push_error("木筏 %s 找不到 BulletManager" % name)
 		return
 
-	# 这一格由父子弹消耗，子子弹继承扣完之后的剩余寿命
-	bullet_manager.spawn_bullet(p_cell, p_dir, p_data, p_sprite.step_count + 1, p_sprite, p_sprite.life_left - 1)
+	# 寿命在离开当前格时已经扣过，子子弹直接继承
+	bullet_manager.spawn_bullet(p_cell, p_dir, p_data, p_sprite.step_count + 1, p_sprite, p_sprite.life_left)
 
 
 ## 请求直接发射一颗真实子弹，用于「木筏把子弹变成实弹」这类特殊规则

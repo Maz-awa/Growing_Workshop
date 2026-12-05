@@ -200,7 +200,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `enum Phase { ENTERING, PROCESSING, STAYING, LEAVING }`
 - `enum DeathCause { LAUNCHED, BLOCKED, OCCUPIED, ABSORBED, EXHAUSTED, HANDOVER, CLEARED, ... }`
 - `var phase` / `var cell` / `var target_cell` / `var dir` / `var step_count` / `var life_left` / `var stay_frames_left` / `var current_raft` / `var is_passable` / `var bullet_data`
-- `life_left`：剩余寿命（格），每到达一个木筏中心减 1，归零就 `EXHAUSTED`；木筏状态可以给它续命
+- `life_left`：剩余寿命（格），每离开一格减 1；最后一格是带着 0 寿命走完、经过木筏计算后才判 `EXHAUSTED`；木筏状态可以给它续命
 - `var is_dying` / `var dying_frames_left`：死亡表现
 - `var pending_spawns: Array[Dictionary]`：木筏请求生成的下游子弹
 - `tick() -> Event`：前进一个物理帧

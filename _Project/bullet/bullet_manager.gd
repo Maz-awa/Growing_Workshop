@@ -158,6 +158,9 @@ func _tick_dying(sprite: BulletSprite) -> void:
 
 ## 走完半个格子，到达旧格与新格的交界处
 func _on_left_old_cell(sprite: BulletSprite) -> void:
+	# 离开当前格就消耗一格寿命，此时还没进下一个木筏
+	sprite.life_left -= 1
+
 	var new_cell := sprite.cell + Vector2i(Direction.dir_to_vec2(sprite.dir))
 	var new_raft := _get_raft_at(new_cell)
 
@@ -194,9 +197,8 @@ func _on_reached_center(sprite: BulletSprite) -> void:
 	var res := raft.on_bullet_reached_center(sprite.bullet_data, Direction.opposite(sprite.dir), sprite)
 	sprite.is_passable = res.is_passable
 
-	# 木筏处理完才扣寿命：木筏内部永远看不到寿命为零的子弹
-	sprite.life_left -= 1
-
+	# 寿命在「离开上一格」时已经扣过，这里只判生死
+	# 所以最后一格是带着 0 寿命走完、还经历了木筏计算才死
 	if sprite.life_left <= 0:
 		sprite.pending_spawns.clear()
 		_kill(sprite, BulletSprite.DeathCause.EXHAUSTED)
