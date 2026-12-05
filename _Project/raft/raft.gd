@@ -2,10 +2,17 @@ class_name Raft
 extends Sprite2D
 ## 木筏的基类
 
-const CELL_SIZE: float = 12.0
+const CELL_SIZE: float = 16.0
 const DEFAULT_CONFIG := preload("res://_Project/raft/configs/basic_raft_config.tres")
 ## 原型阶段的基础贴图，正式美术资源到位后替换
 const DEFAULT_TEXTURE := preload("res://_Project/Arts/icon.svg")
+## 默认表现状态脚本
+const DEFAULT_VISUAL_STATE_PATH := "res://_Project/raft/visual_states/default_visual_state.gd"
+
+## 端口通道的宽度占格子的比例
+const PORT_WIDTH_RATIO: float = 0.15
+## 箭头长度占格子的比例
+const ARROW_SIZE_RATIO: float = 0.3
 
 ## 木筏所使用的配置文件
 @export var config: RaftConfig
@@ -16,13 +23,21 @@ const DEFAULT_TEXTURE := preload("res://_Project/Arts/icon.svg")
 	set(value):
 		raft_rot = value
 		rotation = _rot_to_angle(value)
+## 表现状态脚本，为空时用占用闪烁那套
+@export var visual_state_script: Script
 
 ## 是否被子弹占用
 var is_occupied: bool = false
 ## 行为状态机，config 没配状态机脚本时为空
 var state_machine: RaftStateMachine
+## 表现状态，不经过状态机，直接持有
+var visual_state: RaftVisualState
 
 var _bullet_manager: BulletManager
+## 本地方向 -> 通道 Sprite2D
+var _port_sprites: Dictionary = {}
+## 中心覆盖层，z_index 高于子弹
+var _center_sprite: Sprite2D
 
 
 func _ready() -> void:
@@ -35,17 +50,78 @@ func _ready() -> void:
 
 	add_to_group(&"raft")
 
+	_rebuild_port_visuals()
+	_create_center_sprite()
+	_create_visual_state()
+
 	state_machine = _create_state_machine()
+
+	queue_redraw()
 
 
 func _physics_process(delta: float) -> void:
 	if state_machine != null:
 		state_machine.physics_update(delta)
 
+	if visual_state != null:
+		visual_state.physics_update(delta)
+
+	_on_physics_update(delta)
+
+
+## 子类加自己的每帧逻辑就覆写这里，不要覆写 _physics_process
+func _on_physics_update(_delta: float) -> void:
+	pass
+
+
+## 画单向端口上的箭头：只进或只出的端口才有，双向端口不画
+func _draw() -> void:
+	if config == null:
+		return
+
+	var in_mask := config.in_ports_mask
+	var out_mask := config.out_ports_mask
+	var both := in_mask & out_mask
+
+	for dir in Direction.mask_to_dirs(in_mask | out_mask):
+		if Direction.has(both, dir):
+			continue
+
+		var vec := Direction.dir_to_vec2(dir)
+		var tip := vec * CELL_SIZE * ARROW_SIZE_RATIO
+		var base := vec * CELL_SIZE * (ARROW_SIZE_RATIO * 0.55)
+		var side := Vector2(-vec.y, vec.x) * CELL_SIZE * (ARROW_SIZE_RATIO * 0.28)
+
+		var points: PackedVector2Array
+		if Direction.has(out_mask, dir):
+			points = PackedVector2Array([tip, base + side, base - side])
+		else:
+			points = PackedVector2Array([base + side, base - side, tip])
+
+		draw_colored_polygon(points, Color(1.0, 1.0, 1.0, 0.9))
+
+
+## 换配置后刷新贴图与端口表现，拼船预览会调
+func apply_config(p_config: RaftConfig) -> void:
+	config = p_config
+	_apply_texture()
+	_rebuild_port_visuals()
+	_refresh_center_sprite()
+	queue_redraw()
+
+
+## 中心覆盖层的亮度，由表现状态调
+func set_center_glow(p_value: float) -> void:
+	if _center_sprite == null:
+		return
+
+	_center_sprite.modulate = Color(p_value, p_value, p_value, 1.0)
+
 
 ## 返回世界方向下指定的 dir 是否有准入口
 func can_enter(world_dir: int) -> bool:
 	return Direction.has(_get_world_ports(config.in_ports_mask), world_dir)
+
 
 ## 返回世界方向下指定的 dir 是否有准出口
 func can_exit(world_dir: int) -> bool:
@@ -139,14 +215,7 @@ func _get_world_ports(ports_mask: int) -> int:
 
 ## 把朝向换成贴图旋转角度，UP 为 0
 func _rot_to_angle(p_rot: int) -> float:
-	match p_rot:
-		Direction.RIGHT:
-			return PI * 0.5
-		Direction.DOWN:
-			return PI
-		Direction.LEFT:
-			return PI * 1.5
-	return 0.0
+	return Direction.dir_to_angle(p_rot) - Direction.dir_to_angle(Direction.UP)
 
 
 ## 按「config 贴图 > 场景直配贴图 > 默认贴图」的优先级选贴图，并缩放到格子大小
@@ -163,6 +232,84 @@ func _apply_texture() -> void:
 	var longest := maxf(texture_size.x, texture_size.y)
 	if longest > 0.0:
 		scale = Vector2.ONE * (CELL_SIZE / longest)
+
+
+## 按 config 的端口重建通道 Sprite2D
+## 通道用和木筏一样的贴图拉伸成细条，方向按本地方向旋转
+func _rebuild_port_visuals() -> void:
+	for sprite in _port_sprites.values():
+		if is_instance_valid(sprite):
+			sprite.queue_free()
+	_port_sprites.clear()
+
+	if config == null:
+		return
+
+	var port_texture := config.texture if config.texture != null else DEFAULT_TEXTURE
+	if port_texture == null:
+		return
+
+	var texture_size := port_texture.get_size()
+	if texture_size.x <= 0.0 or texture_size.y <= 0.0:
+		return
+
+	var all_mask := config.in_ports_mask | config.out_ports_mask
+
+	for dir in Direction.mask_to_dirs(all_mask):
+		var sprite := Sprite2D.new()
+		sprite.texture = port_texture
+		sprite.rotation = _rot_to_angle(dir)
+		sprite.position = Direction.dir_to_vec2(dir) * CELL_SIZE * 0.25
+		sprite.scale = Vector2(
+			CELL_SIZE * 0.5 / texture_size.x,
+			CELL_SIZE * PORT_WIDTH_RATIO / texture_size.y
+		)
+
+		add_child(sprite)
+		_port_sprites[dir] = sprite
+
+
+## 创建盖在子弹之上的中心覆盖层
+func _create_center_sprite() -> void:
+	_center_sprite = Sprite2D.new()
+	_center_sprite.z_index = 10
+	add_child(_center_sprite)
+	_refresh_center_sprite()
+
+
+func _refresh_center_sprite() -> void:
+	if _center_sprite == null:
+		return
+
+	var center_texture := config.texture if config != null and config.texture != null else DEFAULT_TEXTURE
+	_center_sprite.texture = center_texture
+
+	if center_texture == null:
+		return
+
+	var texture_size := center_texture.get_size()
+	var longest := maxf(texture_size.x, texture_size.y)
+	if longest > 0.0:
+		_center_sprite.scale = Vector2.ONE * (CELL_SIZE / longest)
+
+
+## 建表现状态；没配脚本时用默认的占用闪烁
+func _create_visual_state() -> void:
+	var script := visual_state_script
+	if script == null:
+		script = load(DEFAULT_VISUAL_STATE_PATH) as Script
+
+	if script == null:
+		return
+
+	var state := script.new() as RaftVisualState
+	if state == null:
+		push_error("Raft.visual_state_script 不是 RaftVisualState 的子类")
+		return
+
+	state.raft = self
+	state.on_enter()
+	visual_state = state
 
 
 ## 按 config 创建行为状态机；没配状态机脚本时返回空，木筏只做基础端口路由

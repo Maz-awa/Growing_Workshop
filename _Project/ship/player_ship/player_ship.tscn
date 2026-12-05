@@ -36,6 +36,7 @@ faction = 1
 metadata/_custom_type_script = "uid://dfi8flwm7aqiq"
 
 [node name="BulletManager" type="Node2D" parent="." unique_id=712730065]
+z_index = 1
 unique_name_in_owner = true
 script = ExtResource("8_l671f")
 metadata/_custom_type_script = "uid://gy0mpu0t7tm1"

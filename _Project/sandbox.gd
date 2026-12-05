@@ -9,6 +9,8 @@ signal candidate_selected(index: int)
 const TRANSITION_TIME: float = 1.2
 ## 随机池扫描目录，只放非核心的木筏配置
 const RAFT_CONFIG_DIR := "res://_Project/raft/configs"
+## 拼船预览用的木筏场景
+const PREVIEW_RAFT_SCENE := preload("res://_Project/raft/raft.tscn")
 ## 右侧候选条的高度
 const CANDIDATE_BAR_HEIGHT: float = 100.0
 
@@ -30,9 +32,8 @@ var raft_configs: Array[RaftConfig] = []
 ## 拼船阶段的鼠标格子预览
 var preview_cell: Vector2i = Vector2i.ZERO
 var is_preview_visible: bool = false
-## 预览里要画的木筏贴图和朝向，由 build_state 通过 set_build_preview 写入
-var preview_texture: Texture2D
-var preview_rot: int = Direction.UP
+## 拼船预览用的木筏实例，和真实木筏共用同一套显示逻辑
+var preview_raft: Raft
 
 var _is_transitioning := false
 
@@ -68,21 +69,6 @@ func _draw() -> void:
 	var center := Vector2(preview_cell) * Raft.CELL_SIZE
 	var half := Raft.CELL_SIZE * 0.5
 	var rect := Rect2(center - Vector2(half, half), Vector2(Raft.CELL_SIZE, Raft.CELL_SIZE))
-
-	# 先把选中木筏的贴图按朝向画成半透明，再叠一个边框
-	if preview_texture != null:
-		var texture_size := preview_texture.get_size()
-		var longest := maxf(texture_size.x, texture_size.y)
-		var fit := Raft.CELL_SIZE / longest if longest > 0.0 else 1.0
-
-		draw_set_transform(center, _rot_to_angle(preview_rot), Vector2.ONE)
-		draw_texture_rect(
-			preview_texture,
-			Rect2(-texture_size * fit * 0.5, texture_size * fit),
-			false,
-			Color(1.0, 1.0, 1.0, 0.55)
-		)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	draw_rect(rect, Color(1.0, 1.0, 1.0, 0.15))
 	draw_rect(rect, Color(1.0, 1.0, 1.0, 0.8), false, 1.5)
@@ -162,16 +148,28 @@ func change_phase_with_transition(p_key: StringName) -> void:
 
 ## 更新拼船预览：格子、选中木筏、朝向
 ## UI 相关逻辑都收在 Sandbox 里，阶段状态只管调
+## 预览直接用实例化的木筏，和正式摆放共享贴图、通道、箭头那套显示逻辑
 func set_build_preview(p_cell: Vector2i, p_config: RaftConfig, p_rot: int) -> void:
 	preview_cell = p_cell
-	preview_rot = p_rot
 
 	if p_config == null:
-		preview_texture = null
-	elif p_config.texture != null:
-		preview_texture = p_config.texture
-	else:
-		preview_texture = Raft.DEFAULT_TEXTURE
+		if preview_raft != null:
+			preview_raft.visible = false
+		queue_redraw()
+		return
+
+	if preview_raft == null:
+		preview_raft = PREVIEW_RAFT_SCENE.instantiate() as Raft
+		preview_raft.set_physics_process(false)
+		preview_raft.modulate = Color(1.0, 1.0, 1.0, 0.5)
+		preview_raft.z_index = 5
+		add_child(preview_raft)
+
+	preview_raft.visible = true
+	preview_raft.apply_config(p_config)
+	preview_raft.cell = p_cell
+	preview_raft.position = Vector2(p_cell) * Raft.CELL_SIZE
+	preview_raft.raft_rot = p_rot
 
 	queue_redraw()
 
@@ -280,11 +278,6 @@ func _load_raft_configs() -> void:
 
 func _on_candidate_button_pressed(p_index: int) -> void:
 	candidate_selected.emit(p_index)
-
-
-## 朝向换成贴图旋转角度，UP 为 0
-func _rot_to_angle(p_rot: int) -> float:
-	return Direction.dir_to_angle(p_rot) - Direction.dir_to_angle(Direction.UP)
 
 
 func _create_phase_machine() -> GameStateMachine:

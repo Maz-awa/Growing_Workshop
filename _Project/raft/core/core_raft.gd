@@ -26,7 +26,7 @@ func _ready() -> void:
 	modulate = Color(1.0, 0.65, 0.45)
 
 
-func _physics_process(_delta: float) -> void:
+func _on_physics_update(_delta: float) -> void:
 	if not is_firing:
 		return
 
