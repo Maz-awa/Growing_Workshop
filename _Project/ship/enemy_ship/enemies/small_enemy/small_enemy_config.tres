@@ -8,5 +8,6 @@ script = ExtResource("1_cfg")
 max_hp = 2.0
 max_shield = 3.0
 key = &"small"
+scale = 0.6
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cele08cot6kyx"

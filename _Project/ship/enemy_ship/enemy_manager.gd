@@ -21,6 +21,9 @@ signal wave_cleared
 @export var spawn_x_range: float = 200.0
 ## 敌人子弹飞出这个矩形就销毁，由 Sandbox 注入
 var despawn_bounds: Rect2 = Rect2()
+## 游玩区矩形，不含右侧 UI，由 Sandbox 注入
+## spawn_one 时会塞进敌人的 extra_data，需要它的状态自己取
+var play_bounds: Rect2 = Rect2()
 
 ## 当前波次资源，为空时走下面的默认刷怪流程
 var wave: EnemyWaveConfig
@@ -103,6 +106,7 @@ func spawn_one(p_config: EnemyConfig = null) -> EnemyShip:
 		enemy.config = config
 	enemy.target_entity = target_entity
 	enemy.despawn_bounds = despawn_bounds
+	enemy.extra_data[&"play_bounds"] = play_bounds
 	enemy.position = Vector2(
 		randf_range(-spawn_x_range, spawn_x_range),
 		spawn_y

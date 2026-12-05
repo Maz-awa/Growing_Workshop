@@ -63,6 +63,7 @@ func _ready() -> void:
 	player_ship.move_bounds = get_play_bounds()
 	player_ship.bullet_manager.despawn_bounds = get_battle_view_bounds()
 	enemy_manager.despawn_bounds = get_battle_view_bounds()
+	enemy_manager.play_bounds = get_play_bounds()
 
 	phase_machine = _create_phase_machine()
 
