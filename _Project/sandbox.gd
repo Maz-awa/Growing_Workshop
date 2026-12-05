@@ -39,7 +39,7 @@ var _is_transitioning := false
 
 @onready var player_ship: PlayerShip = $PlayerShip
 @onready var raft_manager: RaftManager = $PlayerShip/RaftManager
-@onready var enemy_manager: EnemyManager = $EnemyManager
+@onready var enemy_manager: EnemyManager = %EnemyManager
 @onready var camera: Camera2D = $Camera2D
 @onready var fade_rect: ColorRect = $FadeLayer/FadeRect
 @onready var ui_sprite: Sprite2D = $UILayer/UISprite
