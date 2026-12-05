@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://5aphjsubccg1"]
 
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="1_w25tq"]
-[ext_resource type="Script" uid="uid://8fe8noulfho2" path="res://_Project/bullet/bullet_sprite.gd" id="2_vjc8m"]
+[ext_resource type="Script" uid="uid://8fe8noulfho2" path="res://_Project/bullet/sprite/bullet_sprite.gd" id="2_vjc8m"]
 
 [node name="BulletSprite" type="Sprite2D" unique_id=561222062]
 z_index = 1

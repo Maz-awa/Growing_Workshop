@@ -3,7 +3,7 @@ extends Ship
 ## 敌人的意思是不是哥们
 
 
-const BULLET_SCENE := preload("res://_Project/bullet/bullet.tscn")
+const BULLET_SCENE := preload("res://_Project/bullet/actual/bullet.tscn")
 
 ## 攻击目标
 @export var target_entity: Entity

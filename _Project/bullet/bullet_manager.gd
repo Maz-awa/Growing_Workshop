@@ -7,9 +7,9 @@ extends Node2D
 ## 子弹最多允许经过的木筏数
 const MAX_STEPS: int = 8
 ## 船内子弹的场景文件
-const BULLET_SPRITE_SCENE := preload("res://_Project/bullet/bullet_sprite.tscn")
+const BULLET_SPRITE_SCENE := preload("res://_Project/bullet/sprite/bullet_sprite.tscn")
 ## 真实子弹的场景文件
-const BULLET_SCENE = preload("res://_Project/bullet/bullet.tscn")
+const BULLET_SCENE = preload("res://_Project/bullet/actual/bullet.tscn")
 
 ## 世界层节点，用于挂载真实子弹或者别的船外的东西
 @export var world_node: Node2D

@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="BulletType" format=3 uid="uid://djldwodk3ml8p"]
 
-[ext_resource type="Script" uid="uid://bucxxbxxl567t" path="res://_Project/bullet/bullet_type.gd" id="1_type"]
+[ext_resource type="Script" uid="uid://bucxxbxxl567t" path="res://_Project/bullet/data/bullet_type.gd" id="1_type"]
 
 [resource]
 script = ExtResource("1_type")

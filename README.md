@@ -32,10 +32,12 @@ _Project/
   sandbox.tscn              游戏入口场景
   sandbox.gd                阶段机宿主 + 画面布局参数（游玩区、相机、过场）
   autoload/                 全局自动加载脚本（对象池、音效）
-  basic_classes/            Entity / State / StateMachine / Direction
-  bullet/                   子弹数据、伤害模型、船内表现、真实子弹、管理器
-    states/                 船外子弹的移动状态（straight）
-    bullet_types/           子弹类型资源（straight_type.tres）
+  basic_classes/            Entity / State / StateMachine / Direction / Damage
+  bullet/
+    actual/                 船外真实子弹（Bullet / 状态机 / states/）
+    sprite/                 船内子弹（BulletSprite / MoveState）
+    data/                   子弹数据与配置（BulletData / BulletBuff / BulletType / buffs / types）
+    bullet_manager.gd       船内子弹调度器
   raft/                     木筏、木筏配置、木筏管理器、木筏行为状态
     configs/                拼船随机池的候选配置
     core/                   核心木筏的配置（不再有独立场景）
@@ -343,6 +345,56 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - 启动时递归扫描 `res://_Project/Arts/sounds/`，**文件名去扩展名就是 key**（`destroy`、`lives`、`xjimix`…），重名时后者覆盖并报警
 - 当前接入的事件：木筏放下 `wow`、木筏拆下 `oh_yeah`、核心发射 `xjimix2`、子弹命中 `xmanbox2`、进入战斗 `xomajirimanbox`、本波清空 `xwashaimanbox`、玩家死亡 `lives`、敌人死亡 `laugh`（-6 dB）
 - 每个 key 一个独立 `AudioStreamPlayer`，`max_polyphony = 4`，不同音效之间不会互相抢占截断
+
+## 路径引用清单
+
+移动或重命名文件后照着这张表查漏。`.tscn` / `.tres` 里的 `ext_resource` 带 `uid="uid://..."` 的，改路径不改 uid 也能加载，但 uid 会在重导入时失效，**建议一起改**。
+
+### 代码里的硬编码路径
+
+| 位置 | 常量 | 路径 |
+|---|---|---|
+| `autoload/audio_manager.gd` | `SFX_ROOT` | `res://_Project/Arts/sounds` |
+| `bullet/bullet_manager.gd` | `BULLET_SPRITE_SCENE` | `res://_Project/bullet/sprite/bullet_sprite.tscn` |
+| `bullet/bullet_manager.gd` | `BULLET_SCENE` | `res://_Project/bullet/actual/bullet.tscn` |
+| `bullet/actual/bullet.gd` | `DEFAULT_BULLET_TYPE_PATH` | `res://_Project/bullet/data/bullet_types/straight_type.tres` |
+| `bullet/actual/bullet.gd` | `DEFAULT_STATE_MACHINE_PATH` | `res://_Project/bullet/actual/bullet_state_machine.gd` |
+| `ship/enemy_ship/enemy_ship.gd` | `BULLET_SCENE` | `res://_Project/bullet/actual/bullet.tscn` |
+| `raft/raft.gd` | `DEFAULT_CONFIG` | `res://_Project/raft/configs/basic_raft_config.tres` |
+| `raft/raft.gd` | `DEFAULT_TEXTURE` | `res://_Project/Arts/icon.svg` |
+| `raft/raft.gd` | `DEFAULT_VISUAL_STATE_PATH` | `res://_Project/raft/visual_states/default_visual_state.gd` |
+| `sandbox.gd` | `RAFT_CONFIG_DIR` | `res://_Project/raft/configs` |
+| `sandbox.gd` | `PREVIEW_RAFT_SCENE` | `res://_Project/raft/raft.tscn` |
+| `straight_chase_enemy/states/attack_state.gd` | `ATTACK_CONFIG` | `.../straight_chase_enemy/attack_config.tres` |
+| `straight_chase_enemy/states/straight_chase_state.gd` | `ATTACK_CONFIG` | 同上 |
+
+### 场景与资源引用
+
+| 文件 | 引用对象 |
+|---|---|
+| `Scenes/main.tscn` | `sandbox.tscn` |
+| `sandbox.tscn` | `sandbox.gd` / `player_ship.tscn` / `enemy_ship.tscn` / `enemy_manager.gd` / `enemy_config.tres` / `Arts/icon.svg` |
+| `ship/player_ship/player_ship.tscn` | `player_ship.gd` / `bullet/bullet_manager.gd` / `raft/raft_manager.gd` / `raft/raft_placement.gd` / `raft/raft.tscn` / `raft/core/core_config.tres` / `raft/configs/split_raft_config.tres` |
+| `ship/enemy_ship/enemy_ship.tscn` | `enemy_ship.gd` / `enemy_config.tres` / `Arts/icon.svg` |
+| `raft/raft.tscn` | `raft.gd` / `raft_arrow_overlay.gd` |
+| `bullet/actual/bullet.tscn` | `actual/bullet.gd` / `Arts/icon.svg` |
+| `bullet/sprite/bullet_sprite.tscn` | `sprite/bullet_sprite.gd` / `Arts/icon.svg` |
+| `bullet/data/bullet_types/*.tres` | `data/bullet_type.gd` / `actual/bullet_state_machine.gd` |
+| `bullet/data/bullet_buffs/*.tres` | `data/bullet_buff.gd` |
+| `raft/configs/*.tres` | `raft/raft_config.gd` / `bullet/data/bullet_buff.gd` / `bullet/data/bullet_types/homing_type.tres`（只有追踪那块） |
+| `raft/core/core_config.tres` | `raft/raft_config.gd` / `bullet/data/bullet_buff.gd` |
+| `ship/enemy_ship/enemy_config.tres` | `enemy_config.gd` / `straight_chase_enemy/state_machine.gd` |
+| `ship/enemy_ship/enemy_bullet_data.tres` | `bullet/data/bullet_data.gd` |
+| `ship/enemy_ship/straight_chase_enemy/attack_config.tres` | `enemy_attack_config.gd` / `enemy_bullet_data.tres` |
+
+### 项目配置
+
+| 位置 | 值 |
+|---|---|
+| `project.godot` → `run/main_scene` | `uid://bca5ghctvddee`（`Scenes/main.tscn`） |
+| `project.godot` → `config/icon` | `res://_Project/Arts/icon.svg` |
+| `project.godot` → `[autoload] PoolManager` | `*res://_Project/autoload/pool_manager.gd` |
+| `project.godot` → `[autoload] AudioManager` | `*res://_Project/autoload/audio_manager.gd` |
 
 ## 约定
 

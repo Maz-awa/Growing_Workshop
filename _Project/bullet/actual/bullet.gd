@@ -4,9 +4,9 @@ extends Entity
 ## 命中判定走形状扫掠，不用 area_entered 信号，避免高速穿过目标
 ## 移动方式由 BulletType 指定的状态机决定；没配状态机时退回内置直线
 
-const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/bullet_types/straight_type.tres"
+const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/data/bullet_types/straight_type.tres"
 ## 子弹类型没配状态机脚本时用的默认状态机
-const DEFAULT_STATE_MACHINE_PATH := "res://_Project/bullet/bullet_state_machine.gd"
+const DEFAULT_STATE_MACHINE_PATH := "res://_Project/bullet/actual/bullet_state_machine.gd"
 
 var data: BulletData = BulletData.new()	# new 一个测试下
 ## 弧度制的飞行角度
