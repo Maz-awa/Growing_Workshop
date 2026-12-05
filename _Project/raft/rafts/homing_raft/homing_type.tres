@@ -1,10 +1,11 @@
 [gd_resource type="Resource" script_class="BulletType" format=3 uid="uid://dxilyeo4ka31i"]
 
 [ext_resource type="Script" uid="uid://bucxxbxxl567t" path="res://_Project/bullet/data/bullet_type.gd" id="1_type"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/homing_raft/homing_state_machine.gd" id="2_sm"]
 
 [resource]
 script = ExtResource("1_type")
-initial_state_key = &"homing"
+behavior_script = ExtResource("2_sm")
 shield_mult = 0.5
 body_mult = 0.5
 energy_mult = 0.5

@@ -31,9 +31,7 @@ extends Resource
 @export var center_texture: Texture2D
 ## 停留状态的表现脚本，为空时用默认的占用闪烁
 @export var visual_state_script: Script
-## 行为状态机脚本，为空表示只做基础端口路由
-@export var state_machine_script: Script
-## 行为状态目录，空表示用状态机脚本同级的 states/
-@export var states_dir_path: String
-## 行为初始状态 key
-@export var initial_state_key: StringName = &"normal"
+## 行为脚本，State 子类（状态机或单个状态）；为空表示只做基础端口路由
+@export var behavior_script: Script
+## behavior_script 是状态机时，要注册的子状态脚本；为空则用状态机内部的默认
+@export var state_scripts: Array[Script] = []

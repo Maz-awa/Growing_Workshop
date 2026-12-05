@@ -6,7 +6,7 @@ extends Sprite2D
 signal core_fired(dir: int)
 
 const CELL_SIZE: float = 16.0
-const DEFAULT_CONFIG := preload("res://_Project/raft/configs/basic_raft_config.tres")
+const DEFAULT_CONFIG := preload("res://_Project/raft/rafts/basic_raft/basic_raft_config.tres")
 ## 原型阶段的基础贴图，正式美术资源到位后替换
 const DEFAULT_TEXTURE := preload("res://_Project/Arts/icon.svg")
 ## 默认表现状态脚本
@@ -36,8 +36,8 @@ const ARROW_SIZE_RATIO: float = 0.3
 var is_occupied: bool = false
 ## 是否允许发射，只对 is_core 的配置有效
 var is_firing: bool = true
-## 行为状态机，config 没配状态机脚本时为空
-var state_machine: RaftStateMachine
+## 行为，State 子类（状态机或单个状态），config 没配时为空
+var behavior: State
 ## 表现状态，不经过状态机，直接持有
 var visual_state: RaftVisualState
 
@@ -78,14 +78,14 @@ func _ready() -> void:
 	_refresh_center_sprite()
 	_create_visual_state()
 
-	state_machine = _create_state_machine()
+	behavior = _create_behavior()
 
 	refresh_visuals()
 
 
 func _physics_process(delta: float) -> void:
-	if state_machine != null:
-		state_machine.physics_update(delta)
+	if behavior != null:
+		behavior.physics_update(delta)
 
 	if visual_state != null:
 		visual_state.physics_update(delta)
@@ -155,10 +155,9 @@ func _handle_bullet(data: BulletData, in_dir: int, p_sprite: BulletSprite) -> Bu
 
 	_apply_bullet_config(data, res)
 
-	if state_machine != null:
-		var current_state := state_machine.get_current_state() as RaftState
-		if current_state != null:
-			current_state.handle_bullet(data, res, in_dir, p_sprite)
+	var current_state := _current_state()
+	if current_state != null:
+		current_state.handle_bullet(data, res, in_dir, p_sprite)
 
 	# 状态没有消费这颗子弹时，按默认出口交给下一颗
 	if res.is_passable:
@@ -338,29 +337,36 @@ func _create_visual_state() -> void:
 	visual_state = state
 
 
-## 按 config 创建行为状态机；没配状态机脚本时返回空，木筏只做基础端口路由
-func _create_state_machine() -> RaftStateMachine:
-	if config == null or config.state_machine_script == null:
+## 按 config 创建行为（状态机或单个状态）；没配时返回空，木筏只做基础端口路由
+func _create_behavior() -> State:
+	if config == null or config.behavior_script == null:
 		return null
 
-	var machine := config.state_machine_script.new() as RaftStateMachine
-	if machine == null:
-		push_error("RaftConfig.state_machine_script 不是 RaftStateMachine 的子类")
+	var behavior := config.behavior_script.new() as State
+	if behavior == null:
+		push_error("RaftConfig.behavior_script 不是 State 子类")
 		return null
 
-	machine.raft = self
-	machine.initial_state_key = config.initial_state_key
+	# 注入木筏引用
+	if behavior is RaftStateMachine:
+		(behavior as RaftStateMachine).raft = self
+	elif behavior is RaftState:
+		(behavior as RaftState).raft = self
 
-	if config.states_dir_path != "":
-		machine.states_dir_path = config.states_dir_path
+	# 状态机要注册子状态
+	if behavior is StateMachine:
+		(behavior as StateMachine).state_scripts = config.state_scripts
 
-	machine.register_states_from_dir()
-	machine.on_enter()
+	behavior.on_enter()
 
-	if machine.initial_state_key != &"":
-		machine.change_state_by_key(machine.initial_state_key)
+	return behavior
 
-	return machine
+
+## 取当前行为里的 RaftState：状态机取当前子状态，单个状态就是它自己
+func _current_state() -> RaftState:
+	if behavior is StateMachine:
+		return (behavior as StateMachine).get_current_state() as RaftState
+	return behavior as RaftState
 
 
 ## 懒加载子弹管理器，避免在 _ready 阶段依赖节点顺序

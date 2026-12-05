@@ -8,7 +8,7 @@ signal candidate_selected(index: int)
 ## 黑屏过场的单程时长，秒
 const TRANSITION_TIME: float = 1.2
 ## 随机池扫描目录，只放非核心的木筏配置
-const RAFT_CONFIG_DIR := "res://_Project/raft/configs"
+const RAFT_CONFIG_DIR := "res://_Project/raft/rafts"
 ## 拼船预览用的木筏场景
 const PREVIEW_RAFT_SCENE := preload("res://_Project/raft/raft.tscn")
 ## 右侧候选条的高度
@@ -267,22 +267,34 @@ func _update_ui_layout() -> void:
 	candidate_bar.size = Vector2(maxf(ui_width - 24.0, 0.0), CANDIDATE_BAR_HEIGHT)
 
 
-## 扫描 RAFT_CONFIG_DIR 收集所有木筏配置
+## 递归扫描 RAFT_CONFIG_DIR，收集所有非核心的木筏配置进随机池
 func _load_raft_configs() -> void:
 	raft_configs.clear()
+	_scan_raft_configs(RAFT_CONFIG_DIR)
 
-	var dir := DirAccess.open(RAFT_CONFIG_DIR)
+
+## 递归扫目录，加载 RaftConfig，排除 is_core 的核心木筏
+func _scan_raft_configs(p_dir_path: String) -> void:
+	var dir := DirAccess.open(p_dir_path)
 	if dir == null:
-		push_warning("打不开木筏配置目录: %s" % RAFT_CONFIG_DIR)
+		push_warning("打不开木筏配置目录: %s" % p_dir_path)
 		return
 
-	for file_name in dir.get_files():
-		if not file_name.ends_with(".tres"):
-			continue
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
 
-		var config := load(RAFT_CONFIG_DIR.path_join(file_name)) as RaftConfig
-		if config != null:
-			raft_configs.append(config)
+	while file_name != "":
+		if dir.current_is_dir():
+			if not file_name.begins_with("."):
+				_scan_raft_configs(p_dir_path.path_join(file_name))
+		elif file_name.ends_with(".tres"):
+			var config := load(p_dir_path.path_join(file_name)) as RaftConfig
+			if config != null and not config.is_core:
+				raft_configs.append(config)
+
+		file_name = dir.get_next()
+
+	dir.list_dir_end()
 
 
 func _on_candidate_button_pressed(p_index: int) -> void:

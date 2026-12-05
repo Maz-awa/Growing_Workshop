@@ -11,7 +11,7 @@ const BULLET_SCENE := preload("res://_Project/bullet/actual/bullet.tscn")
 @export var config: EnemyConfig
 
 var target_position: Vector2
-var state_machine: EnemyStateMachine
+var behavior: State
 ## 自己发射的子弹飞出这个矩形就销毁，由 EnemyManager 注入
 var despawn_bounds: Rect2 = Rect2()
 
@@ -23,13 +23,13 @@ var despawn_bounds: Rect2 = Rect2()
 func _physics_process(delta: float) -> void:
 	target_position = get_target_position()
 
-	if state_machine != null:
-		state_machine.physics_update(delta)
+	if behavior != null:
+		behavior.physics_update(delta)
 
 
 ## 船创建完成后的初始化，Ship._ready 会先建好 stats 再走到这里
 func _on_ready() -> void:
-	state_machine = _create_state_machine()
+	behavior = _create_behavior()
 
 
 ## 敌人死亡时放音效，之后交给 Ship._on_death 销毁
@@ -71,31 +71,32 @@ func get_target_position() -> Vector2:
 	return target_entity.get_aim_position()
 
 
-func _create_state_machine() -> EnemyStateMachine:
+func _create_behavior() -> State:
 	if config == null:
 		push_error("EnemyShip 没有配置 EnemyConfig")
 		return null
-	if config.state_machine_script == null:
-		push_error("EnemyConfig 没有配置 state_machine_script")
+	if config.behavior_script == null:
+		push_error("EnemyConfig 没有配置 behavior_script")
 		return null
 
-	var machine := config.state_machine_script.new() as EnemyStateMachine
-	if machine == null:
-		push_error("EnemyConfig.state_machine_script 不是 EnemyStateMachine 的子类")
+	var behavior := config.behavior_script.new() as State
+	if behavior == null:
+		push_error("EnemyConfig.behavior_script 不是 State 子类")
 		return null
 
-	machine.enemy_ship = self
-	# 空字符串表示沿用状态机的默认路径，不能直接赋空值覆盖掉
-	if config.states_dir_path != "":
-		machine.states_dir_path = config.states_dir_path
+	# 注入敌人引用
+	if behavior is EnemyStateMachine:
+		(behavior as EnemyStateMachine).enemy_ship = self
+	elif behavior is EnemyState:
+		(behavior as EnemyState).enemy_ship = self
 
-	machine.register_states_from_dir()
-	machine.on_enter()
+	# 状态机要注册子状态
+	if behavior is StateMachine:
+		(behavior as StateMachine).state_scripts = config.state_scripts
 
-	if machine.initial_state_key != &"":
-		machine.change_state_by_key(machine.initial_state_key)
+	behavior.on_enter()
 
-	return machine
+	return behavior
 
 
 func _create_stats() -> EnemyStats:

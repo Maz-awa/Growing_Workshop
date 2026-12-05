@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="BulletType" format=3 uid="uid://djldwodk3ml8p"]
 
 [ext_resource type="Script" uid="uid://bucxxbxxl567t" path="res://_Project/bullet/data/bullet_type.gd" id="1_type"]
+[ext_resource type="Script" path="res://_Project/bullet/actual/basic_bullet_state_machine.gd" id="2_sm"]
 
 [resource]
 script = ExtResource("1_type")
+behavior_script = ExtResource("2_sm")

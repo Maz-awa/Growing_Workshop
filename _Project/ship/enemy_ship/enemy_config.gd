@@ -4,5 +4,7 @@ extends Resource
 @export var max_hp: float = 5.0
 @export var move_speed: float = 60.0
 
-@export var state_machine_script: Script
-@export var states_dir_path: String
+## 行为脚本，State 子类（状态机或单个状态）
+@export var behavior_script: Script
+## behavior_script 是状态机时，要注册的子状态脚本；为空则用状态机内部的默认
+@export var state_scripts: Array[Script] = []

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/bullet/data/bullet_buff.gd" id="1_4kehw"]
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/raft_config.gd" id="2_bhca0"]
-[ext_resource type="Script" uid="uid://bnqt4e7psdumn" path="res://_Project/raft/raft_state_machine.gd" id="3_sm"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/split_raft/split_state_machine.gd" id="3_sm"]
 
 [resource]
 script = ExtResource("2_bhca0")
@@ -10,6 +10,5 @@ display_name = "分裂"
 out_ports_mask = 10
 default_out_dir = 2
 stay_time = 0.25
-state_machine_script = ExtResource("3_sm")
-initial_state_key = &"split"
+behavior_script = ExtResource("3_sm")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

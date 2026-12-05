@@ -12,6 +12,10 @@ var allowed_state_script: Script
 var states_dir_path: String = "states"
 ## 默认进入状态的 key 值名称
 var initial_state_key: StringName = &""
+## 外部配置的子状态脚本，非空时优先于 default_state_scripts
+var state_scripts: Array[Script] = []
+## 子类在 _init 里填的默认子状态脚本
+var default_state_scripts: Array[Script] = []
 
 var _current: State
 ## 状态注册表：key -> State 实例
@@ -24,8 +28,15 @@ var _scanned_script_paths: Dictionary = {}
 
 func on_enter() -> void:
 	super()
+
+	_register_state_scripts()
+
 	if _current != null:
 		_current.on_enter()
+		return
+
+	if initial_state_key != &"":
+		change_state_by_key(initial_state_key)
 
 
 func on_exit() -> void:
@@ -116,6 +127,26 @@ func register_state(state_key: StringName, state: State) -> void:
 	_state_registry[StringName(state_key)] = state
 
 
+## 从一个状态脚本实例化并注册，key 用脚本自己声明的 state_name
+func register_state_from_script(p_script: Script) -> void:
+	if p_script == null:
+		return
+
+	var state := p_script.new() as State
+	if state == null:
+		push_error("状态脚本不是 State 子类：%s" % p_script.resource_path)
+		return
+
+	if state.state_name == &"":
+		push_error("状态脚本没有声明 state_name：%s" % p_script.resource_path)
+		return
+
+	if _state_registry.has(state.state_name):
+		return
+
+	register_state(state.state_name, state)
+
+
 ## 遍历 states_dir_path 下的脚本并自动注册
 ## 必须显式调用：状态的宿主依赖就位之后、首次切换之前
 ## 不放进 _init，因为那时宿主和 states_dir_path 都还没就位
@@ -149,6 +180,17 @@ func restart_state() -> void:
 
 
 # ---- private 方法 ----
+
+## 把外部配置的子状态脚本（或子类默认的）注册进表
+## 外部 state_scripts 非空时优先，否则用 default_state_scripts
+func _register_state_scripts() -> void:
+	var scripts := state_scripts
+	if scripts.is_empty():
+		scripts = default_state_scripts
+
+	for script in scripts:
+		register_state_from_script(script)
+
 
 ## 状态注册时的依赖注入钩子
 ## 基类不假设状态一定需要宿主；哪套状态体系要传什么，就由那套的基类覆写

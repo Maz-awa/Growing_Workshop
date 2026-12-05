@@ -4,7 +4,7 @@ extends Entity
 ## 命中判定走形状扫掠，不用 area_entered 信号，避免高速穿过目标
 ## 移动方式由 BulletType 指定的状态机决定；没配状态机时退回内置直线
 
-const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/data/bullet_types/straight_type.tres"
+const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/basic_types/basic_bullet_type.tres"
 ## 子弹类型没配状态机脚本时用的默认状态机
 const DEFAULT_STATE_MACHINE_PATH := "res://_Project/bullet/actual/bullet_state_machine.gd"
 
@@ -12,8 +12,8 @@ var data: BulletData = BulletData.new()	# new 一个测试下
 ## 弧度制的飞行角度
 ## 虽然但是我是文盲搞不懂弧度，后面所有涉及到弧度的东西大概率都是 ai 帮忙搞的
 var angle: float = -PI / 2.0
-## 移动状态机，为空时走内置的 move_straight
-var state_machine: BulletStateMachine
+## 移动行为，State 子类（状态机或单个状态）；为空时走内置 move_straight
+var behavior: State
 ## 飞出这个矩形就销毁，由 BulletManager 注入
 var despawn_bounds: Rect2 = Rect2()
 
@@ -32,7 +32,7 @@ func _on_ready() -> void:
 	if data.bullet_type == null:
 		data.bullet_type = load(DEFAULT_BULLET_TYPE_PATH) as BulletType
 
-	state_machine = _create_state_machine()
+	behavior = _create_behavior()
 
 
 func _physics_process(delta: float) -> void:
@@ -41,8 +41,8 @@ func _physics_process(delta: float) -> void:
 		die()
 		return
 
-	if state_machine != null:
-		state_machine.physics_update(delta)
+	if behavior != null:
+		behavior.physics_update(delta)
 		return
 
 	move_straight(delta)
@@ -135,36 +135,36 @@ func die() -> void:
 	queue_free()
 
 
-## 按子弹类型建移动状态机
-## 类型没配状态机脚本时用默认的 bullet_state_machine，再把 initial_state_key 交给它
-## 只有连默认状态机都拿不到时，才退回内置直线
-func _create_state_machine() -> BulletStateMachine:
+## 按子弹类型建移动行为（状态机或单个状态）
+## 类型没配 behavior_script 时用默认的 bullet_state_machine
+## 只有连默认都拿不到时，才退回内置直线
+func _create_behavior() -> State:
 	var bullet_type := data.bullet_type
 	if bullet_type == null:
 		return null
 
-	var script := bullet_type.state_machine_script
+	var script := bullet_type.behavior_script
 	if script == null:
 		script = load(DEFAULT_STATE_MACHINE_PATH) as Script
 
 	if script == null:
 		return null
 
-	var machine := script.new() as BulletStateMachine
-	if machine == null:
-		push_error("BulletType.state_machine_script 不是 BulletStateMachine 的子类")
+	var behavior := script.new() as State
+	if behavior == null:
+		push_error("BulletType.behavior_script 不是 State 子类")
 		return null
 
-	machine.bullet = self
-	machine.initial_state_key = bullet_type.initial_state_key
+	# 注入子弹引用
+	if behavior is BulletStateMachine:
+		(behavior as BulletStateMachine).bullet = self
+	elif behavior is BulletState:
+		(behavior as BulletState).bullet = self
 
-	if bullet_type.states_dir_path != "":
-		machine.states_dir_path = bullet_type.states_dir_path
+	# 状态机要注册子状态
+	if behavior is StateMachine:
+		(behavior as StateMachine).state_scripts = bullet_type.state_scripts
 
-	machine.register_states_from_dir()
-	machine.on_enter()
+	behavior.on_enter()
 
-	if machine.initial_state_key != &"":
-		machine.change_state_by_key(machine.initial_state_key)
-
-	return machine
+	return behavior

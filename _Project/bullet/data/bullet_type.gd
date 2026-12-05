@@ -5,9 +5,7 @@ extends BulletBuff
 ## 是唯一能改变子弹行为（移动方式）的 buff
 
 
-## 移动状态机脚本，为空时子弹退回内置直线移动
-@export var state_machine_script: Script
-## 状态目录，空表示用状态机脚本同级的 states/
-@export var states_dir_path: String
-## 初始状态 key
-@export var initial_state_key: StringName = &"straight"
+## 移动行为脚本，State 子类（状态机或单个状态）；为空时用默认直线
+@export var behavior_script: Script
+## behavior_script 是状态机时，要注册的子状态脚本；为空则用状态机内部的默认
+@export var state_scripts: Array[Script] = []

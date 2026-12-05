@@ -4,9 +4,9 @@
 [ext_resource type="Script" uid="uid://gy0mpu0t7tm1" path="res://_Project/bullet/bullet_manager.gd" id="8_l671f"]
 [ext_resource type="Script" uid="uid://nfiu68a5djxs" path="res://_Project/raft/raft_manager.gd" id="9_raftmgr"]
 [ext_resource type="PackedScene" path="res://_Project/raft/raft.tscn" id="10_raftscene"]
-[ext_resource type="Resource" path="res://_Project/raft/core/core_config.tres" id="11_corecfg"]
+[ext_resource type="Resource" path="res://_Project/raft/rafts/core_raft/core_config.tres" id="11_corecfg"]
 [ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/raft_placement.gd" id="12_placement"]
-[ext_resource type="Resource" uid="uid://dv7lipsdry1yq" path="res://_Project/raft/configs/split_raft_config.tres" id="13_splitcfg"]
+[ext_resource type="Resource" uid="uid://dv7lipsdry1yq" path="res://_Project/raft/rafts/split_raft/split_raft_config.tres" id="13_splitcfg"]
 
 [sub_resource type="Resource" id="RaftPlacement_core"]
 script = ExtResource("12_placement")
