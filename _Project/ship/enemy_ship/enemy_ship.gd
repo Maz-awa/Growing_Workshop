@@ -32,6 +32,12 @@ func _on_ready() -> void:
 	state_machine = _create_state_machine()
 
 
+## 敌人死亡时放音效，之后交给 Ship._on_death 销毁
+func _on_death(_death_cause) -> void:
+	AudioManager.play_sfx(&"laugh", -6.0)
+	super(_death_cause)
+
+
 ## 朝目标位置发射一颗子弹
 func fire_at(p_target_position: Vector2) -> void:
 	var enemy_stats := get_stats()
