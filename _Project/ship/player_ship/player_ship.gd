@@ -6,6 +6,10 @@ extends Ship
 @export var move_speed: float = 200.0
 ## 低速模式的倍率
 @export var slow_ratio: float = 0.4
+## 本体血量上限
+@export var max_hp: float = 10.0
+## 护盾上限，开局满盾
+@export var max_shield: float = 15.0
 ## 移动范围，由 Sandbox 在初始化时按游玩区比例注入
 var move_bounds: Rect2 = Rect2(-151.0, -476.0, 643.0, 552.0)
 
@@ -26,6 +30,16 @@ func _on_ready() -> void:
 
 	raft_manager.build_initial_layout()
 	bullet_manager.raft_manager = raft_manager
+
+
+## 数值从 @export 灌进 stats，Ship._ready 在创建时就调用
+func _create_stats() -> ShipStats:
+	var ship_stats := ShipStats.new()
+	ship_stats.max_hp = max_hp
+	ship_stats.hp = max_hp
+	ship_stats.max_shield = max_shield
+	ship_stats.shield = max_shield
+	return ship_stats
 
 
 func _physics_process(delta: float) -> void:
