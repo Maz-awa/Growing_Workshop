@@ -32,6 +32,9 @@ func _on_ready() -> void:
 	if data.bullet_type == null:
 		data.bullet_type = load(DEFAULT_BULLET_TYPE_PATH) as BulletType
 
+	# 渲染颜色由类型决定，先用 modulate 占位
+	modulate = data.bullet_type.modulate
+
 	behavior = _create_behavior()
 
 

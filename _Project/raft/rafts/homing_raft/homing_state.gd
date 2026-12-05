@@ -6,7 +6,7 @@ extends BulletState
 ## 追踪范围半径
 const DETECT_RADIUS: float = 160.0
 ## 默认转向速度（弧度/秒）
-const DEFAULT_TURN_RATE: float = 5.0
+const DEFAULT_TURN_RATE: float = 10.0
 
 ## 追踪范围检测器，进入状态时创建，离开时销毁
 var _detect_area: Area2D

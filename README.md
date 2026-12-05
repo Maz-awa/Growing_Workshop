@@ -169,6 +169,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 **`BulletType extends BulletBuff`** — 子弹类型，唯一能改变行为的 buff
 
 - `behavior_script: Script`（State 子类，状态机或单个状态）/ `state_scripts: Array[Script]`
+- `modulate: Color`：子弹渲染颜色，先用 `modulate` 占位，以后可换材质或着色器
 
 **`BulletData extends Resource`** — 一颗子弹的数据
 

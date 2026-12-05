@@ -9,3 +9,5 @@ extends BulletBuff
 @export var behavior_script: Script
 ## behavior_script 是状态机时，要注册的子状态脚本；为空则用状态机内部的默认
 @export var state_scripts: Array[Script] = []
+## 子弹渲染颜色，先用 modulate 占位，以后可以换成材质或着色器
+@export var modulate: Color = Color.WHITE
