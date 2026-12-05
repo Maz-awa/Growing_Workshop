@@ -16,4 +16,5 @@ scale = Vector2(0.08, 0.08)
 texture = ExtResource("2_1t0nm")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1521461512]
+z_index = 114514
 shape = SubResource("CircleShape2D_e7ys4")

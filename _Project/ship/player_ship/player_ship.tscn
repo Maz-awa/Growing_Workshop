@@ -36,6 +36,7 @@ initial_layout = Array[ExtResource("12_placement")]([SubResource("RaftPlacement_
 metadata/_custom_type_script = "uid://nfiu68a5djxs"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=211200047]
+z_index = 114514
 shape = SubResource("CircleShape2D_fwa1v")
 
 [node name="HitPoint" type="Sprite2D" parent="." unique_id=88960618]
