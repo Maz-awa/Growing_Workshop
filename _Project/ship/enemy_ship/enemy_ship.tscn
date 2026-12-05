@@ -8,6 +8,7 @@
 radius = 24.0
 
 [node name="EnemyShip" type="Area2D" unique_id=1677583489]
+z_index = 10
 script = ExtResource("1_mgh7s")
 config = ExtResource("3_config")
 faction = 2
