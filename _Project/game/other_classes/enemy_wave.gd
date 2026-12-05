@@ -1,20 +1,8 @@
 class_name EnemyWave
 extends Resource
 ## 一波敌人的配置
-## 具体怎么刷由 behavior_script 决定，原理和木筏、敌人一致：
-## 可以是一个状态机，也可以是一个状态，编写者自己决定
-
-
-## 这一波的敌人模板
-@export var enemy_config: EnemyConfig
-## 这一波生成多少只
-@export var enemy_count: int = 5
-## 两只之间隔多少物理帧
-@export var spawn_interval_frames: int = 60
-## 从哪条横线上生成
-@export var spawn_y: float = -280.0
-## 横向随机范围
-@export var spawn_x_range: float = 200.0
+## 只描述「这一波由谁来驱动」，具体刷什么、刷几只、从哪刷、什么时候算结束
+## 全部由行为脚本内部的状态自己决定和计算，这里不再持有任何具体数值
 
 
 ## 行为脚本，State 子类（状态机或单个状态）；为空时走 EnemyManager 的默认刷怪流程

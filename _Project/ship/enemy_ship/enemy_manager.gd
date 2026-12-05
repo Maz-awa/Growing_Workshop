@@ -75,7 +75,7 @@ func get_alive_count() -> int:
 
 
 ## 立刻生成一只敌人，不参与波次计数以外的逻辑
-## 有当前波次时，敌人配置和生成位置都从波次资源里读
+## 生成用的数值全在管理器自己的字段上；波次状态如果要别的配置，自己调 spawn_one 前后处理
 func spawn_one() -> EnemyShip:
 	if enemy_scene == null:
 		push_error("EnemyManager 没有配置 enemy_scene")
@@ -86,22 +86,13 @@ func spawn_one() -> EnemyShip:
 		push_error("EnemyManager.enemy_scene 不是 EnemyShip 场景")
 		return null
 
-	var config := enemy_config
-	var spawn_y_value := spawn_y
-	var spawn_range := spawn_x_range
-
-	if wave != null:
-		config = wave.enemy_config
-		spawn_y_value = wave.spawn_y
-		spawn_range = wave.spawn_x_range
-
-	if config != null:
-		enemy.config = config
+	if enemy_config != null:
+		enemy.config = enemy_config
 	enemy.target_entity = target_entity
 	enemy.despawn_bounds = despawn_bounds
 	enemy.position = Vector2(
-		randf_range(-spawn_range, spawn_range),
-		spawn_y_value
+		randf_range(-spawn_x_range, spawn_x_range),
+		spawn_y
 	)
 
 	add_child(enemy)
