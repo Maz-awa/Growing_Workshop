@@ -6,6 +6,8 @@ extends Sprite2D
 
 ## 死亡表现持续帧数
 const DEATH_FRAMES: int = 6
+## 舱内子弹的默认初始寿命（格），由 BulletManager.initial_life 覆盖
+const DEFAULT_LIFE: int = 16
 
 ## tick 的返回值，由 manager 消费
 enum Event {
@@ -46,6 +48,8 @@ var target_cell: Vector2i = Vector2i.ZERO
 var dir: int = Direction.UP
 ## 已经走过的格数
 var step_count: int = 0
+## 剩余寿命（格），每到达一个木筏中心减 1，归零就力尽
+var life_left: int = DEFAULT_LIFE
 ## 停留剩余帧数
 var stay_frames_left: int = 0
 ## 当前所在木筏
@@ -134,6 +138,7 @@ func reset_for_reuse() -> void:
 	target_cell = Vector2i.ZERO
 	dir = Direction.UP
 	step_count = 0
+	life_left = DEFAULT_LIFE
 	stay_frames_left = 0
 	current_raft = null
 	is_passable = true

@@ -12,6 +12,9 @@ const BULLET_SCENE = preload("res://_Project/bullet/actual/bullet.tscn")
 ## 世界层节点，用于挂载真实子弹或者别的船外的东西
 @export var world_node: Node2D
 
+## 核心生成子弹时的初始寿命（格），分裂出来的子子弹继承父子弹的剩余寿命
+@export var initial_life: int = BulletSprite.DEFAULT_LIFE
+
 ## 子弹移动一个木筏距离需要的时间
 var bullet_move_time := 0.5
 ## 木筏查询入口，由宿主船在初始化时注入
@@ -47,8 +50,22 @@ func _physics_process(_delta: float) -> void:
 
 ## 请求生成一颗舱内子弹
 ## 木筏在特殊规则里调它。请求先挂在来源 sprite 上，交接时才进入本帧队列
-func spawn_bullet(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: int, p_source: BulletSprite = null) -> void:
-	var entry := {"cell": p_cell, "dir": p_dir, "data": p_data, "step": p_step}
+## p_life_left 传负数表示用 initial_life；分裂时传父子弹的剩余寿命
+func spawn_bullet(
+	p_cell: Vector2i,
+	p_dir: int,
+	p_data: BulletData,
+	p_step: int,
+	p_source: BulletSprite = null,
+	p_life_left: int = -1
+) -> void:
+	var entry := {
+		"cell": p_cell,
+		"dir": p_dir,
+		"data": p_data,
+		"step": p_step,
+		"life": initial_life if p_life_left < 0 else p_life_left,
+	}
 
 	if p_source != null:
 		p_source.pending_spawns.append(entry)
@@ -116,15 +133,6 @@ func _tick_moving(sprite: BulletSprite) -> void:
 		_recycle(sprite)
 		return
 
-	# 步数上限跟着子弹数据走，state 可以改这个值
-	var max_steps := 16
-	if sprite.bullet_data != null:
-		max_steps = sprite.bullet_data.max_steps
-
-	if sprite.step_count > max_steps:
-		_kill(sprite, BulletSprite.DeathCause.EXHAUSTED)
-		return
-
 	var event := sprite.tick()
 	if event != BulletSprite.Event.ARRIVED:
 		return
@@ -178,6 +186,9 @@ func _on_reached_center(sprite: BulletSprite) -> void:
 	sprite.cell = sprite.target_cell
 	sprite.state = BulletSprite.Phase.PROCESSING
 
+	# 到达中心消耗一格寿命
+	sprite.life_left -= 1
+
 	var raft := sprite.current_raft
 	if not is_instance_valid(raft):
 		_kill(sprite, BulletSprite.DeathCause.BLOCKED)
@@ -185,6 +196,12 @@ func _on_reached_center(sprite: BulletSprite) -> void:
 
 	var res := raft.on_bullet_reached_center(sprite.bullet_data, Direction.opposite(sprite.dir), sprite)
 	sprite.is_passable = res.is_passable
+
+	# 木筏处理完之后才判力尽，这样状态有机会给子弹续命
+	if sprite.life_left <= 0:
+		sprite.pending_spawns.clear()
+		_kill(sprite, BulletSprite.DeathCause.EXHAUSTED)
+		return
 
 	if res.stay_time > 0.0:
 		sprite.state = BulletSprite.Phase.STAYING
@@ -244,7 +261,7 @@ func _recycle(sprite: BulletSprite) -> void:
 
 func _flush_pending_sprites() -> void:
 	for entry in _pending_sprites:
-		_create_sprite(entry["cell"], entry["dir"], entry["data"], entry["step"])
+		_create_sprite(entry["cell"], entry["dir"], entry["data"], entry["step"], entry["life"])
 
 	_pending_sprites.clear()
 
@@ -258,7 +275,7 @@ func _flush_pending_launches() -> void:
 
 # ---- 生成 ----
 
-func _create_sprite(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: int) -> void:
+func _create_sprite(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: int, p_life: int) -> void:
 	var sprite := PoolManager.get_instance(BULLET_SPRITE_SCENE) as BulletSprite
 	if sprite == null:
 		push_error("兄啊，你这 bullet_sprite.tscn 怎么没挂脚本啊")
@@ -269,6 +286,7 @@ func _create_sprite(p_cell: Vector2i, p_dir: int, p_data: BulletData, p_step: in
 	sprite.target_cell = p_cell
 	sprite.dir = p_dir
 	sprite.step_count = p_step
+	sprite.life_left = p_life
 	sprite.state = BulletSprite.Phase.LEAVING
 	sprite.position = cell_to_world(p_cell)
 	sprite.current_raft = _get_raft_at(p_cell)
