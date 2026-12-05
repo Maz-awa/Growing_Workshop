@@ -11,17 +11,17 @@ func _ready() -> void:
 	stats = _create_stats()
 	stats.died.connect(_on_death)
 	super()   
-
-
+	
+	
 ## 转发给 stats，返回实际造成的伤害总量
 func take_damage(damage: Damage) -> float:
 	return stats.take_damage(damage)
-
-
+	
+	
 func _on_death(_death_cause) -> void:
 	queue_free()
-
-
+	
+	
 ## 船被创建后调用，子类应当在此配置 stats 并返回
 func _create_stats() -> ShipStats:
 	return ShipStats.new()

@@ -10,8 +10,8 @@ var wave: EnemyWaveConfig
 ## 只接受波次状态
 func can_handle(next: State) -> bool:
 	return next is WaveState
-
-
+	
+	
 func _setup_state(state: State) -> bool:
 	var wave_state := state as WaveState
 	if wave_state == null or manager == null or wave == null:

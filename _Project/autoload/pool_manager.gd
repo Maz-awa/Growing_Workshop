@@ -13,17 +13,17 @@ var _pools: Dictionary = {}
 ## 返回的节点不在树里，需要调用方自己 add_child
 func get_instance(p_scene: PackedScene) -> Node:
 	var pool: Array = _pools.get(p_scene, [])
-
+	
 	if pool.is_empty():
 		var fresh := p_scene.instantiate()
 		fresh.set_meta(POOL_SCENE_META, p_scene)
 		return fresh
-
+		
 	var node: Node = pool.pop_back()
 	node.set_meta(POOL_SCENE_META, p_scene)
 	return node
-
-
+	
+	
 ## 归还一个实例。会把它从父节点摘下并存入对应的池
 ## 没有池来源标记的节点直接销毁
 func return_instance(p_node: Node) -> void:
@@ -31,21 +31,21 @@ func return_instance(p_node: Node) -> void:
 	if scene == null:
 		p_node.queue_free()
 		return
-
+		
 	var parent := p_node.get_parent()
 	if parent != null:
 		parent.remove_child(p_node)
-
+		
 	var pool: Array = _pools.get(scene, [])
 	pool.append(p_node)
 	_pools[scene] = pool
-
-
+	
+	
 ## 清空所有池并销毁其中的实例，切换场景或退出时用
 func clear() -> void:
 	for scene in _pools:
 		for node in _pools[scene]:
 			if is_instance_valid(node):
 				node.queue_free()
-
+				
 	_pools.clear()

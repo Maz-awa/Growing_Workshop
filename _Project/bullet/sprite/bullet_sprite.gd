@@ -74,8 +74,8 @@ var _current_move_state := MoveState.new()
 ## 开始一段移动
 func start_move(p_target: Vector2, p_duration: float = -1.0) -> void:
 	_current_move_state.start(position, p_target, p_duration if p_duration > 0.0 else move_time)
-
-
+	
+	
 ## 前进一个物理帧
 func tick() -> Event:
 	if is_dying:
@@ -83,53 +83,53 @@ func tick() -> Event:
 		if dying_frames_left <= 0:
 			return Event.DEATH_FINISHED
 		return Event.MOVING
-
+		
 	if not _current_move_state.is_active:
 		return Event.MOVING
-
+		
 	_current_move_state.tick()
 	position = _current_move_state.get_current_position()
-
+	
 	if _current_move_state.is_finished():
 		_current_move_state.stop()
 		return Event.ARRIVED
-
+		
 	return Event.MOVING
-
-
+	
+	
 ## 标记死亡并开始播放死亡表现，真正的回收由 manager 在 DEATH_FINISHED 后做
 ## 要记得传 DeathCause 的参数，不然视效会失效
 func die(death_cause: DeathCause = DeathCause.UNKNOWN) -> void:
 	if death_cause == DeathCause.UNKNOWN:
 		push_warning("喂喂喂，为什么这里会有一个不知道自己 DeathCause 的 BulletSprite 啊")
 		death_cause = DeathCause.CLEARED
-
+		
 	if not is_alive():
 		return
-
+		
 	_is_dead = true
 	is_dying = true
 	dying_frames_left = DEATH_FRAMES
 	current_raft = null
 	_current_move_state.stop()
-
-
+	
+	
 func is_alive() -> bool:
 	return not _is_dead
-
-
+	
+	
 ## 绑定子弹数据，负责切换 data_changed 的连接
 func bind_data(p_data: BulletData) -> void:
 	if bullet_data != null and bullet_data.data_changed.is_connected(_on_data_changed):
 		bullet_data.data_changed.disconnect(_on_data_changed)
-
+		
 	bullet_data = p_data
-
+	
 	if bullet_data != null:
 		bullet_data.data_changed.connect(_on_data_changed)
 		_on_data_changed()
-
-
+		
+		
 ## 回池前把全部业务字段和视觉状态复原
 ## 池化之后 _ready 不会重跑，所以这里必须列全
 func reset_for_reuse() -> void:
@@ -152,13 +152,13 @@ func reset_for_reuse() -> void:
 	pending_spawns.clear()
 	_current_move_state.stop()
 	bind_data(null)
-
-
+	
+	
 ## bullet_data 发生数据更新时触发
 ## 用于更新子弹的绘制表现
 func _on_data_changed() -> void:
 	var type_modulate := Color.WHITE
 	if bullet_data.bullet_type != null:
 		type_modulate = bullet_data.bullet_type.modulate
-	
+		
 	modulate = type_modulate

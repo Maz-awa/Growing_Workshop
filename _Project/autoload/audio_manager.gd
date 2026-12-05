@@ -16,15 +16,15 @@ var _player_map: Dictionary = {}
 
 func _ready() -> void:
 	_load_sfx(SFX_ROOT)
-
-
+	
+	
 ## 播放一个音效。key 不存在时静默返回，方便素材还没到位时先接调用点
 ## p_volume_db 用来临时压低音量，负值变小，正值变大
 func play_sfx(p_key: StringName, p_volume_db: float = 0.0) -> void:
 	var stream: AudioStream = sfx_map.get(p_key)
 	if stream == null:
 		return
-
+		
 	var player: AudioStreamPlayer = _player_map.get(p_key)
 	if player == null:
 		player = AudioStreamPlayer.new()
@@ -32,20 +32,20 @@ func play_sfx(p_key: StringName, p_volume_db: float = 0.0) -> void:
 		player.max_polyphony = MAX_POLYPHONY
 		add_child(player)
 		_player_map[p_key] = player
-
+		
 	player.volume_db = p_volume_db
 	player.play()
-
-
+	
+	
 ## 递归扫描目录，key 用文件名（去扩展名）；重名时后扫到的覆盖并报警
 func _load_sfx(p_dir_path: String) -> void:
 	var dir := DirAccess.open(p_dir_path)
 	if dir == null:
 		return
-
+		
 	dir.list_dir_begin()
 	var file_name := dir.get_next()
-
+	
 	while file_name != "":
 		if dir.current_is_dir():
 			if not file_name.begins_with("."):
@@ -55,7 +55,7 @@ func _load_sfx(p_dir_path: String) -> void:
 			if sfx_map.has(key):
 				push_warning("音效 key 重复，后者覆盖: %s" % key)
 			sfx_map[key] = load(p_dir_path.path_join(file_name))
-
+			
 		file_name = dir.get_next()
-
+		
 	dir.list_dir_end()

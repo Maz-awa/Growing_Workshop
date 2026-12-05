@@ -54,61 +54,61 @@ var _is_spawning: bool = false
 ## 传了 wave 且它配了 behavior_script 时，刷怪节奏交给波次行为，默认流程不再跑
 func start_wave(p_wave: EnemyWaveConfig = null) -> void:
 	clear_all()
-
+	
 	wave = p_wave
 	_build_wave_config_dict(p_wave)
 	wave_behavior = _create_wave_behavior(wave)
-
+	
 	if wave_behavior != null:
 		return
-
+		
 	_remaining = wave_size
 	_cooldown_frames = 0
 	_is_spawning = true
-
-
+	
+	
 ## 按 key 取当前波次里的敌人配置，波次状态刷怪时用
 func get_wave_enemy_config(p_key: StringName) -> EnemyConfig:
 	var config := wave_enemy_configs.get(p_key) as EnemyConfig
 	if config == null:
 		push_error("当前波次没有 key 为 %s 的敌人配置" % p_key)
 	return config
-
-
+	
+	
 func clear_all() -> void:
 	_is_spawning = false
 	_remaining = 0
 	_alive = 0
 	wave_enemy_configs.clear()
-
+	
 	if wave_behavior != null:
 		wave_behavior.on_exit()
 		wave_behavior = null
-
+		
 	wave = null
-
+	
 	for enemy in get_children():
 		if enemy is EnemyShip:
 			enemy.queue_free()
-
-
+			
+			
 ## 场上还活着的敌人数量，波次状态用来判断是否清场
 func get_alive_count() -> int:
 	return _alive
-
-
+	
+	
 ## 立刻生成一只敌人，不参与波次计数以外的逻辑
 ## p_config 为空时用管理器自己的 enemy_config
 func spawn_one(p_config: EnemyConfig = null) -> EnemyShip:
 	if enemy_scene == null:
 		push_error("EnemyManager 没有配置 enemy_scene")
 		return null
-
+		
 	var enemy := enemy_scene.instantiate() as EnemyShip
 	if enemy == null:
 		push_error("EnemyManager.enemy_scene 不是 EnemyShip 场景")
 		return null
-
+		
 	var config := p_config if p_config != null else enemy_config
 	if config != null:
 		enemy.config = config
@@ -124,19 +124,19 @@ func spawn_one(p_config: EnemyConfig = null) -> EnemyShip:
 		randf_range(-spawn_x_range, spawn_x_range),
 		spawn_y
 	)
-
+	
 	add_child(enemy)
 	_alive += 1
 	enemy.stats.died.connect(_on_enemy_died)
-
+	
 	return enemy
-
-
+	
+	
 ## 波次状态认为本波结束时调它，直接转发信号
 func notify_wave_cleared() -> void:
 	wave_cleared.emit()
-
-
+	
+	
 ## 每帧记录目标的最后有效位置，目标一失效就把这个位置发给场上所有敌人
 ## 占位逻辑：以后要做真正的失败流程时改这里
 func _update_target_cache() -> void:
@@ -145,96 +145,96 @@ func _update_target_cache() -> void:
 		_has_target_position = true
 		_target_lost = false
 		return
-
+		
 	if _has_target_position and not _target_lost:
 		_target_lost = true
 		_apply_fallback_to_alive_enemies()
-
-
+		
+		
 ## 把最后已知位置写进所有存活敌人的 extra_data
 ## 占位逻辑：以后要换成别的行为（比如乱飞、撤退）改这里
 func _apply_fallback_to_alive_enemies() -> void:
 	for child in get_children():
 		if child is EnemyShip:
 			(child as EnemyShip).extra_data[&"fallback_target"] = last_target_position
-
-
+			
+			
 func _physics_process(delta: float) -> void:
 	_update_target_cache()
-
+	
 	# 配了波次行为就完全交给它，默认流程不参与
 	if wave_behavior != null:
 		wave_behavior.physics_update(delta)
 		return
-
+		
 	if not _is_spawning:
 		return
-
+		
 	if _remaining <= 0:
 		_is_spawning = false
 		_check_wave_cleared()
 		return
-
+		
 	if _cooldown_frames > 0:
 		_cooldown_frames -= 1
 		return
-
+		
 	spawn_one()
 	_remaining -= 1
 	_cooldown_frames = spawn_interval_frames
-
-
+	
+	
 func _on_enemy_died(_death_cause) -> void:
 	_alive = maxi(_alive - 1, 0)
-
+	
 	# 走波次行为时，清场判定交给波次状态自己，避免 wave_cleared 发两次
 	if wave_behavior != null:
 		return
-
+		
 	_check_wave_cleared()
-
-
+	
+	
 ## 生成完毕且场上没有活着的敌人时，宣布本波结束
 func _check_wave_cleared() -> void:
 	if _is_spawning or _remaining > 0 or _alive > 0:
 		return
 	wave_cleared.emit()
-
-
+	
+	
 ## 按每个敌人配置的 key 建当前波次的字典
 ## 空 key 和重复 key 都会报警并跳过，避免波次状态拿到不确定的配置
 func _build_wave_config_dict(p_wave: EnemyWaveConfig) -> void:
 	wave_enemy_configs.clear()
-
+	
 	if p_wave == null:
 		return
-
+		
 	for config in p_wave.enemy_configs:
 		if config == null:
 			continue
-
+			
 		if config.key == &"":
 			push_error("敌人配置没有填 key：%s" % config.resource_path)
 			continue
-
+			
 		if wave_enemy_configs.has(config.key):
 			push_error("敌人配置 key 重复，已跳过：%s" % config.key)
 			continue
-
+			
 		wave_enemy_configs[config.key] = config
-
-
+		
+		
 ## 按波次资源创建行为，原理同木筏与敌人
 ## 单个状态和状态机都支持；配置的资源为空时返回空，走默认刷怪流程
 func _create_wave_behavior(p_wave: EnemyWaveConfig) -> State:
 	if p_wave == null or p_wave.behavior_script == null:
 		return null
-
+		
 	var behavior := p_wave.behavior_script.new() as State
 	if behavior == null:
 		push_error("EnemyWaveConfig.behavior_script 不是 State 子类")
 		return null
-
+		
 	# 注入宿主
 	if behavior is WaveStateMachine:
 		(behavior as WaveStateMachine).manager = self
@@ -242,11 +242,11 @@ func _create_wave_behavior(p_wave: EnemyWaveConfig) -> State:
 	elif behavior is WaveState:
 		(behavior as WaveState).manager = self
 		(behavior as WaveState).wave = p_wave
-
+		
 	# 状态机要注册子状态
 	if behavior is StateMachine:
 		(behavior as StateMachine).state_scripts = p_wave.state_scripts
-
+		
 	behavior.on_enter()
-
+	
 	return behavior

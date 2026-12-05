@@ -24,25 +24,25 @@ func start(start_pos: Vector2, end_pos: Vector2, duration: float) -> void:
 	total_frames = maxi(int(round(duration * Engine.physics_ticks_per_second)), 1)
 	elapsed_frames = 0
 	is_active = true
-
-
+	
+	
 ## 使此次移动前进一帧
 func tick() -> void:
 	if is_active:
 		elapsed_frames += 1
-
-
+		
+		
 ## 返回当前插值位置
 func get_current_position() -> Vector2:
 	var t := clampf(float(elapsed_frames) / float(total_frames), 0.0, 1.0)
 	return start_position.lerp(end_position, t)
-
-
+	
+	
 ## 返回此次移动是否已经结束
 func is_finished() -> bool:
 	return is_active and elapsed_frames >= total_frames
-
-
+	
+	
 ## 停止此次移动
 func stop() -> void:
 	is_active = false

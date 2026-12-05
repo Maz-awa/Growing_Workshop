@@ -24,43 +24,43 @@ var _state_registry: Dictionary = {}
 
 func on_enter() -> void:
 	super()
-
+	
 	_register_state_scripts()
-
+	
 	if _current != null:
 		_current.on_enter()
 		return
-
+		
 	if initial_state_key != &"":
 		change_state_by_key(initial_state_key)
-
-
+		
+		
 func on_exit() -> void:
 	if _current != null:
 		_current.on_exit()
 	super()
-
-
+	
+	
 func update(delta: float) -> void:
 	if not is_alive:
 		return
-
+		
 	super(delta)
-
+	
 	if _current != null:
 		_current.update(delta)
-
-
+		
+		
 func physics_update(delta: float) -> void:
 	if not is_alive:
 		return
-
+		
 	super(delta)
-
+	
 	if _current != null:
 		_current.physics_update(delta)
-
-
+		
+		
 # ---- public 方法 ----
 
 ## 默认实现：判断 next 是否继承自 allowed_state_script
@@ -68,16 +68,16 @@ func physics_update(delta: float) -> void:
 func can_handle(next: State) -> bool:
 	if allowed_state_script == null:
 		return true
-
+		
 	var script: Script = next.get_script()
 	while script != null:
 		if script == allowed_state_script:
 			return true
 		script = script.get_base_script()
-
+		
 	return false
-
-
+	
+	
 ## 切换状态
 func change_state(next: State) -> void:
 	if not can_handle(next):
@@ -85,20 +85,20 @@ func change_state(next: State) -> void:
 		if fallback_state == null:
 			return
 		next = fallback_state
-
+		
 	if _current == next:
 		return
-
+		
 	if _current != null:
 		_current.on_exit()
-
+		
 	_current = next
-
+	
 	if _current != null:
 		_current.state_machine = self
 		_current.on_enter()
-
-
+		
+		
 ## 按 key 切换状态
 func change_state_by_key(state_key: StringName) -> void:
 	var next: State = _state_registry.get(StringName(state_key))
@@ -106,12 +106,12 @@ func change_state_by_key(state_key: StringName) -> void:
 		push_warning("StateMachine 未注册状态：%s" % state_key)
 		return
 	change_state(next)
-
-
+	
+	
 func get_current_state() -> State:
 	return _current
-
-
+	
+	
 ## 注册一个可切换的状态
 func register_state(state_key: StringName, state: State) -> void:
 	state.state_machine = self
@@ -121,36 +121,36 @@ func register_state(state_key: StringName, state: State) -> void:
 		return
 	# 统一转成 StringName，避免调用方传 String 时字典查不到
 	_state_registry[StringName(state_key)] = state
-
-
+	
+	
 ## 从一个状态脚本实例化并注册，key 用脚本自己声明的 state_name
 func register_state_from_script(p_script: Script) -> void:
 	if p_script == null:
 		return
-
+		
 	var state := p_script.new() as State
 	if state == null:
 		push_error("状态脚本不是 State 子类：%s" % p_script.resource_path)
 		return
-
+		
 	if state.state_name == &"":
 		push_error("状态脚本没有声明 state_name：%s" % p_script.resource_path)
 		return
-
+		
 	if _state_registry.has(state.state_name):
 		return
-
+		
 	register_state(state.state_name, state)
-
-
+	
+	
 ## 强制重新进入当前状态（先 exit 再 enter），用于重置状态内部数据
 func restart_state() -> void:
 	if _current == null:
 		return
 	_current.on_exit()
 	_current.on_enter()
-
-
+	
+	
 # ---- private 方法 ----
 
 ## 把外部配置的子状态脚本（或子类默认的）注册进表
@@ -159,11 +159,11 @@ func _register_state_scripts() -> void:
 	var scripts := state_scripts
 	if scripts.is_empty():
 		scripts = default_state_scripts
-
+		
 	for script in scripts:
 		register_state_from_script(script)
-
-
+		
+		
 ## 状态注册时的依赖注入钩子
 ## 基类不假设状态一定需要宿主；哪套状态体系要传什么，就由那套的基类覆写
 ## 返回 false 表示拒绝注册该状态

@@ -18,41 +18,41 @@ func change_state_to(state_key: StringName) -> void:
 		push_warning("State 没有绑定状态机，无法切换")
 		return
 	state_machine.change_state_by_key(state_key)
-
-
+	
+	
 func on_enter() -> void:
 	is_alive = true
 	_on_enter()
-
-
+	
+	
 func on_exit() -> void:
 	_on_exit()
 	is_alive = false
-
-
+	
+	
 func update(delta: float) -> void:
 	if not is_alive:
 		return
 	_update(delta)
-
-
+	
+	
 func physics_update(delta: float) -> void:
 	if not is_alive:
 		return
 	_physics_update(delta)
-
-
+	
+	
 func _on_enter() -> void:
 	pass
-
-
+	
+	
 func _on_exit() -> void:
 	pass
-
-
+	
+	
 func _update(_delta: float) -> void:
 	pass
-
-
+	
+	
 func _physics_update(_delta: float) -> void:
 	pass

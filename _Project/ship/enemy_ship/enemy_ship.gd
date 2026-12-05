@@ -1,6 +1,5 @@
 class_name EnemyShip
 extends Ship
-## 敌人的意思是不是哥们
 
 
 const BULLET_SCENE := preload("res://_Project/bullet/actual/bullet.tscn")
@@ -32,91 +31,91 @@ var despawn_bounds: Rect2 = Rect2()
 
 func _physics_process(delta: float) -> void:
 	target_position = get_target_position()
-
+	
 	if behavior != null:
 		behavior.physics_update(delta)
-
-
+		
+		
 ## 船创建完成后的初始化，Ship._ready 会先建好 stats 再走到这里
 func _on_ready() -> void:
 	# 供需要找最近敌人的东西（比如重炮木筏）使用
 	add_to_group(&"entity_enemy")
-
+	
 	# 整体缩放要在血条刷新前设好，否则血条宽度按基准值算会错位
 	if config != null and not is_equal_approx(config.scale, 1.0):
 		scale = Vector2(config.scale, config.scale)
-
+		
 	behavior = _create_behavior()
-
+	
 	# Ship._ready 已经建好 stats，这里接血条
 	get_stats().hp_changed.connect(_on_hp_changed)
 	get_stats().shield_changed.connect(_on_shield_changed)
 	_refresh_health_bars()
-
-
+	
+	
 ## 本体血量变化
 func _on_hp_changed(_current: float, _maximum: float) -> void:
 	_refresh_health_bars()
-
-
+	
+	
 ## 护盾变化
 func _on_shield_changed(_current: float, _maximum: float) -> void:
 	_refresh_health_bars()
-
-
+	
+	
 ## 按当前血量和护盾刷新两根条，没有护盾上限时直接隐藏护盾条
 func _refresh_health_bars() -> void:
 	var enemy_stats := get_stats()
 	if enemy_stats == null:
 		return
-
+		
 	var body_ratio := 0.0
 	if enemy_stats.max_hp > 0.0:
 		body_ratio = enemy_stats.hp / enemy_stats.max_hp
-
+		
 	var shield_ratio := 0.0
 	if enemy_stats.max_shield > 0.0:
 		shield_ratio = enemy_stats.shield / enemy_stats.max_shield
-
+		
 	_body_bar.size.x = BAR_WIDTH * clampf(body_ratio, 0.0, 1.0)
 	_shield_bar.size.x = BAR_WIDTH * clampf(shield_ratio, 0.0, 1.0)
 	_shield_bar.visible = enemy_stats.max_shield > 0.0
-
-
+	
+	
 ## 敌人死亡时放音效，之后交给 Ship._on_death 销毁
 ## 自然离开战斗区域的不算阵亡，不放音效
 func _on_death(p_death_cause) -> void:
 	if p_death_cause != ShipStats.DeathCause.LEFT_SCREEN:
 		AudioManager.play_sfx(&"laugh", -12.0)
 	super(p_death_cause)
-
-
+	
+	
 ## 朝目标位置发射一颗子弹
 ## 子弹模板由调用方（攻击状态）提供，敌人本体不再持有攻击参数
 func fire_at(p_target_position: Vector2, p_data: BulletData) -> void:
 	if p_data == null:
 		push_error("EnemyShip.fire_at 收到空 BulletData，无法开火")
 		return
-
+		
 	# 每发都复制一份，避免多个敌人共用同一个 BulletData 时把 buff 写穿
 	var data := p_data.duplicate(true) as BulletData
 	data.faction = faction
-
+	
 	var bullet := BULLET_SCENE.instantiate() as Bullet
 	bullet.setup(data, (p_target_position - global_position).angle(), global_position)
 	bullet.add_to_group(&"world_bullet")
 	get_tree().current_scene.add_child(bullet)
 	bullet.global_position = global_position
 	bullet.despawn_bounds = despawn_bounds
-
-
+	
+	
 func get_stats() -> EnemyStats:
 	var enemy_stats := stats as EnemyStats
 	if enemy_stats == null:
 		push_error("EnemyShip 的 stats 不是 EnemyStats")
 	return enemy_stats
-
-
+	
+	
 ## 外部通过 extra_data 传「目标丢失后的瞄准点」用的 key
 const FALLBACK_TARGET_KEY: StringName = &"fallback_target"
 
@@ -127,14 +126,14 @@ const FALLBACK_TARGET_KEY: StringName = &"fallback_target"
 func get_target_position() -> Vector2:
 	if is_instance_valid(target_entity):
 		return target_entity.get_aim_position()
-
+		
 	var fallback: Variant = extra_data.get(FALLBACK_TARGET_KEY)
 	if fallback is Vector2:
 		return fallback
-
+		
 	return global_position
-
-
+	
+	
 func _create_behavior() -> State:
 	if config == null:
 		push_error("EnemyShip 没有配置 EnemyConfig")
@@ -142,27 +141,27 @@ func _create_behavior() -> State:
 	if config.behavior_script == null:
 		push_error("EnemyConfig 没有配置 behavior_script")
 		return null
-
+		
 	var behavior := config.behavior_script.new() as State
 	if behavior == null:
 		push_error("EnemyConfig.behavior_script 不是 State 子类")
 		return null
-
+		
 	# 注入敌人引用
 	if behavior is EnemyStateMachine:
 		(behavior as EnemyStateMachine).enemy_ship = self
 	elif behavior is EnemyState:
 		(behavior as EnemyState).enemy_ship = self
-
+		
 	# 状态机要注册子状态
 	if behavior is StateMachine:
 		(behavior as StateMachine).state_scripts = config.state_scripts
-
+		
 	behavior.on_enter()
-
+	
 	return behavior
-
-
+	
+	
 func _create_stats() -> EnemyStats:
 	var enemy_stats := EnemyStats.new()
 	enemy_stats.setup(config)

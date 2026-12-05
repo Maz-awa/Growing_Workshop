@@ -9,8 +9,8 @@ var raft: Raft
 ## 只接受木筏状态
 func can_handle(next: State) -> bool:
 	return next is RaftState
-
-
+	
+	
 func _setup_state(state: State) -> bool:
 	var raft_state := state as RaftState
 	if raft_state == null or raft == null:

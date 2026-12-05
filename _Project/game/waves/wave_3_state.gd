@@ -1,9 +1,5 @@
 extends WaveState
-## 波次 3：开场立刻在左右两侧各放一只 big_enemy，同时按定时节奏刷 5 只 basic
-## 全部刷完并且场上清空才算这一波结束
 
-
-## 开场固定位置的 big 敌人
 const BIG_KEY: StringName = &"big"
 ## big 敌人离中心的横向距离，一左一右各一只
 const BIG_SPAWN_X: float = 160.0
@@ -29,16 +25,16 @@ var _is_cleared: bool = false
 
 func _init() -> void:
 	state_name = &"wave_3"
-
-
+	
+	
 func _on_enter() -> void:
 	_big_spawned = false
 	_basic_spawned = 0
 	_cooldown_frames = 0
 	_delay_frames = BIG_LEAD_FRAMES
 	_is_cleared = false
-
-
+	
+	
 func _physics_update(_delta: float) -> void:
 	# 开场立刻摆两只 big，一左一右
 	if not _big_spawned:
@@ -46,12 +42,12 @@ func _physics_update(_delta: float) -> void:
 		_spawn_big(BIG_SPAWN_X)
 		_big_spawned = true
 		return
-
+		
 	# big 出场后先等一段时间，再开始刷 basic
 	if _delay_frames > 0:
 		_delay_frames -= 1
 		return
-
+		
 	# 按节奏刷 basic
 	if _basic_spawned < BASIC_COUNT:
 		if _cooldown_frames > 0:
@@ -60,19 +56,19 @@ func _physics_update(_delta: float) -> void:
 			_spawn_basic()
 			_basic_spawned += 1
 			_cooldown_frames = BASIC_INTERVAL_FRAMES
-
+			
 	# 所有敌人都刷完，等场上清空
 	if _basic_spawned >= BASIC_COUNT and not _is_cleared and manager.get_alive_count() == 0:
 		_is_cleared = true
 		manager.notify_wave_cleared()
-
-
+		
+		
 func _spawn_big(p_x: float) -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BIG_KEY))
 	if enemy != null:
 		enemy.position = Vector2(p_x, BIG_SPAWN_Y)
-
-
+		
+		
 func _spawn_basic() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BASIC_KEY))
 	if enemy != null:

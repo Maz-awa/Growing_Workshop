@@ -39,13 +39,13 @@ static func dir_rotate(dir: int, rot: int, reverse: bool = false) -> int:
 	
 	if from == -1 or to == -1:	# 输入不合规的情况
 		return NONE
-	
+		
 	if reverse:
 		return _CW_ORDER[(from - to + 4) % 4]
 	else:
 		return _CW_ORDER[(from + to) % 4]
-
-
+		
+		
 ## 根据第二个 rot 参数，对输入的 mask 进行旋转
 static func mask_rotate(mask: int, rot: int) -> int:
 	var rotated_mask: int = Direction.NONE
@@ -53,10 +53,10 @@ static func mask_rotate(mask: int, rot: int) -> int:
 	for dir in Direction.DIRECTIONS:
 		if Direction.has(mask, dir):
 			rotated_mask |= dir_rotate(dir, rot)
-	
+			
 	return rotated_mask
-
-
+	
+	
 ## 对输入的 dir 进行取反
 ## 若输入的数据不是可识别的 dir 格式，返回0（无方向）
 static func opposite(dir: int) -> int:
@@ -69,18 +69,18 @@ static func opposite(dir: int) -> int:
 			return UP
 		RIGHT:
 			return LEFT
-	
+			
 	return NONE
-
-
+	
+	
 ## 判断某个 mask 是否包含指定的 dir
 ## 因为没有作输入的合法性检查，因此输入参数非法时可能会有一些奇奇怪怪的问题
 ## 懒得管了，就当埋地雷了
 ## 我是地雷男.jpg
 static func has(mask: int, dir: int) -> bool:
 	return mask & dir != 0
-
-
+	
+	
 # 这玩意 ai 写的，我也不知道运行逻辑
 ## 将 mask 转化成字符串方便阅读
 ## 当然 dir 也是支持的
@@ -90,13 +90,13 @@ static func to_str(mask: int) -> String:
 		return "ALL"
 	if mask == NONE:
 		return "NONE"
-
+		
 	var names: PackedStringArray = []
 	for direction in mask_to_dirs(mask):
 		names.append(_DIR_NAMES[direction])
 	return " | ".join(names)
-
-
+	
+	
 ## 将 mask 转化为 dir 的数组
 ## 数组内 dir 方向顺序与 DIRECTIONS 一致
 static func mask_to_dirs(mask: int) -> Array[int]:
@@ -105,10 +105,10 @@ static func mask_to_dirs(mask: int) -> Array[int]:
 	for direction in DIRECTIONS:
 		if has(mask, direction):
 			dirs.append(direction)
-	
+			
 	return dirs
-
-
+	
+	
 ## 将 dir 转化为对应方向的 Vector2 单位向量
 static func dir_to_vec2(dir: int) -> Vector2:
 	match dir:
@@ -120,10 +120,10 @@ static func dir_to_vec2(dir: int) -> Vector2:
 			return Vector2.DOWN
 		RIGHT:
 			return Vector2.RIGHT
-	
+			
 	return Vector2.ZERO
-
-
+	
+	
 ## 将 dir 转为弧度制角度
 static func dir_to_angle(dir: int) -> float:
 	return dir_to_vec2(dir).angle()

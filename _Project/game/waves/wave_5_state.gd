@@ -1,9 +1,4 @@
 extends WaveState
-## 波次 5：三种敌人分时段推进
-## - basic：每 1.5 秒一只，共 10 只，全程持续
-## - big：第 0 秒靠左侧落下一只，第 10 秒靠右侧落下另一只
-## - small：第 5 秒到第 10 秒之间，每 0.8 秒一只，左右交替
-
 
 const BASIC_KEY: StringName = &"basic"
 const BASIC_COUNT: int = 10
@@ -40,8 +35,8 @@ var _is_cleared: bool = false
 
 func _init() -> void:
 	state_name = &"wave_5"
-
-
+	
+	
 func _on_enter() -> void:
 	_elapsed_frames = 0
 	_basic_spawned = 0
@@ -51,31 +46,31 @@ func _on_enter() -> void:
 	_next_basic_frame = 0
 	_next_small_frame = SMALL_START_FRAME
 	_is_cleared = false
-
-
+	
+	
 func _physics_update(_delta: float) -> void:
 	if _basic_spawned < BASIC_COUNT and _elapsed_frames >= _next_basic_frame:
 		_spawn_basic()
 		_basic_spawned += 1
 		_next_basic_frame += BASIC_INTERVAL_FRAMES
-
+		
 	# small 只在时间窗口内刷，偶数只从左侧、奇数只从右侧
 	if _elapsed_frames >= SMALL_START_FRAME and _elapsed_frames < SMALL_END_FRAME:
 		if _elapsed_frames >= _next_small_frame:
 			_spawn_small(_small_spawned % 2 == 0)
 			_small_spawned += 1
 			_next_small_frame += SMALL_INTERVAL_FRAMES
-
+			
 	if not _big_left_spawned and _elapsed_frames >= BIG_LEFT_FRAME:
 		_spawn_big(true)
 		_big_left_spawned = true
-
+		
 	if not _big_right_spawned and _elapsed_frames >= BIG_RIGHT_FRAME:
 		_spawn_big(false)
 		_big_right_spawned = true
-
+		
 	_elapsed_frames += 1
-
+	
 	# basic 刷完、两只 big 都出来、small 时间窗也结束了，才开始判清场
 	if _basic_spawned < BASIC_COUNT:
 		return
@@ -83,12 +78,12 @@ func _physics_update(_delta: float) -> void:
 		return
 	if _elapsed_frames < SMALL_END_FRAME:
 		return
-
+		
 	if not _is_cleared and manager.get_alive_count() == 0:
 		_is_cleared = true
 		manager.notify_wave_cleared()
-
-
+		
+		
 func _spawn_basic() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BASIC_KEY))
 	if enemy != null:
@@ -96,34 +91,34 @@ func _spawn_basic() -> void:
 			randf_range(-BASIC_SPAWN_X_RANGE, BASIC_SPAWN_X_RANGE),
 			BASIC_SPAWN_Y
 		)
-
-
+		
+		
 ## p_is_left 为 true 时从左侧刷、向右下飞；false 时从右侧刷、向左下飞
 func _spawn_small(p_is_left: bool) -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(SMALL_KEY))
 	if enemy == null:
 		return
-
+		
 	var bounds := manager.play_bounds
 	var spawn_x := bounds.position.x - SMALL_SIDE_OFFSET if p_is_left else bounds.end.x + SMALL_SIDE_OFFSET
 	var spawn_y := bounds.position.y + SMALL_TOP_OFFSET
-
+	
 	enemy.position = Vector2(spawn_x, spawn_y)
-
+	
 	# 向右下 / 向左下各偏 30 度
 	var tilt := deg_to_rad(SMALL_TILT_DEGREE)
 	var direction := Vector2(cos(tilt), sin(tilt))
 	if not p_is_left:
 		direction.x = -direction.x
 	enemy.extra_data[&"move_direction"] = direction
-
-
+	
+	
 ## p_is_left 为 true 时靠游玩区左侧，否则靠右侧
 func _spawn_big(p_is_left: bool) -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BIG_KEY))
 	if enemy == null:
 		return
-
+		
 	var bounds := manager.play_bounds
 	var spawn_x := bounds.position.x + BIG_SIDE_OFFSET if p_is_left else bounds.end.x - BIG_SIDE_OFFSET
 	enemy.position = Vector2(spawn_x, BIG_SPAWN_Y)

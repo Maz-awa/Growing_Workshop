@@ -35,25 +35,25 @@ func get_damage() -> Damage:
 	result.shield = base_shield
 	result.body = base_body
 	result.energy = base_energy
-
+	
 	for buff in damage_buffs:
 		result.shield += buff.shield_flat
 		result.body += buff.body_flat
 		result.energy += buff.energy_flat
-
+		
 	if bullet_type != null:
 		result.shield += bullet_type.shield_flat
 		result.body += bullet_type.body_flat
 		result.energy += bullet_type.energy_flat
-
+		
 	for buff in damage_buffs:
 		result.shield *= buff.shield_mult
 		result.body *= buff.body_mult
 		result.energy *= buff.energy_mult
-
+		
 	if bullet_type != null:
 		result.shield *= bullet_type.shield_mult
 		result.body *= bullet_type.body_mult
 		result.energy *= bullet_type.energy_mult
-
+		
 	return result
