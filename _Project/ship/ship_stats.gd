@@ -11,6 +11,8 @@ signal died(death_cause: DeathCause)
 # 占位，后面再写具体的
 enum DeathCause {
 	UNKNOWN = -1,
+	## 飞出战斗区域后自行消失
+	LEFT_SCREEN = 0,
 }
 
 var max_hp: float = 10.0:
