@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EnemyWaveConfig" format=3]
+
+[ext_resource type="Script" uid="uid://b8vxsrsoocr08" path="res://_Project/game/other_classes/enemy_wave_config.gd" id="1_cfg"]
+[ext_resource type="Script" uid="uid://cele08cot6kyx" path="res://_Project/ship/enemy_ship/other_classes/enemy_config.gd" id="2_type"]
+[ext_resource type="Resource" uid="uid://boypg123odg7v" path="res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_config.tres" id="3_enemy"]
+[ext_resource type="Script" path="res://_Project/game/waves/basic_wave_state.gd" id="4_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+enemy_configs = Array[ExtResource("2_type")]([ExtResource("3_enemy")])
+behavior_script = ExtResource("4_state")

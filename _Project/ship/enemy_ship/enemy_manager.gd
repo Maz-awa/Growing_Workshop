@@ -87,8 +87,8 @@ func get_alive_count() -> int:
 
 
 ## 立刻生成一只敌人，不参与波次计数以外的逻辑
-## 生成用的数值全在管理器自己的字段上；波次状态如果要别的配置，自己调 spawn_one 前后处理
-func spawn_one() -> EnemyShip:
+## p_config 为空时用管理器自己的 enemy_config
+func spawn_one(p_config: EnemyConfig = null) -> EnemyShip:
 	if enemy_scene == null:
 		push_error("EnemyManager 没有配置 enemy_scene")
 		return null
@@ -98,8 +98,9 @@ func spawn_one() -> EnemyShip:
 		push_error("EnemyManager.enemy_scene 不是 EnemyShip 场景")
 		return null
 
-	if enemy_config != null:
-		enemy.config = enemy_config
+	var config := p_config if p_config != null else enemy_config
+	if config != null:
+		enemy.config = config
 	enemy.target_entity = target_entity
 	enemy.despawn_bounds = despawn_bounds
 	enemy.position = Vector2(
@@ -112,6 +113,11 @@ func spawn_one() -> EnemyShip:
 	enemy.stats.died.connect(_on_enemy_died)
 
 	return enemy
+
+
+## 波次状态认为本波结束时调它，直接转发信号
+func notify_wave_cleared() -> void:
+	wave_cleared.emit()
 
 
 func _physics_process(delta: float) -> void:

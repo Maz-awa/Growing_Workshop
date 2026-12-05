@@ -47,7 +47,7 @@ func _physics_update(_delta: float) -> void:
 	if _wave_start_frames > 0:
 		_wave_start_frames -= 1
 		if _wave_start_frames == 0:
-			sandbox.enemy_manager.start_wave()
+			_start_current_wave()
 		return
 
 	# 关卡完成后的收尾期
@@ -59,6 +59,17 @@ func _physics_update(_delta: float) -> void:
 		return
 
 	sandbox.change_phase_with_transition(&"build")
+
+
+## 从 Sandbox 扫描到的波次列表里取本波并启动
+## 列表为空时退回 EnemyManager 的默认刷怪流程，保证没有波次资源也能跑
+func _start_current_wave() -> void:
+	if sandbox.wave_configs.is_empty():
+		push_warning("没有扫描到任何 wave_数字 波次配置，退回默认刷怪流程")
+		sandbox.enemy_manager.start_wave()
+		return
+
+	sandbox.enemy_manager.start_wave(sandbox.wave_configs[0])
 
 
 func _on_wave_cleared() -> void:

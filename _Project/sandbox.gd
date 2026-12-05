@@ -374,8 +374,8 @@ func _create_phase_machine() -> GameStateMachine:
 	machine.sandbox = self
 	# 阶段机的子状态在这里显式配置，状态机基类不再扫目录
 	machine.state_scripts = [
-		preload("res://_Project/game/states/battle_state.gd"),
-		preload("res://_Project/game/states/build_state.gd"),
+		preload("res://_Project/game/game_states/battle_state.gd"),
+		preload("res://_Project/game/game_states/build_state.gd"),
 	]
 
 	machine.on_enter()
