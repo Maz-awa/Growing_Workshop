@@ -1021,6 +1021,8 @@ C# 里 `RaftBase` ↔ `CheckPoint` ↔ `StateBase` 互相引用毫无问题；GD
 - [x] `N-13` 尺寸比例 —— **已按「压缩格子 + 保留敌人尺寸」处理**：`Raft.CELL_SIZE` 40 → 16，敌人贴图仍是 32，现在敌人比单块木筏大一圈 ✅ 2026-12-05
 	  > 如果以后觉得敌人还不够大，继续放大敌船贴图即可，不用再动 `CELL_SIZE`
 - [ ] `N-14` `Tickable` 基类：把 `MoveState`、`ShipStats` 等“需要每帧推进”的类抽共同基类。**暂不做**——“有 tick 方法”不足以构成共同抽象；等出现第三个需要 `tick` 的类，或出现“统一调度 / 暂停 / 序列化”这类共同约束时再抽，否则基类会是空壳
-- [ ] `N-15` **所有行为都归状态决定**（2026-12-04 提出，原型后再说）：发射间隔、子弹类型这类“怎么打”的参数也希望由 state 管，而不是平铺在 `EnemyConfig` 上。可能的形态：状态自带一份参数资源，或 `EnemyConfig` 里按状态名配参数表。
-	  > **原型阶段先不做**：`EnemyConfig` 平铺 `bullet_data` + `attack_interval_frames`，`AttackState` 直接读 `get_stats()`。等状态体系稳定、出现第二种攻击方式时再迁，否则现在就要为“一个状态带不带配置”发明抽象
-	  > 连带问题：如果参数进状态，那状态实例就不能再跨敌人共享（`D-11`），每个敌人一套状态实例；这点本来就该成立，迁过去时再确认一遍
+- [ ] `N-15` **所有行为都归状态决定** ✅ 已落地（2026-12-05）：`EnemyConfig` 只留 `max_hp` / `move_speed`，攻击参数拆成 `EnemyAttackConfig`，由 `AttackState` 自己 `preload`。不会攻击的敌人不需要这份配置。
+- [ ] `N-16` **子弹类型的 `states_dir_path` / `initial_state_key` 要不要内置进状态机脚本**（2026-12-05 讨论，用户决定先搁置）：
+	  > 内置：每种子弹类型一个 `XxxBulletStateMachine extends BulletStateMachine` 子类，`_init` 里设初始状态，和敌人那套一致；好处是入口状态和 state 文件同目录，不容易漏配；代价是每加一种弹多一个空壳脚本
+	  > 外置（现状）：`bullet_state_machine.gd` 通用，类型资源只写 `initial_state_key`；好处是加类型只加 `.tres`；代价是配了不存在的 key 时 `change_state_by_key` 静默失败，子弹停住不动
+	  > 无论选哪个，都建议在 `Bullet._create_state_machine` 里补一句「切完检查 `get_current_state()` 是否为空，为空就 `push_error` 并退回直线」
