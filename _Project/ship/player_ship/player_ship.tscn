@@ -3,8 +3,8 @@
 [ext_resource type="Script" uid="uid://dfi8flwm7aqiq" path="res://_Project/ship/player_ship/player_ship.gd" id="1_05p40"]
 [ext_resource type="Script" uid="uid://gy0mpu0t7tm1" path="res://_Project/bullet/bullet_manager.gd" id="8_l671f"]
 [ext_resource type="Script" uid="uid://nfiu68a5djxs" path="res://_Project/raft/raft_manager.gd" id="9_raftmgr"]
-[ext_resource type="PackedScene" path="res://_Project/raft/raft.tscn" id="10_raftscene"]
-[ext_resource type="Resource" path="res://_Project/raft/rafts/core_raft/core_config.tres" id="11_corecfg"]
+[ext_resource type="PackedScene" uid="uid://bns5fann4h1rw" path="res://_Project/raft/raft.tscn" id="10_raftscene"]
+[ext_resource type="Resource" uid="uid://unh6c8fv1f1y" path="res://_Project/raft/rafts/core_raft/core_config.tres" id="11_corecfg"]
 [ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/data/raft_placement.gd" id="12_placement"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="14_icon"]
 
@@ -23,8 +23,8 @@ faction = 1
 metadata/_custom_type_script = "uid://dfi8flwm7aqiq"
 
 [node name="BulletManager" type="Node2D" parent="." unique_id=712730065]
-z_index = 2
 unique_name_in_owner = true
+z_index = 2
 script = ExtResource("8_l671f")
 metadata/_custom_type_script = "uid://gy0mpu0t7tm1"
 
@@ -37,9 +37,8 @@ metadata/_custom_type_script = "uid://nfiu68a5djxs"
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=211200047]
 shape = SubResource("CircleShape2D_fwa1v")
 
-[node name="HitPoint" type="Sprite2D" parent="."]
+[node name="HitPoint" type="Sprite2D" parent="." unique_id=88960618]
 z_index = 325
-visible = false
-modulate = Color(1, 0.25, 0.25, 0.9)
-scale = Vector2(0.04, 0.04)
+modulate = Color(1.8, 1.8, 1.8, 1)
+scale = Vector2(0.1, 0.1)
 texture = ExtResource("14_icon")
