@@ -15,6 +15,8 @@ extends Resource
 @export var stay_time: float = 0.0
 ## 为子弹添加的 buff 数组
 @export var buffs: Array[BulletBuff] = []
+## 子弹经过这块木筏后要换成的类型，留空表示不改变类型
+@export var bullet_type: BulletType
 
 ## 是否作为核心木筏，核心会按 fire_interval_frames 周期向外发射
 @export var is_core: bool = false

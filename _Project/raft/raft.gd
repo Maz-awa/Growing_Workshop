@@ -175,6 +175,10 @@ func _apply_bullet_config(data: BulletData, res: BulletCenterResult) -> void:
 	for buff in config.buffs:
 		data.damage_buffs.append(buff.duplicate(true))
 
+	# 留空表示这块木筏不改变子弹类型
+	if config.bullet_type != null:
+		data.bullet_type = config.bullet_type
+
 	data.data_changed.emit()
 
 
