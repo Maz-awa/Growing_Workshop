@@ -14,8 +14,9 @@ const BAR_WIDTH: float = 24.0
 
 var target_position: Vector2
 var behavior: State
-## 外部指定的移动方向，给「定向移动」类敌人用，由刷怪方在 spawn 后设置
-var move_direction: Vector2 = Vector2.DOWN
+## 外部附加的临时数据，EnemyShip 不关心里面有什么
+## 需要额外参数的敌人状态自己按约定的 key 读取，没给就用状态的默认值
+var extra_data: Dictionary = {}
 ## 自己发射的子弹飞出这个矩形就销毁，由 EnemyManager 注入
 var despawn_bounds: Rect2 = Rect2()
 
