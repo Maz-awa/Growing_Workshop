@@ -145,6 +145,11 @@ func _physics_process(delta: float) -> void:
 
 func _on_enemy_died(_death_cause) -> void:
 	_alive = maxi(_alive - 1, 0)
+
+	# 走波次行为时，清场判定交给波次状态自己，避免 wave_cleared 发两次
+	if wave_behavior != null:
+		return
+
 	_check_wave_cleared()
 
 
