@@ -186,9 +186,6 @@ func _on_reached_center(sprite: BulletSprite) -> void:
 	sprite.cell = sprite.target_cell
 	sprite.state = BulletSprite.Phase.PROCESSING
 
-	# 到达中心消耗一格寿命
-	sprite.life_left -= 1
-
 	var raft := sprite.current_raft
 	if not is_instance_valid(raft):
 		_kill(sprite, BulletSprite.DeathCause.BLOCKED)
@@ -197,7 +194,9 @@ func _on_reached_center(sprite: BulletSprite) -> void:
 	var res := raft.on_bullet_reached_center(sprite.bullet_data, Direction.opposite(sprite.dir), sprite)
 	sprite.is_passable = res.is_passable
 
-	# 木筏处理完之后才判力尽，这样状态有机会给子弹续命
+	# 木筏处理完才扣寿命：木筏内部永远看不到寿命为零的子弹
+	sprite.life_left -= 1
+
 	if sprite.life_left <= 0:
 		sprite.pending_spawns.clear()
 		_kill(sprite, BulletSprite.DeathCause.EXHAUSTED)
