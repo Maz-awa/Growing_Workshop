@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://bjipx2ypkbx53"
-path="res://.godot/imported/private_laugh.wav-3b866ed097b108c4ac0657799c11cde8.sample"
+path="res://.godot/imported/laugh.wav-961e0189e552900c95cde2b21c5cd2cc.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/others/private_laugh.wav"
-dest_files=["res://.godot/imported/private_laugh.wav-3b866ed097b108c4ac0657799c11cde8.sample"]
+source_file="res://_Project/Arts/sounds/others/laugh.wav"
+dest_files=["res://.godot/imported/laugh.wav-961e0189e552900c95cde2b21c5cd2cc.sample"]
 
 [params]
 

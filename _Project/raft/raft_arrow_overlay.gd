@@ -21,9 +21,10 @@ func _draw() -> void:
 			continue
 
 		var vec := Direction.dir_to_vec2(dir)
-		var tip := vec * local_cell * Raft.ARROW_SIZE_RATIO
-		var base := vec * local_cell * (Raft.ARROW_SIZE_RATIO * 0.55)
-		var side := Vector2(-vec.y, vec.x) * local_cell * (Raft.ARROW_SIZE_RATIO * 0.28)
+		# 往外放一点，避免被中心盖板盖住
+		var tip := vec * local_cell * 0.45
+		var base := vec * local_cell * 0.3
+		var side := Vector2(-vec.y, vec.x) * local_cell * 0.09
 
 		var points: PackedVector2Array
 		if Direction.has(out_mask, dir):

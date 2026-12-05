@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://df52g183r6jg8"
-path="res://.godot/imported/yeah.wav-addc31c40b9934bbf5578f5eac89b6c5.sample"
+path="res://.godot/imported/oh_yeah.wav-7000c02156e73a4c805ffee4c17c2bfc.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/others/yeah.wav"
-dest_files=["res://.godot/imported/yeah.wav-addc31c40b9934bbf5578f5eac89b6c5.sample"]
+source_file="res://_Project/Arts/sounds/others/oh_yeah.wav"
+dest_files=["res://.godot/imported/oh_yeah.wav-7000c02156e73a4c805ffee4c17c2bfc.sample"]
 
 [params]
 
