@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://div6xel1fp8ym"
-path="res://.godot/imported/xmanbox.wav-f5e4bd3eb9a27e0d1ad86fafaa5d99fa.sample"
+path="res://.godot/imported/xmanbox.wav-9317eb5398fd19bb4efd9145a1f69495.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/声库/诗歌剧/句子/xmanbox.wav"
-dest_files=["res://.godot/imported/xmanbox.wav-f5e4bd3eb9a27e0d1ad86fafaa5d99fa.sample"]
+source_file="res://_Project/Arts/sounds/声库/诗歌剧/xmanbox.wav"
+dest_files=["res://.godot/imported/xmanbox.wav-9317eb5398fd19bb4efd9145a1f69495.sample"]
 
 [params]
 

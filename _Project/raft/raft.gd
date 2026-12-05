@@ -10,7 +10,9 @@ const DEFAULT_TEXTURE := preload("res://_Project/Arts/icon.svg")
 const DEFAULT_VISUAL_STATE_PATH := "res://_Project/raft/visual_states/default_visual_state.gd"
 
 ## 端口通道的宽度占格子的比例
-const PORT_WIDTH_RATIO: float = 0.15
+const PORT_WIDTH_RATIO: float = 0.3
+## 通道的占位颜色，比木筏贴图暗一档方便区分
+const PORT_MODULATE := Color(0.25, 0.25, 0.25, 1.0)
 ## 箭头长度占格子的比例
 const ARROW_SIZE_RATIO: float = 0.3
 
@@ -23,6 +25,9 @@ const ARROW_SIZE_RATIO: float = 0.3
 	set(value):
 		raft_rot = value
 		rotation = _rot_to_angle(value)
+		# 中心盖板不跟着木筏转，反向抵消
+		if is_node_ready() and _center_sprite != null:
+			_center_sprite.rotation = -rotation
 ## 表现状态脚本，为空时用占用闪烁那套
 @export var visual_state_script: Script
 
@@ -273,6 +278,7 @@ func _refresh_port_visuals() -> void:
 			continue
 
 		sprite.texture = port_texture
+		sprite.modulate = PORT_MODULATE
 		sprite.rotation = _rot_to_angle(dir)
 		sprite.position = Direction.dir_to_vec2(dir) * CELL_SIZE * 0.25 / parent_scale
 		# 未旋转时通道朝 UP，沿 Y 轴长、X 轴窄
@@ -283,11 +289,13 @@ func _refresh_port_visuals() -> void:
 
 
 ## 中心覆盖层：只换贴图，大小留在场景里调，代码不覆盖 scale
+## 旋转反向抵消父级，保证盖板朝向不跟着木筏转
 func _refresh_center_sprite() -> void:
 	if _center_sprite == null:
 		return
 
 	_center_sprite.texture = config.texture if config != null and config.texture != null else DEFAULT_TEXTURE
+	_center_sprite.rotation = -rotation
 
 
 ## 建表现状态；没配脚本时用默认的占用闪烁

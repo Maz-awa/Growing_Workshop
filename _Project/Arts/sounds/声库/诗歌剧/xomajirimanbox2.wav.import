@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://btw8wpngprdm3"
-path="res://.godot/imported/xomajirimanbox2.wav-c7bfe0e4db870e0a3f46b6a617548261.sample"
+path="res://.godot/imported/xomajirimanbox2.wav-43dd07a1e45eb1ec10a16d74aacc21f4.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/声库/诗歌剧/句子/xomajirimanbox2.wav"
-dest_files=["res://.godot/imported/xomajirimanbox2.wav-c7bfe0e4db870e0a3f46b6a617548261.sample"]
+source_file="res://_Project/Arts/sounds/声库/诗歌剧/xomajirimanbox2.wav"
+dest_files=["res://.godot/imported/xomajirimanbox2.wav-43dd07a1e45eb1ec10a16d74aacc21f4.sample"]
 
 [params]
 
