@@ -5,6 +5,8 @@ extends Entity
 ## 移动方式由 BulletType 指定的状态机决定；没配状态机时退回内置直线
 
 const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/bullet_types/straight_type.tres"
+## 子弹类型没配状态机脚本时用的默认状态机
+const DEFAULT_STATE_MACHINE_PATH := "res://_Project/bullet/bullet_state_machine.gd"
 
 var data: BulletData = BulletData.new()	# new 一个测试下
 ## 弧度制的飞行角度
@@ -133,13 +135,22 @@ func die() -> void:
 	queue_free()
 
 
-## 按子弹类型建移动状态机；类型或状态机脚本缺失时返回空，由内置直线兜底
+## 按子弹类型建移动状态机
+## 类型没配状态机脚本时用默认的 bullet_state_machine，再把 initial_state_key 交给它
+## 只有连默认状态机都拿不到时，才退回内置直线
 func _create_state_machine() -> BulletStateMachine:
 	var bullet_type := data.bullet_type
-	if bullet_type == null or bullet_type.state_machine_script == null:
+	if bullet_type == null:
 		return null
 
-	var machine := bullet_type.state_machine_script.new() as BulletStateMachine
+	var script := bullet_type.state_machine_script
+	if script == null:
+		script = load(DEFAULT_STATE_MACHINE_PATH) as Script
+
+	if script == null:
+		return null
+
+	var machine := script.new() as BulletStateMachine
 	if machine == null:
 		push_error("BulletType.state_machine_script 不是 BulletStateMachine 的子类")
 		return null

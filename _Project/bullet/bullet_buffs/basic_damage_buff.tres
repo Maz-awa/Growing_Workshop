@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="BulletBuff" format=3 uid="uid://iur7mimppy3v"]
+
+[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/bullet/bullet_buff.gd" id="1_fp0ah"]
+
+[resource]
+script = ExtResource("1_fp0ah")
+metadata/_custom_type_script = "uid://bk2smls2ghh01"
