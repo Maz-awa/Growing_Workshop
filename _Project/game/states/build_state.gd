@@ -34,6 +34,8 @@ func _on_enter() -> void:
 
 	sandbox.apply_build_camera()
 	sandbox.set_all_cores_firing(false)
+	sandbox.test_fire_button.button_pressed = false
+	sandbox.show_test_fire_switch()
 	sandbox.is_preview_visible = true
 	_preview_rot = Direction.UP
 
@@ -45,6 +47,7 @@ func _on_enter() -> void:
 
 
 func _on_exit() -> void:
+	sandbox.hide_test_fire_switch()
 	sandbox.set_all_cores_firing(true)
 	sandbox.is_preview_visible = false
 	sandbox.hide_build_preview()

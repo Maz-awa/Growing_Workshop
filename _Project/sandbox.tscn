@@ -33,6 +33,11 @@ texture = ExtResource("6_icon")
 [node name="CandidateBar" type="HBoxContainer" parent="UILayer" unique_id=878056286]
 metadata/_edit_use_anchors_ = true
 
+[node name="TestFireButton" type="Button" parent="UILayer" unique_id=910001]
+visible = false
+toggle_mode = true
+text = "试发射"
+
 [node name="FadeLayer" type="CanvasLayer" parent="." unique_id=2064250083]
 layer = 100
 

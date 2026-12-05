@@ -44,11 +44,14 @@ var _is_transitioning := false
 @onready var fade_rect: ColorRect = $FadeLayer/FadeRect
 @onready var ui_sprite: Sprite2D = $UILayer/UISprite
 @onready var candidate_bar: HBoxContainer = $UILayer/CandidateBar
+@onready var test_fire_button: Button = $UILayer/TestFireButton
 
 
 func _ready() -> void:
 	_load_raft_configs()
 	_update_ui_layout()
+
+	test_fire_button.toggled.connect(_on_test_fire_toggled)
 
 	player_ship.move_bounds = get_play_bounds()
 	player_ship.bullet_manager.despawn_bounds = get_battle_view_bounds()
@@ -113,6 +116,22 @@ func get_battle_view_bounds() -> Rect2:
 func set_all_cores_firing(p_is_firing: bool) -> void:
 	for core in raft_manager.get_cores():
 		core.is_firing = p_is_firing
+
+
+## 拼船阶段显示试发射开关
+func show_test_fire_switch() -> void:
+	test_fire_button.visible = true
+
+
+## 隐藏试发射开关，并把它复位成关闭（不清场上已有的子弹）
+func hide_test_fire_switch() -> void:
+	test_fire_button.visible = false
+	test_fire_button.button_pressed = false
+
+
+## 试发射开关被点击：亮着就让核心照常发弹，熄灭只停发不清理子弹
+func _on_test_fire_toggled(p_is_pressed: bool) -> void:
+	set_all_cores_firing(p_is_pressed)
 
 
 ## 切到战斗阶段的相机
@@ -265,6 +284,9 @@ func _update_ui_layout() -> void:
 
 	candidate_bar.position = Vector2(play_width + 12.0, viewport_height - CANDIDATE_BAR_HEIGHT - 12.0)
 	candidate_bar.size = Vector2(maxf(ui_width - 24.0, 0.0), CANDIDATE_BAR_HEIGHT)
+
+	test_fire_button.position = Vector2(play_width + 12.0, 12.0)
+	test_fire_button.size = Vector2(maxf(ui_width - 24.0, 0.0), 40.0)
 
 
 ## 递归扫描 RAFT_CONFIG_DIR，收集所有非核心的木筏配置进随机池
