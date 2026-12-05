@@ -17,8 +17,8 @@ const SMALL_START_FRAME: int = 300
 const SMALL_END_FRAME: int = 600
 const SMALL_INTERVAL_FRAMES: int = 48
 const SMALL_SIDE_OFFSET: float = 60.0
-const SMALL_TOP_OFFSET: float = 80.0
-const SMALL_TILT_DEGREE: float = 30.0
+const SMALL_TOP_OFFSET: float = 40.0
+const SMALL_TILT_DEGREE: float = 5.0
 
 const BIG_KEY: StringName = &"big"
 const BIG_SPAWN_Y: float = -600.0
@@ -39,7 +39,7 @@ var _is_cleared: bool = false
 
 
 func _init() -> void:
-	state_name = &"wave_0"
+	state_name = &"wave_5"
 
 
 func _on_enter() -> void:

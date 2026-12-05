@@ -21,7 +21,7 @@ const SMALL_RIGHT_START_FRAME: int = 300
 const SMALL_SIDE_OFFSET: float = 60.0
 ## 纵向位置：从区域上边界往下这么多，属于「靠上」
 const SMALL_TOP_OFFSET: float = 40.0
-## 斜飞角度，约 30 度
+## 斜飞角度，约 10 度
 const SMALL_TILT_DEGREE: float = 10.0
 
 var _elapsed_frames: int = 0
