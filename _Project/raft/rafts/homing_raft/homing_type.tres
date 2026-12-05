@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1_type")
 behavior_script = ExtResource("1_juc3w")
+modulate = Color(1, 1, 0, 1)
 shield_mult = 0.5
 body_mult = 0.5
 energy_mult = 0.5

@@ -153,4 +153,13 @@ func reset_for_reuse() -> void:
 ## 用于更新子弹的绘制表现
 func _on_data_changed() -> void:
 	var damage := bullet_data.get_damage()
-	modulate = Color.RED if damage.body > 1.0 else Color.WHITE
+
+	var type_modulate := Color.WHITE
+	if bullet_data.bullet_type != null:
+		type_modulate = bullet_data.bullet_type.modulate
+
+	# 类型配了非白色就用类型的颜色，否则退回「伤害超过 1 就变红」
+	if type_modulate != Color.WHITE:
+		modulate = type_modulate
+	else:
+		modulate = Color.RED if damage.body > 1.0 else Color.WHITE
