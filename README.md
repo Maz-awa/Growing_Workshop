@@ -12,14 +12,14 @@
 **战斗阶段**
 
 - 自动进入，1 秒准备期后敌人从上方生成
-- `WASD` 或方向键移动，按住 `Shift` 或鼠标右键切低速
+- `WASD` 或方向键移动，按住 `Shift` 或鼠标右键切低速；低速时核心上方显示红色判定点
 - 本波敌人清空后停 1.5 秒，再黑屏过场切到拼船
 
 **拼船阶段**
 
 - 船回到 `(0,0)`、镜头拉近，此时不能移动
 - 鼠标左键放置木筏（必须贴着已有木筏），`Q` `E` 旋转朝向，右键拆除
-- 放置范围：左右各 3 格、上下各 5 格；`(0,0)` 是锚点格，不能拆
+- 放置范围：左右各 3 格、上下各 4 格；`(0,0)` 是锚点格，不能拆
 - `空格` 回战斗
 
 木筏贴图的朝向就是子弹的出口方向，核心是暖色那块。
@@ -37,7 +37,7 @@ _Project/
     actual/                 船外真实子弹（Bullet / BulletState / BulletStateMachine / 默认直线状态机）
     sprite/                 船内子弹（BulletSprite / MoveState）
     data/                   子弹数据（BulletData / BulletBuff / BulletType / BulletCenterResult）
-    basic_buffs/            默认伤害 buff + 默认子弹类型（BulletType 是 BulletBuff 子类）
+    basic_buffs/            默认子弹类型（BulletType 是 BulletBuff 子类）
     common_buffs/           通用 buff 预留目录，跨木筏、跨敌人复用的放这里
     bullet_manager.gd       船内子弹调度器
   raft/                     木筏基础（实体、管理器、基类）
@@ -175,7 +175,8 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 **`BulletData extends Resource`** — 一颗子弹的数据
 
 - `signal data_changed`
-- `move_speed` / `faction` / `base_shield` / `base_body` / `base_energy` / `bullet_type` / `damage_buffs`
+- `move_speed` / `faction` / `max_steps` / `base_shield` / `base_body` / `base_energy` / `bullet_type` / `damage_buffs`
+- `max_steps`：舱内子弹能走过的格数上限，默认 16，木筏状态可以改写它
 - `enum Factions { NO_FACTION, PLAYER, ENEMY }`
 - `get_damage() -> Damage`：按「加算 → 乘算」算出三种类型的最终值
 
@@ -395,7 +396,6 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 | `bullet/actual/bullet.tscn` | `actual/bullet.gd` / `Arts/icon.svg` |
 | `bullet/sprite/bullet_sprite.tscn` | `sprite/bullet_sprite.gd` / `Arts/icon.svg` |
 | `bullet/basic_buffs/basic_bullet_type.tres` | `data/bullet_type.gd` / `actual/basic_bullet_state_machine.gd` |
-| `bullet/basic_buffs/basic_damage_buff.tres` | `data/bullet_buff.gd` |
 | `raft/rafts/*/*.tres` | `raft/data/raft_config.gd` / `bullet/data/bullet_buff.gd` / 各自的 `*_state_machine.gd` / `homing_type.tres`（追踪那块） |
 | `ship/enemy_ship/enemy_config.tres` | `enemy_config.gd` / `enemies/straight_chase_enemy/state_machine.gd` |
 | `ship/enemy_ship/enemy_bullet_data.tres` | `bullet/data/bullet_data.gd` |
