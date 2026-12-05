@@ -34,8 +34,8 @@ Entity (Area2D)
 signal entity_entered(entity: Entity)
 
 func _ready() -> void:
-    area_entered.connect(_on_area_entered)
-    _on_ready()
+	area_entered.connect(_on_area_entered)
+	_on_ready()
 
 func _on_ready() -> void:            # 钩子，子类覆写
 func get_aim_position() -> Vector2:  # 默认返回 global_position
@@ -83,13 +83,13 @@ var state_scripts: Array[Script] = []   # 外部配置的子状态
 var default_state_scripts: Array[Script] = []  # 子类 _init 里填
 
 func on_enter():
-    super()
-    _register_state_scripts()          # 注册 state_scripts，空则用 default
-    if _current != null:
-        _current.on_enter()
-        return
-    if initial_state_key != &"":
-        change_state_by_key(initial_state_key)   # 自动切初始状态
+	super()
+	_register_state_scripts()          # 注册 state_scripts，空则用 default
+	if _current != null:
+		_current.on_enter()
+		return
+	if initial_state_key != &"":
+		change_state_by_key(initial_state_key)   # 自动切初始状态
 
 func register_state(key, state)              # 注入 _setup_state 后入表
 func register_state_from_script(script)      # 从脚本 new 出来再注册
@@ -149,7 +149,7 @@ BulletData (Resource)
 └── damage_buffs: Array[BulletBuff]
 
 func get_damage() -> Damage:
-    基础值 → 遍历 damage_buffs 加 flat（含 bullet_type 的 flat）→ 遍历加 mult（每个 buff 独立乘区）
+	基础值 → 遍历 damage_buffs 加 flat（含 bullet_type 的 flat）→ 遍历加 mult（每个 buff 独立乘区）
 ```
 
 **`duplicate(true)` 是必须的。** 同一个 `BulletData` 实例被多颗子弹共享会互相写穿 buff 列表。`Raft.request_spawn` / 分裂类状态 / `EnemyShip.fire_at` 都做了深拷贝。
@@ -204,11 +204,11 @@ if not is_equal_approx(speed_ratio, 1.0): data.move_speed *= speed_ratio
 
 ```gdscript
 spawn_bullet(cell, dir, data, step, source = null, life_left = -1) -> void
-    # source 非空时挂到它的 pending_spawns，否则进本帧队列
-    # life_left < 0 时用 initial_life
+	# source 非空时挂到它的 pending_spawns，否则进本帧队列
+	# life_left < 0 时用 initial_life
 
 request_launch(data, angle, position) -> void
-    # 进 _pending_launches，本帧末尾发射
+	# 进 _pending_launches，本帧末尾发射
 
 clear_all_ship_bullets() / clear_all_world_bullets()
 cell_to_world(cell) -> Vector2
@@ -258,18 +258,18 @@ func reset_for_reuse()         # 回池前复原所有字段
 
 ```gdscript
 func _handle_bullet(data, in_dir, sprite) -> BulletCenterResult:
-    var res := BulletCenterResult.new()
-    _apply_bullet_config(data, res)          # stay_time / buffs / bullet_type
+	var res := BulletCenterResult.new()
+	_apply_bullet_config(data, res)          # stay_time / buffs / bullet_type
 
-    var current_state := _current_state()
-    if current_state != null:
-        current_state.handle_bullet(data, res, in_dir, sprite)
+	var current_state := _current_state()
+	if current_state != null:
+		current_state.handle_bullet(data, res, in_dir, sprite)
 
-    if res.is_passable:
-        var world_out_dir := Direction.dir_rotate(_resolve_out_dir(), raft_rot)
-        request_spawn(cell, world_out_dir, data, sprite)
+	if res.is_passable:
+		var world_out_dir := Direction.dir_rotate(_resolve_out_dir(), raft_rot)
+		request_spawn(cell, world_out_dir, data, sprite)
 
-    return res
+	return res
 ```
 
 `_resolve_out_dir()` 会校验 `default_out_dir` 是否在 `out_ports_mask` 里，不在就告警并按 `UP → RIGHT → DOWN → LEFT` 回退。
@@ -284,52 +284,52 @@ func _handle_bullet(data, in_dir, sprite) -> BulletCenterResult:
 
 ```gdscript
 func _physics_process(delta):
-    if despawn_bounds.has_area() and not despawn_bounds.has_point(global_position):
-        die(); return
-    if behavior != null:
-        behavior.physics_update(delta); return
-    move_straight(delta)
+	if despawn_bounds.has_area() and not despawn_bounds.has_point(global_position):
+		die(); return
+	if behavior != null:
+		behavior.physics_update(delta); return
+	move_straight(delta)
 
 func move_straight(delta):
-    var displacement := Vector2.from_angle(angle) * data.move_speed * delta
-    var hit := _sweep(displacement)
-    if hit.is_empty(): position += displacement; return
-    position += displacement * float(hit["fraction"])
-    _on_hit(hit["collider"] as Entity)
+	var displacement := Vector2.from_angle(angle) * data.move_speed * delta
+	var hit := _sweep(displacement)
+	if hit.is_empty(): position += displacement; return
+	position += displacement * float(hit["fraction"])
+	_on_hit(hit["collider"] as Entity)
 ```
 
 **`_sweep` 是这套判定最容易写错的地方**：
 
 ```gdscript
 func _sweep(p_displacement: Vector2) -> Dictionary:
-    var params := PhysicsShapeQueryParameters2D.new()
-    params.shape = hit_shape.shape
-    params.collide_with_areas = true
-    params.collide_with_bodies = false
-    params.collision_mask = collision_mask
-    var exclude_rids: Array[RID] = [get_rid()]
+	var params := PhysicsShapeQueryParameters2D.new()
+	params.shape = hit_shape.shape
+	params.collide_with_areas = true
+	params.collide_with_bodies = false
+	params.collision_mask = collision_mask
+	var exclude_rids: Array[RID] = [get_rid()]
 
-    while true:
-        params.transform = start_transform
-        params.motion = p_displacement
-        params.exclude = exclude_rids
+	while true:
+		params.transform = start_transform
+		params.motion = p_displacement
+		params.exclude = exclude_rids
 
-        var fractions := space_state.cast_motion(params)
-        if fractions.size() < 2 or fractions[0] >= 1.0:
-            return {}                              # 一路无阻挡
+		var fractions := space_state.cast_motion(params)
+		if fractions.size() < 2 or fractions[0] >= 1.0:
+			return {}                              # 一路无阻挡
 
-        params.transform = start_transform.translated(p_displacement * fractions[1])
-        params.motion = Vector2.ZERO
+		params.transform = start_transform.translated(p_displacement * fractions[1])
+		params.motion = Vector2.ZERO
 
-        var hits := space_state.intersect_shape(params, 8)
-        if hits.is_empty(): return {}
+		var hits := space_state.intersect_shape(params, 8)
+		if hits.is_empty(): return {}
 
-        for hit in hits:
-            var collider: Object = hit["collider"]
-            if collider is Entity and _can_interact_with(collider as Entity):
-                return {"collider": collider, "fraction": fractions[0]}
-            exclude_rids.append(hit["rid"] as RID)
-    return {}
+		for hit in hits:
+			var collider: Object = hit["collider"]
+			if collider is Entity and _can_interact_with(collider as Entity):
+				return {"collider": collider, "fraction": fractions[0]}
+			exclude_rids.append(hit["rid"] as RID)
+	return {}
 ```
 
 要点：
@@ -369,9 +369,9 @@ var behavior: State
 var visual_state: RaftVisualState
 
 func _physics_process(delta):
-    if behavior != null: behavior.physics_update(delta)
-    if visual_state != null: visual_state.physics_update(delta)
-    _on_physics_update(delta)      # 钩子，默认实现只有核心发射逻辑
+	if behavior != null: behavior.physics_update(delta)
+	if visual_state != null: visual_state.physics_update(delta)
+	_on_physics_update(delta)      # 钩子，默认实现只有核心发射逻辑
 ```
 
 **`_physics_process` 是实函数，子类不要覆写。** 曾经 `CoreRaft` 覆写它但没调 `super()`，导致状态机和表现层全停。现在核心就是 `config.is_core = true` 的普通 `Raft`，逻辑在 `_on_physics_update` 钩子里。
@@ -470,9 +470,9 @@ rebuild()                         # 扫自己的子节点重建登记表
 var stats: ShipStats
 
 func _ready():
-    stats = _create_stats()
-    stats.died.connect(_on_death)
-    super()
+	stats = _create_stats()
+	stats.died.connect(_on_death)
+	super()
 
 func take_damage(damage: Damage) -> float:  # 转发给 stats
 func _on_death(cause):                      # 默认 queue_free
@@ -494,19 +494,19 @@ max_shield: float = 0.0
 shield: float
 
 func take_damage(damage: Damage) -> float:
-    if not is_alive(): return 0.0
-    var applied := 0.0
-    var body_ratio := 1.0
-    if damage.shield > 0.0 and shield > 0.0:
-        var absorbed := minf(damage.shield, shield)
-        shield -= absorbed
-        applied += absorbed
-        body_ratio = (damage.shield - absorbed) / damage.shield
-    var body_damage := damage.body * body_ratio
-    hp -= body_damage
-    applied += body_damage
-    if is_zero_approx(hp): die()
-    return applied
+	if not is_alive(): return 0.0
+	var applied := 0.0
+	var body_ratio := 1.0
+	if damage.shield > 0.0 and shield > 0.0:
+		var absorbed := minf(damage.shield, shield)
+		shield -= absorbed
+		applied += absorbed
+		body_ratio = (damage.shield - absorbed) / damage.shield
+	var body_damage := damage.body * body_ratio
+	hp -= body_damage
+	applied += body_damage
+	if is_zero_approx(hp): die()
+	return applied
 
 func die(cause) / is_alive()
 ```
@@ -521,9 +521,9 @@ func die(cause) / is_alive()
 @export var move_speed / slow_ratio / max_hp(10) / max_shield(15)
 
 func _on_ready():
-    add_to_group(&"entity_player")
-    raft_manager.build_initial_layout()
-    bullet_manager.raft_manager = raft_manager
+	add_to_group(&"entity_player")
+	raft_manager.build_initial_layout()
+	bullet_manager.raft_manager = raft_manager
 
 func _create_stats() -> ShipStats:   # 按 max_hp / max_shield 建 stats
 func _physics_process(delta):        # 输入 + 低速 + 低速时显示判定点 + clamp 到 move_bounds
@@ -549,14 +549,14 @@ var despawn_bounds: Rect2
 var extra_data: Dictionary = {}       # 外部附加参数，EnemyShip 不关心内容
 
 func _on_ready():
-    add_to_group(&"entity_enemy")
-    if config.scale != 1.0: scale = Vector2(s, s)
-    behavior = _create_behavior()
-    连 hp_changed / shield_changed，刷新血条
+	add_to_group(&"entity_enemy")
+	if config.scale != 1.0: scale = Vector2(s, s)
+	behavior = _create_behavior()
+	连 hp_changed / shield_changed，刷新血条
 
 func _on_death(cause):
-    if cause != DeathCause.LEFT_SCREEN: AudioManager.play_sfx(&"laugh", -12.0)
-    super(cause)
+	if cause != DeathCause.LEFT_SCREEN: AudioManager.play_sfx(&"laugh", -12.0)
+	super(cause)
 
 func fire_at(target_position, bullet_data) -> void
 func get_target_position() -> Vector2   # 目标失效时退回 extra_data[FALLBACK_TARGET_KEY]
@@ -609,12 +609,12 @@ var last_target_position: Vector2               # 目标最后已知位置
 var _target_lost: bool
 
 func start_wave(wave = null):
-    clear_all()
-    wave = p_wave
-    _build_wave_config_dict(wave)               # 按 EnemyConfig.key 建字典
-    wave_behavior = _create_wave_behavior(wave)
-    if wave_behavior != null: return            # 交给波次状态
-    _remaining = wave_size; _is_spawning = true # 默认流程
+	clear_all()
+	wave = p_wave
+	_build_wave_config_dict(wave)               # 按 EnemyConfig.key 建字典
+	wave_behavior = _create_wave_behavior(wave)
+	if wave_behavior != null: return            # 交给波次状态
+	_remaining = wave_size; _is_spawning = true # 默认流程
 
 func spawn_one(config = null) -> EnemyShip
 func clear_all() / notify_wave_cleared()
@@ -622,20 +622,20 @@ func get_alive_count() -> int
 func get_wave_enemy_config(key) -> EnemyConfig
 
 func _physics_process(delta):
-    _update_target_cache()                      # 记录目标最后位置
-    if wave_behavior != null:
-        wave_behavior.physics_update(delta)
-        return
-    ...默认流程...
+	_update_target_cache()                      # 记录目标最后位置
+	if wave_behavior != null:
+		wave_behavior.physics_update(delta)
+		return
+	...默认流程...
 ```
 
 **`_on_enemy_died` 里有个分叉**：
 
 ```gdscript
 func _on_enemy_died(_cause):
-    _alive = maxi(_alive - 1, 0)
-    if wave_behavior != null: return    # 走波次行为时清场判定交给状态自己
-    _check_wave_cleared()
+	_alive = maxi(_alive - 1, 0)
+	if wave_behavior != null: return    # 走波次行为时清场判定交给状态自己
+	_check_wave_cleared()
 ```
 
 不加这个判断的话 `wave_cleared` 会发两次（一次来自死亡回调，一次来自波次状态），`BattleState` 会重复进过场。
@@ -669,7 +669,7 @@ var current_wave_index: int
 var preview_cell / is_preview_visible / preview_raft
 
 @onready player_ship / raft_manager / enemy_manager / camera / fade_rect
-         ui_sprite / candidate_bar / test_fire_button / health_bar / shield_bar / body_bar
+		 ui_sprite / candidate_bar / test_fire_button / health_bar / shield_bar / body_bar
 ```
 
 `_ready` 顺序：加载配置 → 布局 UI → 注边界 → 建阶段机 → 切初始阶段。
@@ -697,9 +697,9 @@ func _on_enter(): 清子弹 / 开相机 / 开核心 / 显血条 / 连 wave_clear
 func _on_exit():  关核心 / 隐血条 / 断信号 / clear_all
 func _physics_update(delta): 倒计时 → _start_current_wave() 或 change_phase_with_transition(&"build")
 func _start_current_wave():
-    var index := sandbox.current_wave_index % wave_count
-    sandbox.current_wave_index = (index + 1) % wave_count    # 取完立刻推进
-    sandbox.enemy_manager.start_wave(sandbox.wave_configs[index])
+	var index := sandbox.current_wave_index % wave_count
+	sandbox.current_wave_index = (index + 1) % wave_count    # 取完立刻推进
+	sandbox.enemy_manager.start_wave(sandbox.wave_configs[index])
 ```
 
 **索引推进放在开波时而不是清波回调里**。早期放在 `_on_wave_cleared` 里没生效过，挪到 `_start_current_wave` 才稳定。
