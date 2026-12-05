@@ -5,7 +5,7 @@
 [ext_resource type="Resource" uid="uid://boypg123odg7v" path="res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_config.tres" id="3_basic"]
 [ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/small_enemy/small_enemy_config.tres" id="4_small"]
 [ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/big_enemy/big_enemy_config.tres" id="5_big"]
-[ext_resource type="Script" path="res://_Project/game/waves/wave_5_state.gd" id="6_state"]
+[ext_resource type="Script" path="res://_Project/game/waves/wave_0_state.gd" id="6_state"]
 
 [resource]
 script = ExtResource("1_cfg")

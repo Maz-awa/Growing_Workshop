@@ -32,7 +32,7 @@ var _is_cleared: bool = false
 
 
 func _init() -> void:
-	state_name = &"wave_5"
+	state_name = &"wave_0"
 
 
 func _on_enter() -> void:
