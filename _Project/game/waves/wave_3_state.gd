@@ -17,9 +17,13 @@ const BASIC_INTERVAL_FRAMES: int = 60
 const BASIC_SPAWN_Y: float = -600.0
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
+## big 出场后等多少帧才开始刷 basic，120 帧 = 2 秒
+const BIG_LEAD_FRAMES: int = 120
+
 var _big_spawned: bool = false
 var _basic_spawned: int = 0
 var _cooldown_frames: int = 0
+var _delay_frames: int = 0
 var _is_cleared: bool = false
 
 
@@ -31,6 +35,7 @@ func _on_enter() -> void:
 	_big_spawned = false
 	_basic_spawned = 0
 	_cooldown_frames = 0
+	_delay_frames = BIG_LEAD_FRAMES
 	_is_cleared = false
 
 
@@ -42,7 +47,12 @@ func _physics_update(_delta: float) -> void:
 		_big_spawned = true
 		return
 
-	# big 摆好后开始按节奏刷 basic，两者并行
+	# big 出场后先等一段时间，再开始刷 basic
+	if _delay_frames > 0:
+		_delay_frames -= 1
+		return
+
+	# 按节奏刷 basic
 	if _basic_spawned < BASIC_COUNT:
 		if _cooldown_frames > 0:
 			_cooldown_frames -= 1

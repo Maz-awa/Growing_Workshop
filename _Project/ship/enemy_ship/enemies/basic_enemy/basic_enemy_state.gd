@@ -4,7 +4,7 @@ extends EnemyState
 
 const INIT_MOVE_SPEED: float = 400.0
 const MOVE_DURATION: float = 1.0
-const ATTACK_INTERVAL: float = 3.0
+const ATTACK_INTERVAL: float = 1.0
 
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 
