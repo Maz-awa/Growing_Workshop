@@ -23,7 +23,7 @@ signal wave_cleared
 var despawn_bounds: Rect2 = Rect2()
 
 ## 当前波次资源，为空时走下面的默认刷怪流程
-var wave: EnemyWave
+var wave: EnemyWaveConfig
 ## 当前波次的行为，由 wave.behavior_script 创建；为空时同样走默认流程
 var wave_behavior: State
 
@@ -39,7 +39,7 @@ var _is_spawning: bool = false
 
 ## 开始一波；重复调用会先清场再重新开始
 ## 传了 wave 且它配了 behavior_script 时，刷怪节奏交给波次行为，默认流程不再跑
-func start_wave(p_wave: EnemyWave = null) -> void:
+func start_wave(p_wave: EnemyWaveConfig = null) -> void:
 	clear_all()
 
 	wave = p_wave
@@ -139,13 +139,13 @@ func _check_wave_cleared() -> void:
 
 ## 按波次资源创建行为，原理同木筏与敌人
 ## 单个状态和状态机都支持；配置的资源为空时返回空，走默认刷怪流程
-func _create_wave_behavior(p_wave: EnemyWave) -> State:
+func _create_wave_behavior(p_wave: EnemyWaveConfig) -> State:
 	if p_wave == null or p_wave.behavior_script == null:
 		return null
 
 	var behavior := p_wave.behavior_script.new() as State
 	if behavior == null:
-		push_error("EnemyWave.behavior_script 不是 State 子类")
+		push_error("EnemyWaveConfig.behavior_script 不是 State 子类")
 		return null
 
 	# 注入宿主

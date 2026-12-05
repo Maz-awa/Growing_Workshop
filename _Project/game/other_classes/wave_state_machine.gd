@@ -4,7 +4,7 @@ extends StateMachine
 ## 和 EnemyStateMachine / RaftStateMachine 同构：管注册和注入，具体行为写在状态里
 
 var manager: EnemyManager
-var wave: EnemyWave
+var wave: EnemyWaveConfig
 
 
 ## 只接受波次状态

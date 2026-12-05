@@ -6,4 +6,4 @@ extends State
 ## 生成敌人用的管理器
 var manager: EnemyManager
 ## 这一波的数据
-var wave: EnemyWave
+var wave: EnemyWaveConfig
