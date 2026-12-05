@@ -52,7 +52,8 @@ _Project/
       homing_raft/          追踪木筏
   ship/                     船基类、玩家船、敌人
     player_ship/            玩家船场景与脚本
-    enemy_ship/             敌人脚本、配置、管理器
+    enemy_ship/             敌人脚本、管理器
+      data/                 EnemyConfig / EnemyStats / EnemyAttackConfig
       enemies/              自定义敌人，每个一个目录
         straight_chase_enemy/
   game/                     游戏阶段机与阶段状态
@@ -109,7 +110,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 敌人、木筏、子弹都不写子类，靠「配置资源 + 行为脚本」描述：
 
-- `EnemyConfig`：血量、移速、`behavior_script`
+- `EnemyConfig`：血量、护盾、`behavior_script`
 - `RaftConfig`：进出端口、默认出口、停留时间、buff、贴图、`behavior_script`
 - `BulletType`：`behavior_script` + 伤害修正
 - `RaftPlacement`：一块木筏的 `scene` / `config` / `cell` / `raft_rot`，由 `RaftManager.initial_layout` 批量生成
@@ -297,11 +298,11 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `fire_at(target_position, bullet_data)`：朝目标发射一颗敌方子弹
 - `get_stats() -> EnemyStats` / `get_target_position() -> Vector2`
 
-**`EnemyConfig extends Resource`**：`max_hp` / `move_speed` / `behavior_script` / `state_scripts`
+**`EnemyConfig extends Resource`**：`max_hp` / `max_shield` / `behavior_script` / `state_scripts`。移动速度属于状态职责，不在这里配。
 
 **`EnemyAttackConfig extends Resource`**：`attack_range` / `attack_interval_frames` / `bullet_data`，由攻击状态自己 `preload`
 
-**`EnemyStats extends ShipStats`**：`move_speed`，`setup(config)`
+**`EnemyStats extends ShipStats`**：`setup(config)`，灌 `max_hp` / `max_shield`。移动速度不在这里，由状态自己定义。
 
 **`EnemyManager extends Node2D`**
 
@@ -400,9 +401,9 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 | `bullet/sprite/bullet_sprite.tscn` | `sprite/bullet_sprite.gd` / `Arts/icon.svg` |
 | `bullet/basic_buffs/basic_bullet_type.tres` | `data/bullet_type.gd` / `actual/basic_bullet_state_machine.gd` |
 | `raft/rafts/*/*.tres` | `raft/data/raft_config.gd` / `bullet/data/bullet_buff.gd` / 各自的 `*_state_machine.gd` / `homing_type.tres`（追踪那块） |
-| `ship/enemy_ship/enemy_config.tres` | `enemy_config.gd` / `enemies/straight_chase_enemy/state_machine.gd` |
+| `ship/enemy_ship/enemy_config.tres` | `data/enemy_config.gd` / `enemies/straight_chase_enemy/state_machine.gd` |
 | `ship/enemy_ship/enemy_bullet_data.tres` | `bullet/data/bullet_data.gd` |
-| `ship/enemy_ship/enemies/straight_chase_enemy/attack_config.tres` | `enemy_attack_config.gd` / `enemy_bullet_data.tres` |
+| `ship/enemy_ship/enemies/straight_chase_enemy/attack_config.tres` | `data/enemy_attack_config.gd` / `enemy_bullet_data.tres` |
 
 ### 项目配置
 
