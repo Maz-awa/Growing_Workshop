@@ -1,7 +1,6 @@
 class_name EnemyShip
 extends Ship
-
-
+## 敌人的意思是不是哥们
 const BULLET_SCENE := preload("res://_Project/bullet/actual/bullet.tscn")
 ## 血条满宽，两条共用
 const BAR_WIDTH: float = 24.0
