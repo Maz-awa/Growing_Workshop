@@ -6,7 +6,7 @@ extends EnemyState
 ## 子弹模板，复用 basic_enemy 那份（自带敌人子弹 type）
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 ## 移动速度恒定，像素/秒
-const MOVE_SPEED: float = 300.0
+const MOVE_SPEED: float = 200.0
 ## 每轮连发多少发
 const BURST_COUNT: int = 5
 ## 连发之间的秒数
