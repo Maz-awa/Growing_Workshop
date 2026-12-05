@@ -81,9 +81,11 @@ func _refresh_health_bars() -> void:
 
 
 ## 敌人死亡时放音效，之后交给 Ship._on_death 销毁
-func _on_death(_death_cause) -> void:
-	AudioManager.play_sfx(&"laugh", -12.0)
-	super(_death_cause)
+## 自然离开战斗区域的不算阵亡，不放音效
+func _on_death(p_death_cause) -> void:
+	if p_death_cause != ShipStats.DeathCause.LEFT_SCREEN:
+		AudioManager.play_sfx(&"laugh", -12.0)
+	super(p_death_cause)
 
 
 ## 朝目标位置发射一颗子弹

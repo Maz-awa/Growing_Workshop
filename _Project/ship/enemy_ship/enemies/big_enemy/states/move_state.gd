@@ -3,8 +3,8 @@ extends EnemyState
 ## 和 basic 的区别：不瞄准玩家，只沿 y 轴往下走
 
 
-const MOVE_SPEED: float = 400.0
-const MOVE_DURATION: float = 1.0
+const MOVE_SPEED: float = 200.0
+const MOVE_DURATION: float = 2.5
 
 var _elapsed: float = 0.0
 
