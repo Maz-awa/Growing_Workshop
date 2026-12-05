@@ -2,8 +2,8 @@ extends EnemyState
 ## 逐渐减速向玩家移动一段距离后停下，并定时发射子弹
 
 
-const INIT_MOVE_SPEED: float = 100.0
-const MOVE_DURATION: float = 4.0
+const INIT_MOVE_SPEED: float = 400.0
+const MOVE_DURATION: float = 1.0
 const ATTACK_INTERVAL: float = 3.0
 
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
