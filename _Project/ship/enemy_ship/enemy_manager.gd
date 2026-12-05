@@ -22,6 +22,11 @@ signal wave_cleared
 ## 敌人子弹飞出这个矩形就销毁，由 Sandbox 注入
 var despawn_bounds: Rect2 = Rect2()
 
+## 当前波次资源，为空时走下面的默认刷怪流程
+var wave: EnemyWave
+## 当前波次的行为，由 wave.behavior_script 创建；为空时同样走默认流程
+var wave_behavior: State
+
 ## 本波还没生成的敌人数量
 var _remaining: int = 0
 ## 场上还活着的敌人数量
@@ -33,8 +38,16 @@ var _is_spawning: bool = false
 
 
 ## 开始一波；重复调用会先清场再重新开始
-func start_wave() -> void:
+## 传了 wave 且它配了 behavior_script 时，刷怪节奏交给波次行为，默认流程不再跑
+func start_wave(p_wave: EnemyWave = null) -> void:
 	clear_all()
+
+	wave = p_wave
+	wave_behavior = _create_wave_behavior(wave)
+
+	if wave_behavior != null:
+		return
+
 	_remaining = wave_size
 	_cooldown_frames = 0
 	_is_spawning = true
@@ -45,12 +58,24 @@ func clear_all() -> void:
 	_remaining = 0
 	_alive = 0
 
+	if wave_behavior != null:
+		wave_behavior.on_exit()
+		wave_behavior = null
+
+	wave = null
+
 	for enemy in get_children():
 		if enemy is EnemyShip:
 			enemy.queue_free()
 
 
+## 场上还活着的敌人数量，波次状态用来判断是否清场
+func get_alive_count() -> int:
+	return _alive
+
+
 ## 立刻生成一只敌人，不参与波次计数以外的逻辑
+## 有当前波次时，敌人配置和生成位置都从波次资源里读
 func spawn_one() -> EnemyShip:
 	if enemy_scene == null:
 		push_error("EnemyManager 没有配置 enemy_scene")
@@ -61,13 +86,22 @@ func spawn_one() -> EnemyShip:
 		push_error("EnemyManager.enemy_scene 不是 EnemyShip 场景")
 		return null
 
-	if enemy_config != null:
-		enemy.config = enemy_config
+	var config := enemy_config
+	var spawn_y_value := spawn_y
+	var spawn_range := spawn_x_range
+
+	if wave != null:
+		config = wave.enemy_config
+		spawn_y_value = wave.spawn_y
+		spawn_range = wave.spawn_x_range
+
+	if config != null:
+		enemy.config = config
 	enemy.target_entity = target_entity
 	enemy.despawn_bounds = despawn_bounds
 	enemy.position = Vector2(
-		randf_range(-spawn_x_range, spawn_x_range),
-		spawn_y
+		randf_range(-spawn_range, spawn_range),
+		spawn_y_value
 	)
 
 	add_child(enemy)
@@ -77,7 +111,12 @@ func spawn_one() -> EnemyShip:
 	return enemy
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	# 配了波次行为就完全交给它，默认流程不参与
+	if wave_behavior != null:
+		wave_behavior.physics_update(delta)
+		return
+
 	if not _is_spawning:
 		return
 
@@ -105,3 +144,31 @@ func _check_wave_cleared() -> void:
 	if _is_spawning or _remaining > 0 or _alive > 0:
 		return
 	wave_cleared.emit()
+
+
+## 按波次资源创建行为，原理同木筏与敌人
+## 单个状态和状态机都支持；配置的资源为空时返回空，走默认刷怪流程
+func _create_wave_behavior(p_wave: EnemyWave) -> State:
+	if p_wave == null or p_wave.behavior_script == null:
+		return null
+
+	var behavior := p_wave.behavior_script.new() as State
+	if behavior == null:
+		push_error("EnemyWave.behavior_script 不是 State 子类")
+		return null
+
+	# 注入宿主
+	if behavior is WaveStateMachine:
+		(behavior as WaveStateMachine).manager = self
+		(behavior as WaveStateMachine).wave = p_wave
+	elif behavior is WaveState:
+		(behavior as WaveState).manager = self
+		(behavior as WaveState).wave = p_wave
+
+	# 状态机要注册子状态
+	if behavior is StateMachine:
+		(behavior as StateMachine).state_scripts = p_wave.state_scripts
+
+	behavior.on_enter()
+
+	return behavior
