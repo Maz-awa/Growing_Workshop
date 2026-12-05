@@ -29,7 +29,7 @@ enum Factions {
 
 ## 计算最终伤害
 ## 顺序：基础值 → 全部加算 → 全部乘算
-## 每个 buff 对每种伤害类型都是一个独立乘区，不做分组
+## 乘算值是直接相乘的系数（1.0 不变、1.2 +20%、0.5 减半），每个 buff 都是独立乘区
 func get_damage() -> Damage:
 	var result := Damage.new()
 	result.shield = base_shield
@@ -47,13 +47,13 @@ func get_damage() -> Damage:
 		result.energy += bullet_type.energy_flat
 
 	for buff in damage_buffs:
-		result.shield *= 1.0 + buff.shield_mult
-		result.body *= 1.0 + buff.body_mult
-		result.energy *= 1.0 + buff.energy_mult
+		result.shield *= buff.shield_mult
+		result.body *= buff.body_mult
+		result.energy *= buff.energy_mult
 
 	if bullet_type != null:
-		result.shield *= 1.0 + bullet_type.shield_mult
-		result.body *= 1.0 + bullet_type.body_mult
-		result.energy *= 1.0 + bullet_type.energy_mult
+		result.shield *= bullet_type.shield_mult
+		result.body *= bullet_type.body_mult
+		result.energy *= bullet_type.energy_mult
 
 	return result

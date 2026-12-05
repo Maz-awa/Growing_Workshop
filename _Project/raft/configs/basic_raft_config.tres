@@ -6,4 +6,5 @@
 [resource]
 script = ExtResource("2_ux7ra")
 display_name = "普通"
+in_ports_mask = 14
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
