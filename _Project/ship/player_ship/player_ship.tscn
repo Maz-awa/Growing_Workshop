@@ -14,7 +14,7 @@ scene = ExtResource("10_raftscene")
 config = ExtResource("11_corecfg")
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_fwa1v"]
-radius = 2.0
+radius = 1.0
 
 [node name="PlayerShip" type="Area2D" unique_id=579477068]
 script = ExtResource("1_05p40")

@@ -1,8 +1,8 @@
 extends WaveState
-## 波次 5：三种敌人同时推进
-## - basic：每 1.5 秒一只，共 10 只
-## - small：每 0.8 秒一只，左右交替生成，共 20 只
-## - big：第 6 秒从屏幕正上方落下一只
+## 波次 5：三种敌人分时段推进
+## - basic：每 1.5 秒一只，共 10 只，全程持续
+## - big：第 0 秒靠左侧落下一只，第 10 秒靠右侧落下另一只
+## - small：第 5 秒到第 10 秒之间，每 0.8 秒一只，左右交替
 
 
 const BASIC_KEY: StringName = &"basic"
@@ -12,20 +12,27 @@ const BASIC_SPAWN_Y: float = -600.0
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const SMALL_KEY: StringName = &"small"
-const SMALL_COUNT: int = 20
+## small 只在第 5 秒到第 10 秒之间刷
+const SMALL_START_FRAME: int = 300
+const SMALL_END_FRAME: int = 600
 const SMALL_INTERVAL_FRAMES: int = 48
 const SMALL_SIDE_OFFSET: float = 60.0
 const SMALL_TOP_OFFSET: float = 80.0
 const SMALL_TILT_DEGREE: float = 30.0
 
 const BIG_KEY: StringName = &"big"
-const BIG_SPAWN_FRAME: int = 360
 const BIG_SPAWN_Y: float = -600.0
+## 左、右两只 big 的触发帧
+const BIG_LEFT_FRAME: int = 0
+const BIG_RIGHT_FRAME: int = 600
+## 距离游玩区左右边界内侧多少
+const BIG_SIDE_OFFSET: float = 80.0
 
 var _elapsed_frames: int = 0
 var _basic_spawned: int = 0
 var _small_spawned: int = 0
-var _big_spawned: bool = false
+var _big_left_spawned: bool = false
+var _big_right_spawned: bool = false
 var _next_basic_frame: int = 0
 var _next_small_frame: int = 0
 var _is_cleared: bool = false
@@ -39,9 +46,10 @@ func _on_enter() -> void:
 	_elapsed_frames = 0
 	_basic_spawned = 0
 	_small_spawned = 0
-	_big_spawned = false
+	_big_left_spawned = false
+	_big_right_spawned = false
 	_next_basic_frame = 0
-	_next_small_frame = 0
+	_next_small_frame = SMALL_START_FRAME
 	_is_cleared = false
 
 
@@ -51,19 +59,29 @@ func _physics_update(_delta: float) -> void:
 		_basic_spawned += 1
 		_next_basic_frame += BASIC_INTERVAL_FRAMES
 
-	if _small_spawned < SMALL_COUNT and _elapsed_frames >= _next_small_frame:
-		# 偶数只从左侧，奇数只从右侧
-		_spawn_small(_small_spawned % 2 == 0)
-		_small_spawned += 1
-		_next_small_frame += SMALL_INTERVAL_FRAMES
+	# small 只在时间窗口内刷，偶数只从左侧、奇数只从右侧
+	if _elapsed_frames >= SMALL_START_FRAME and _elapsed_frames < SMALL_END_FRAME:
+		if _elapsed_frames >= _next_small_frame:
+			_spawn_small(_small_spawned % 2 == 0)
+			_small_spawned += 1
+			_next_small_frame += SMALL_INTERVAL_FRAMES
 
-	if not _big_spawned and _elapsed_frames >= BIG_SPAWN_FRAME:
-		_spawn_big()
-		_big_spawned = true
+	if not _big_left_spawned and _elapsed_frames >= BIG_LEFT_FRAME:
+		_spawn_big(true)
+		_big_left_spawned = true
+
+	if not _big_right_spawned and _elapsed_frames >= BIG_RIGHT_FRAME:
+		_spawn_big(false)
+		_big_right_spawned = true
 
 	_elapsed_frames += 1
 
-	if _basic_spawned < BASIC_COUNT or _small_spawned < SMALL_COUNT or not _big_spawned:
+	# basic 刷完、两只 big 都出来、small 时间窗也结束了，才开始判清场
+	if _basic_spawned < BASIC_COUNT:
+		return
+	if not _big_left_spawned or not _big_right_spawned:
+		return
+	if _elapsed_frames < SMALL_END_FRAME:
 		return
 
 	if not _is_cleared and manager.get_alive_count() == 0:
@@ -100,8 +118,12 @@ func _spawn_small(p_is_left: bool) -> void:
 	enemy.extra_data[&"move_direction"] = direction
 
 
-## 从屏幕正上方落下一只
-func _spawn_big() -> void:
+## p_is_left 为 true 时靠游玩区左侧，否则靠右侧
+func _spawn_big(p_is_left: bool) -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BIG_KEY))
-	if enemy != null:
-		enemy.position = Vector2(0.0, BIG_SPAWN_Y)
+	if enemy == null:
+		return
+
+	var bounds := manager.play_bounds
+	var spawn_x := bounds.position.x + BIG_SIDE_OFFSET if p_is_left else bounds.end.x - BIG_SIDE_OFFSET
+	enemy.position = Vector2(spawn_x, BIG_SPAWN_Y)
