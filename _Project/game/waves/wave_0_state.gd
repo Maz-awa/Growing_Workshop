@@ -1,5 +1,5 @@
 extends WaveState
-## 波次 4：
+## 波次 0（测试用，实际是原波次 4）：
 ## - 每 1 秒刷 1 只 basic，共 10 只
 ## - 第 0 秒起每 0.3 秒从左侧上方区域外刷 1 只向右下斜飞的 small，共 4 只
 ## - 第 5 秒起每 0.3 秒从右侧上方区域外刷 1 只向左下斜飞的 small，共 4 只
@@ -35,7 +35,7 @@ var _is_cleared: bool = false
 
 
 func _init() -> void:
-	state_name = &"wave_4"
+	state_name = &"wave_0"
 
 
 func _on_enter() -> void:
