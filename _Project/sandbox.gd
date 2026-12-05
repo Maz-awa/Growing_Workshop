@@ -15,6 +15,8 @@ const WAVE_CONFIG_DIR := "res://_Project/game/waves"
 const PREVIEW_RAFT_SCENE := preload("res://_Project/raft/raft.tscn")
 ## 右侧候选条的高度
 const CANDIDATE_BAR_HEIGHT: float = 100.0
+## 右侧玩家血量条的高度
+const HP_BAR_HEIGHT: float = 24.0
 
 ## 游玩区宽高比（宽 / 高），高度取满视口，宽度由它算出
 @export_range(0.3, 2.0, 0.01) var play_area_aspect: float = 0.9
@@ -51,6 +53,8 @@ var _is_transitioning := false
 @onready var ui_sprite: Sprite2D = $UILayer/UISprite
 @onready var candidate_bar: HBoxContainer = $UILayer/CandidateBar
 @onready var test_fire_button: Button = $UILayer/TestFireButton
+@onready var health_bar: Control = $UILayer/HealthBar
+@onready var hp_fill: ColorRect = $UILayer/HealthBar/HpFill
 
 
 func _ready() -> void:
@@ -59,6 +63,9 @@ func _ready() -> void:
 	_update_ui_layout()
 
 	test_fire_button.toggled.connect(_on_test_fire_toggled)
+
+	if is_instance_valid(player_ship):
+		player_ship.stats.hp_changed.connect(_on_player_hp_changed)
 
 	player_ship.move_bounds = get_play_bounds()
 	player_ship.bullet_manager.despawn_bounds = get_battle_view_bounds()
@@ -140,6 +147,35 @@ func hide_test_fire_switch() -> void:
 ## 试发射开关被点击：亮着就让核心照常发弹，熄灭只停发不清理子弹
 func _on_test_fire_toggled(p_is_pressed: bool) -> void:
 	set_all_cores_firing(p_is_pressed)
+
+
+## 战斗阶段显示玩家血量条
+func show_health_bar() -> void:
+	health_bar.visible = true
+	_refresh_player_health()
+
+
+## 离开战斗阶段隐藏
+func hide_health_bar() -> void:
+	health_bar.visible = false
+
+
+func _on_player_hp_changed(_current: float, _maximum: float) -> void:
+	_refresh_player_health()
+
+
+## 按玩家当前血量刷新条的宽度
+func _refresh_player_health() -> void:
+	if not is_instance_valid(player_ship) or player_ship.stats == null:
+		hp_fill.size.x = 0.0
+		return
+
+	var stats := player_ship.stats
+	var ratio := 0.0
+	if stats.max_hp > 0.0:
+		ratio = stats.hp / stats.max_hp
+
+	hp_fill.size = Vector2(health_bar.size.x * clampf(ratio, 0.0, 1.0), health_bar.size.y)
 
 
 ## 切到战斗阶段的相机
@@ -295,6 +331,11 @@ func _update_ui_layout() -> void:
 
 	test_fire_button.position = Vector2(play_width + 12.0, 12.0)
 	test_fire_button.size = Vector2(maxf(ui_width - 24.0, 0.0), 40.0)
+
+	# 玩家血量条放在试发射按钮下面
+	health_bar.position = Vector2(play_width + 12.0, 64.0)
+	health_bar.size = Vector2(maxf(ui_width - 24.0, 0.0), HP_BAR_HEIGHT)
+	_refresh_player_health()
 
 
 ## 递归扫描 RAFT_CONFIG_DIR，收集所有非核心的木筏配置进随机池

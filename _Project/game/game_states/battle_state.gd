@@ -24,6 +24,7 @@ func _on_enter() -> void:
 
 	sandbox.apply_battle_camera()
 	sandbox.set_all_cores_firing(true)
+	sandbox.show_health_bar()
 
 	if not sandbox.enemy_manager.wave_cleared.is_connected(_on_wave_cleared):
 		sandbox.enemy_manager.wave_cleared.connect(_on_wave_cleared)
@@ -36,6 +37,7 @@ func _on_enter() -> void:
 
 func _on_exit() -> void:
 	sandbox.set_all_cores_firing(false)
+	sandbox.hide_health_bar()
 
 	if sandbox.enemy_manager.wave_cleared.is_connected(_on_wave_cleared):
 		sandbox.enemy_manager.wave_cleared.disconnect(_on_wave_cleared)
