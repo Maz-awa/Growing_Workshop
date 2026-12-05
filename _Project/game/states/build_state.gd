@@ -9,7 +9,7 @@ const ROT_STEPS: Array[int] = [Direction.UP, Direction.RIGHT, Direction.DOWN, Di
 const ANCHOR_CELL := Vector2i.ZERO
 ## 拼船可放置范围：左右各 3 格、上下各 5 格
 const PLACE_HALF_WIDTH: int = 3
-const PLACE_HALF_HEIGHT: int = 5
+const PLACE_HALF_HEIGHT: int = 4
 ## 每次进拼船抽几块木筏
 const CANDIDATE_COUNT: int = 3
 

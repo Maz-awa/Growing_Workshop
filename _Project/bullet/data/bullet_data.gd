@@ -13,6 +13,8 @@ enum Factions {
 @export var move_speed: float = 900.0
 ## 子弹阵营
 @export var faction: Factions = Factions.PLAYER
+## 舱内子弹允许走过的格数上限，state 可以改写这个值
+@export var max_steps: int = 16
 
 ## 基础护盾伤害，创建时定死，之后只读
 @export var base_shield: float = 1.0

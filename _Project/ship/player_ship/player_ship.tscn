@@ -6,26 +6,12 @@
 [ext_resource type="PackedScene" path="res://_Project/raft/raft.tscn" id="10_raftscene"]
 [ext_resource type="Resource" path="res://_Project/raft/rafts/core_raft/core_config.tres" id="11_corecfg"]
 [ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/data/raft_placement.gd" id="12_placement"]
-[ext_resource type="Resource" uid="uid://dv7lipsdry1yq" path="res://_Project/raft/rafts/split_raft/split_raft_config.tres" id="13_splitcfg"]
+[ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="14_icon"]
 
 [sub_resource type="Resource" id="RaftPlacement_core"]
 script = ExtResource("12_placement")
 scene = ExtResource("10_raftscene")
 config = ExtResource("11_corecfg")
-
-[sub_resource type="Resource" id="RaftPlacement_split_right"]
-script = ExtResource("12_placement")
-scene = ExtResource("10_raftscene")
-config = ExtResource("13_splitcfg")
-cell = Vector2i(1, 0)
-raft_rot = 2
-
-[sub_resource type="Resource" id="RaftPlacement_split_left"]
-script = ExtResource("12_placement")
-scene = ExtResource("10_raftscene")
-config = ExtResource("13_splitcfg")
-cell = Vector2i(-1, 0)
-raft_rot = 8
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_fwa1v"]
 radius = 2.5
@@ -45,8 +31,15 @@ metadata/_custom_type_script = "uid://gy0mpu0t7tm1"
 [node name="RaftManager" type="Node2D" parent="." unique_id=1090614414]
 script = ExtResource("9_raftmgr")
 raft_scene = ExtResource("10_raftscene")
-initial_layout = Array[ExtResource("12_placement")]([SubResource("RaftPlacement_core"), SubResource("RaftPlacement_split_right"), SubResource("RaftPlacement_split_left")])
+initial_layout = Array[ExtResource("12_placement")]([SubResource("RaftPlacement_core")])
 metadata/_custom_type_script = "uid://nfiu68a5djxs"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=211200047]
 shape = SubResource("CircleShape2D_fwa1v")
+
+[node name="HitPoint" type="Sprite2D" parent="."]
+z_index = 325
+visible = false
+modulate = Color(1, 0.25, 0.25, 0.9)
+scale = Vector2(0.04, 0.04)
+texture = ExtResource("14_icon")

@@ -14,6 +14,8 @@ var is_movement_enabled: bool = true
 
 @onready var raft_manager: RaftManager = $RaftManager
 @onready var bullet_manager: BulletManager = $BulletManager
+## 低速时显示的判定点，仿东方
+@onready var _hit_point: Sprite2D = $HitPoint
 
 
 ## 船创建完成后建立木筏管理器与子弹管理器的引用关系
@@ -28,14 +30,18 @@ func _on_ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if not is_movement_enabled:
+		_hit_point.visible = false
 		return
+
+	var is_focusing := Input.is_action_pressed(&"focus_mode")
+	_hit_point.visible = is_focusing
 
 	var direction := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
 	if direction == Vector2.ZERO:
 		return
 
 	var speed := move_speed
-	if Input.is_action_pressed(&"focus_mode"):
+	if is_focusing:
 		speed *= slow_ratio
 
 	global_position = (global_position + direction * speed * delta).clamp(

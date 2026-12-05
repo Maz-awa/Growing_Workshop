@@ -4,8 +4,6 @@ extends Node2D
 ## 每物理帧按「停留 → 运动 → 死亡表现 → 待生成舱内子弹 → 待发射真实子弹」五段处理
 ## 子弹节点本身不参与计算，所有判断都在这里
 
-## 子弹最多允许经过的木筏数
-const MAX_STEPS: int = 8
 ## 船内子弹的场景文件
 const BULLET_SPRITE_SCENE := preload("res://_Project/bullet/sprite/bullet_sprite.tscn")
 ## 真实子弹的场景文件
@@ -118,7 +116,12 @@ func _tick_moving(sprite: BulletSprite) -> void:
 		_recycle(sprite)
 		return
 
-	if sprite.step_count > MAX_STEPS:
+	# 步数上限跟着子弹数据走，state 可以改这个值
+	var max_steps := 16
+	if sprite.bullet_data != null:
+		max_steps = sprite.bullet_data.max_steps
+
+	if sprite.step_count > max_steps:
 		_kill(sprite, BulletSprite.DeathCause.EXHAUSTED)
 		return
 
