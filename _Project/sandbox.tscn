@@ -4,7 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://djw4ktosl4wt" path="res://_Project/ship/player_ship/player_ship.tscn" id="1_gbu0c"]
 [ext_resource type="Script" uid="uid://yygk1avav6bu" path="res://_Project/sandbox.gd" id="3_sandbox"]
 [ext_resource type="Script" uid="uid://cvnd8wd7daqyq" path="res://_Project/ship/enemy_ship/enemy_manager.gd" id="4_enemymgr"]
-[ext_resource type="Resource" uid="uid://cuysn0qrdqdj3" path="res://_Project/ship/enemy_ship/enemy_config.tres" id="5_config"]
+[ext_resource type="Resource" uid="uid://boypg123odg7v" path="res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_config.tres" id="5_config"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="6_icon"]
 
 [node name="Sandbox" type="Node2D" unique_id=734282718]

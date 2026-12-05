@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://nfiu68a5djxs" path="res://_Project/raft/raft_manager.gd" id="9_raftmgr"]
 [ext_resource type="PackedScene" uid="uid://bns5fann4h1rw" path="res://_Project/raft/raft.tscn" id="10_raftscene"]
 [ext_resource type="Resource" uid="uid://unh6c8fv1f1y" path="res://_Project/raft/rafts/core_raft/core_config.tres" id="11_corecfg"]
-[ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/data/raft_placement.gd" id="12_placement"]
+[ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/other_classes/raft_placement.gd" id="12_placement"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="14_icon"]
 
 [sub_resource type="Resource" id="RaftPlacement_core"]

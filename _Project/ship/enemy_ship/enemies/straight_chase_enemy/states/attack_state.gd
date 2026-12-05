@@ -2,8 +2,8 @@ extends EnemyState
 ## 原地发射子弹，超距或失去目标时切回追击
 ## 攻击参数属于状态自己，不单独做配置资源
 
-## 子弹模板
-const BULLET_DATA := preload("res://_Project/ship/enemy_ship/enemy_bullet_data.tres")
+## 子弹模板，暂时借用 basic_enemy 的，这个敌人要自己独占时再复制一份
+const BULLET_DATA := preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 ## 触发开火的距离
 const ATTACK_RANGE: float = 200.0
 ## 两次开火的间隔帧数

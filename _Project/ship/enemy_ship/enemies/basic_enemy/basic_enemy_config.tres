@@ -1,7 +1,9 @@
 [gd_resource type="Resource" script_class="EnemyConfig" format=3 uid="uid://boypg123odg7v"]
 
-[ext_resource type="Script" uid="uid://cele08cot6kyx" path="res://_Project/ship/enemy_ship/data/enemy_config.gd" id="1_58b8v"]
+[ext_resource type="Script" uid="uid://bivtppqao5wf7" path="res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_state.gd" id="1_piv84"]
+[ext_resource type="Script" uid="uid://cele08cot6kyx" path="res://_Project/ship/enemy_ship/other_classes/enemy_config.gd" id="2_643dp"]
 
 [resource]
-script = ExtResource("1_58b8v")
+script = ExtResource("2_643dp")
+behavior_script = ExtResource("1_piv84")
 metadata/_custom_type_script = "uid://cele08cot6kyx"

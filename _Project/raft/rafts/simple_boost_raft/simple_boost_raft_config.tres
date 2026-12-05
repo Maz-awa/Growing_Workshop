@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://jxukvoghqvsb"]
 
-[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/bullet/data/bullet_buff.gd" id="1_rhdh2"]
-[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="2_mkgti"]
+[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/bullet/other_classes/bullet_buff.gd" id="1_rhdh2"]
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/other_classes/raft_config.gd" id="2_mkgti"]
 [ext_resource type="Resource" uid="uid://iur7mimppy3v" path="res://_Project/raft/rafts/simple_boost_raft/simple_boost_buff.tres" id="2_qriq6"]
 
 [resource]
