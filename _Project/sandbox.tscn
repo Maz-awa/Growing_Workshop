@@ -44,13 +44,13 @@ text = "试发射"
 visible = false
 mouse_filter = 2
 
-[node name="HpBackground" type="ColorRect" parent="UILayer/HealthBar" unique_id=910202]
+[node name="ShieldBar" type="ColorRect" parent="UILayer/HealthBar" unique_id=910202]
 mouse_filter = 2
-color = Color(0.12, 0.12, 0.18, 1)
+color = Color(0.5, 0.8, 1, 1)
 
-[node name="HpFill" type="ColorRect" parent="UILayer/HealthBar" unique_id=910203]
+[node name="BodyBar" type="ColorRect" parent="UILayer/HealthBar" unique_id=910203]
 mouse_filter = 2
-color = Color(0.85, 0.2, 0.25, 1)
+color = Color(1, 0.9, 0.3, 1)
 
 [node name="FadeLayer" type="CanvasLayer" parent="." unique_id=2064250083]
 layer = 100
