@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="EnemyConfig" format=3 uid="uid://cuysn0qrdqdj3"]
 
-[ext_resource type="Script" uid="uid://cele08cot6kyx" path="res://_Project/ship/enemy_ship/enemy_config.gd" id="1_config"]
+[ext_resource type="Script" uid="uid://cele08cot6kyx" path="res://_Project/ship/enemy_ship/data/enemy_config.gd" id="1_config"]
 [ext_resource type="Script" uid="uid://djornek4dssnk" path="res://_Project/ship/enemy_ship/enemies/straight_chase_enemy/state_machine.gd" id="3_sm"]
 
 [resource]
