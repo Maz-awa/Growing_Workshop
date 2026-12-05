@@ -7,8 +7,12 @@ extends EnemyState
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 ## 移动速度恒定，像素/秒
 const MOVE_SPEED: float = 300.0
-## 两发之间的秒数
-const SHOOT_INTERVAL: float = 0.2
+## 每轮连发多少发
+const BURST_COUNT: int = 5
+## 连发之间的秒数
+const BURST_INTERVAL: float = 0.1
+## 一轮总时长，5 × 0.1 连发 + 0.6 冷却
+const CYCLE_TIME: float = 1.1
 ## 离开战斗区域后还要飞多久才消失，秒
 const OFF_SCREEN_LIFETIME: float = 0.5
 ## 射击方向固定朝世界下方
@@ -21,7 +25,10 @@ const PLAY_BOUNDS_KEY: StringName = &"play_bounds"
 ## 外部没给方向时的默认值
 const DEFAULT_MOVE_DIRECTION: Vector2 = Vector2.DOWN
 
-var _shoot_timer: float = 0.0
+## 当前处在循环的第几秒
+var _cycle_time: float = 0.0
+## 本轮已经打到第几发
+var _fire_index: int = 0
 var _off_screen_time: float = 0.0
 ## 是否已经进入过战斗区域，没进过就不算出屏
 var _has_entered: bool = false
@@ -32,7 +39,8 @@ func _init() -> void:
 
 
 func _on_enter() -> void:
-	_shoot_timer = 0.0
+	_cycle_time = 0.0
+	_fire_index = 0
 	_off_screen_time = 0.0
 	_has_entered = false
 
@@ -43,13 +51,22 @@ func _physics_update(delta: float) -> void:
 	if direction != Vector2.ZERO:
 		enemy_ship.global_position += direction.normalized() * MOVE_SPEED * delta
 
-	# 朝世界下方定时射击
-	_shoot_timer -= delta
-	if _shoot_timer <= 0.0:
-		enemy_ship.fire_at(enemy_ship.global_position + SHOOT_AIM_OFFSET, BULLET_DATA)
-		_shoot_timer = SHOOT_INTERVAL
-
+	_update_shooting(delta)
 	_update_off_screen(delta)
+
+
+## 连发 BURST_COUNT 发、每发间隔 BURST_INTERVAL，之后进入冷却，一轮共 CYCLE_TIME
+func _update_shooting(delta: float) -> void:
+	_cycle_time += delta
+
+	# 连发区间内按每个发射点补发，一帧跨过多个点也不会漏
+	while _fire_index < BURST_COUNT and _cycle_time >= float(_fire_index) * BURST_INTERVAL:
+		enemy_ship.fire_at(enemy_ship.global_position + SHOOT_AIM_OFFSET, BULLET_DATA)
+		_fire_index += 1
+
+	if _cycle_time >= CYCLE_TIME:
+		_cycle_time -= CYCLE_TIME
+		_fire_index = 0
 
 
 ## 从 extra_data 读移动方向，没给或类型不对就用默认值

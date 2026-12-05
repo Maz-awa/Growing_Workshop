@@ -13,16 +13,16 @@ const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const SMALL_KEY: StringName = &"small"
 const SMALL_COUNT_PER_SIDE: int = 4
-const SMALL_INTERVAL_FRAMES: int = 18
+const SMALL_INTERVAL_FRAMES: int = 9
 ## 第一只左右 small 的触发帧：左侧 0 秒，右侧 5 秒
 const SMALL_LEFT_START_FRAME: int = 0
 const SMALL_RIGHT_START_FRAME: int = 300
 ## 刷在区域外多远的位置
 const SMALL_SIDE_OFFSET: float = 60.0
 ## 纵向位置：从区域上边界往下这么多，属于「靠上」
-const SMALL_TOP_OFFSET: float = 80.0
+const SMALL_TOP_OFFSET: float = 40.0
 ## 斜飞角度，约 30 度
-const SMALL_TILT_DEGREE: float = 30.0
+const SMALL_TILT_DEGREE: float = 10.0
 
 var _elapsed_frames: int = 0
 var _basic_spawned: int = 0
