@@ -140,7 +140,11 @@ func _show_damage_number(p_position: Vector2, p_amount: float) -> void:
 	container.z_index = 4000
 
 	var label := Label.new()
-	label.text = "%g" % p_amount
+	# GDScript 不支持 %g，整数就显示整数，小数保留一位
+	if is_equal_approx(p_amount, roundf(p_amount)):
+		label.text = str(roundi(p_amount))
+	else:
+		label.text = "%.1f" % p_amount
 	label.add_theme_font_size_override("font_size", 14)
 	label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.4))
 	container.add_child(label)
