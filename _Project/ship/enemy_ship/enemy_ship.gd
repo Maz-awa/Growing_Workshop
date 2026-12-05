@@ -113,8 +113,9 @@ func get_stats() -> EnemyStats:
 
 
 ## 获得目标实体的瞄准坐标
+## 目标可能在游戏过程中被销毁，freed 的引用不能直接判 null，用 is_instance_valid
 func get_target_position() -> Vector2:
-	if target_entity == null:
+	if not is_instance_valid(target_entity):
 		return global_position
 	return target_entity.get_aim_position()
 

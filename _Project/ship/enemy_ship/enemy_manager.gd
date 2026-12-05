@@ -104,7 +104,9 @@ func spawn_one(p_config: EnemyConfig = null) -> EnemyShip:
 	var config := p_config if p_config != null else enemy_config
 	if config != null:
 		enemy.config = config
-	enemy.target_entity = target_entity
+	# 玩家可能已经死了，freed 的引用赋给带类型的属性会直接报错，先判有效
+	if is_instance_valid(target_entity):
+		enemy.target_entity = target_entity
 	enemy.despawn_bounds = despawn_bounds
 	enemy.extra_data[&"play_bounds"] = play_bounds
 	enemy.position = Vector2(

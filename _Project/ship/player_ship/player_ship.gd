@@ -51,7 +51,7 @@ func _physics_process(delta: float) -> void:
 
 func _on_death(_death_cause) -> void:
 	print("哎你怎么似了")
-	AudioManager.play_sfx(&"lives")
+	AudioManager.play_sfx(&"lives", -12.0)
 	# 占位：暂时直接销毁，以后改成留在场上显示残骸 / 失败界面
 	queue_free()
 
