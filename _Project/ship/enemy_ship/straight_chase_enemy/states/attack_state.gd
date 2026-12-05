@@ -1,5 +1,8 @@
 extends EnemyState
 ## 原地发射子弹，超距或失去目标时切回追击
+## 攻击参数属于这个状态，不挂在敌人本体上
+
+const ATTACK_CONFIG := preload("res://_Project/ship/enemy_ship/straight_chase_enemy/attack_config.tres")
 
 var _cooldown_frames: int
 
@@ -18,13 +21,9 @@ func _physics_update(_delta: float) -> void:
 		change_state_to(&"chase")
 		return
 
-	var enemy_stats := enemy_ship.get_stats()
-	if enemy_stats == null:
-		return
-
 	var target := enemy_ship.get_target_position()
 
-	if enemy_ship.get_aim_position().distance_to(target) > enemy_stats.attack_range:
+	if enemy_ship.get_aim_position().distance_to(target) > ATTACK_CONFIG.attack_range:
 		change_state_to(&"chase")
 		return
 
@@ -32,5 +31,5 @@ func _physics_update(_delta: float) -> void:
 		_cooldown_frames -= 1
 		return
 
-	enemy_ship.fire_at(target)
-	_cooldown_frames = enemy_stats.attack_interval_frames
+	enemy_ship.fire_at(target, ATTACK_CONFIG.bullet_data)
+	_cooldown_frames = ATTACK_CONFIG.attack_interval_frames

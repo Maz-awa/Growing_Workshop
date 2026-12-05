@@ -39,14 +39,14 @@ func _on_death(_death_cause) -> void:
 
 
 ## 朝目标位置发射一颗子弹
-func fire_at(p_target_position: Vector2) -> void:
-	var enemy_stats := get_stats()
-	if enemy_stats == null or enemy_stats.bullet_data == null:
-		push_error("EnemyShip 缺少 bullet_data，无法开火")
+## 子弹模板由调用方（攻击状态）提供，敌人本体不再持有攻击参数
+func fire_at(p_target_position: Vector2, p_data: BulletData) -> void:
+	if p_data == null:
+		push_error("EnemyShip.fire_at 收到空 BulletData，无法开火")
 		return
 
 	# 每发都复制一份，避免多个敌人共用同一个 BulletData 时把 buff 写穿
-	var data := enemy_stats.bullet_data.duplicate(true) as BulletData
+	var data := p_data.duplicate(true) as BulletData
 	data.faction = faction
 
 	var bullet := BULLET_SCENE.instantiate() as Bullet

@@ -1,12 +1,9 @@
 [gd_resource type="Resource" script_class="EnemyConfig" format=3 uid="uid://cuysn0qrdqdj3"]
 
 [ext_resource type="Script" uid="uid://cele08cot6kyx" path="res://_Project/ship/enemy_ship/enemy_config.gd" id="1_config"]
-[ext_resource type="Resource" uid="uid://dut4kbl15aoiw" path="res://_Project/ship/enemy_ship/enemy_bullet_data.tres" id="2_bullet"]
 [ext_resource type="Script" uid="uid://djornek4dssnk" path="res://_Project/ship/enemy_ship/straight_chase_enemy/state_machine.gd" id="3_sm"]
 
 [resource]
 script = ExtResource("1_config")
 max_hp = 2.0
-attack_interval_frames = 180
-bullet_data = ExtResource("2_bullet")
 state_machine_script = ExtResource("3_sm")
