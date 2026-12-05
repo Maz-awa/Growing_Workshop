@@ -20,6 +20,7 @@
 - 船回到 `(0,0)`、镜头拉近，此时不能移动
 - 鼠标左键放置木筏（必须贴着已有木筏），`Q` `E` 旋转朝向，右键拆除
 - 放置范围：左右各 3 格、上下各 4 格；`(0,0)` 是锚点格，不能拆
+- 右侧上方的「试发射」按钮点亮后核心照常发弹，可以实时看子弹路线；熄灭只停发，场上已有子弹不会被清掉
 - `空格` 回战斗
 
 木筏贴图的朝向就是子弹的出口方向，核心是暖色那块。
@@ -323,9 +324,10 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `var preview_cell: Vector2i` / `var is_preview_visible: bool`
 - `world_to_cell(position)` / `get_play_bounds()` / `get_battle_view_bounds()`
 - `set_all_cores_firing(is_firing)`
+- `show_test_fire_switch()` / `hide_test_fire_switch()`：拼船阶段的试发射开关显隐
 - `apply_battle_camera()` / `apply_build_camera()`
 - `change_phase_with_transition(key)`：黑屏淡入淡出后切阶段
-- `@onready`：`player_ship` / `raft_manager` / `enemy_manager` / `camera` / `fade_rect` / `ui_panel`
+- `@onready`：`player_ship` / `raft_manager` / `enemy_manager` / `camera` / `fade_rect` / `ui_sprite` / `candidate_bar` / `test_fire_button`
 
 **`GameState extends State`**：`var sandbox: Sandbox`
 
