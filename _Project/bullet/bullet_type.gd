@@ -11,8 +11,3 @@ extends BulletBuff
 @export var states_dir_path: String
 ## 初始状态 key
 @export var initial_state_key: StringName = &"straight"
-
-## 穿透次数：0 = 命中即死，-1 = 无限穿透，正数 = 还能穿几次
-@export var pierce_count: int = 0
-## 追踪转向速度（弧度/秒），0 表示不追踪，由 homing_state 读取
-@export var homing_turn_rate: float = 0.0

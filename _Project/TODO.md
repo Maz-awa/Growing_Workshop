@@ -726,7 +726,7 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 **遗留**
 
-- [x] 子弹类型行为：`BulletType.pierce_count` 穿透（记已命中 RID 防重打）、`homing_state` 追踪最近敌方 `Ship` ✅ 2026-12-05
+- [ ] 子弹类型行为：穿透 / 追踪（用户 2026-12-05 明确说还没让动，等指令）
 - [x] 音效接入：`AudioManager` 递归扫 `Arts/sounds/`，按文件名当 key；已接木筏放下 / 拆下、核心发射、子弹命中、进入战斗、本波清空、玩家死亡 ✅ 2026-12-05
 - [x] autoload 脚本收进 `_Project/autoload/` ✅ 2026-12-05
 - [x] 音效文件中文名改英文 ✅ 2026-12-05

@@ -34,7 +34,7 @@ _Project/
   autoload/                 全局自动加载脚本（对象池、音效）
   basic_classes/            Entity / State / StateMachine / Direction
   bullet/                   子弹数据、伤害模型、船内表现、真实子弹、管理器
-    states/                 船外子弹的移动状态（straight / homing）
+    states/                 船外子弹的移动状态（straight）
     bullet_types/           子弹类型资源（straight_type.tres）
   raft/                     木筏、木筏配置、木筏管理器、木筏行为状态
     configs/                拼船随机池的候选配置
@@ -158,8 +158,6 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 **`BulletType extends BulletBuff`** — 子弹类型，唯一能改变行为的 buff
 
 - `state_machine_script: Script` / `states_dir_path: String` / `initial_state_key: StringName`
-- `pierce_count: int`：0 命中即死，-1 无限穿透，正数是还能穿几次
-- `homing_turn_rate: float`：追踪转向速度（弧度/秒），0 不追踪
 
 **`BulletData extends Resource`** — 一颗子弹的数据
 
@@ -181,7 +179,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`BulletStateMachine extends StateMachine`** — `can_handle` 判 `is BulletState`
 
-**子弹状态**：`bullet/states/straight_state.gd`（每帧调 `bullet.move_straight(delta)`）、`homing_state.gd`（朝最近敌方 `Ship` 转向后再推进）
+**子弹状态**：`bullet/states/straight_state.gd`（每帧调 `bullet.move_straight(delta)`）
 
 **`BulletSprite extends Sprite2D`** — 船内子弹，纯数据 + 贴图
 

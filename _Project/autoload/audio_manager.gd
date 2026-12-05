@@ -24,7 +24,8 @@ func _ready() -> void:
 
 
 ## 播放一个音效。key 不存在时静默返回，方便素材还没到位时先接调用点
-func play_sfx(p_key: StringName) -> void:
+## p_volume_db 用来临时压低音量，负值变小，正值变大
+func play_sfx(p_key: StringName, p_volume_db: float = 0.0) -> void:
 	var stream: AudioStream = sfx_map.get(p_key)
 	if stream == null or _players.is_empty():
 		return
@@ -33,6 +34,7 @@ func play_sfx(p_key: StringName) -> void:
 	_next_index = (_next_index + 1) % _players.size()
 
 	player.stream = stream
+	player.volume_db = p_volume_db
 	player.play()
 
 

@@ -207,7 +207,7 @@ func _fire(p_dir: int) -> void:
 
 	bullet_manager.spawn_bullet(cell, p_dir, BulletData.new(), 0)
 	core_fired.emit(p_dir)
-	AudioManager.play_sfx(&"xjimix")
+	AudioManager.play_sfx(&"xjimix2")
 
 
 # ↓ 这玩意是ai写的 ↓
