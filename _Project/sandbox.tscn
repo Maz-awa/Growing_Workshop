@@ -12,6 +12,7 @@ script = ExtResource("3_sandbox")
 metadata/_custom_type_script = "uid://yygk1avav6bu"
 
 [node name="PlayerShip" parent="." unique_id=579477068 instance=ExtResource("1_gbu0c")]
+unique_name_in_owner = true
 
 [node name="EnemyManager" type="Node2D" parent="." unique_id=1647602019 node_paths=PackedStringArray("target_entity")]
 unique_name_in_owner = true

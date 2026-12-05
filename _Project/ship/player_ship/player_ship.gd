@@ -12,8 +12,8 @@ var move_bounds: Rect2 = Rect2(-151.0, -476.0, 643.0, 552.0)
 ## 是否允许移动，拼船阶段由阶段状态机关闭
 var is_movement_enabled: bool = true
 
-@onready var raft_manager: RaftManager = $RaftManager
-@onready var bullet_manager: BulletManager = $BulletManager
+@onready var raft_manager: RaftManager = %RaftManager
+@onready var bullet_manager: BulletManager = %BulletManager
 ## 低速时显示的判定点，仿东方
 @onready var _hit_point: Sprite2D = $HitPoint
 

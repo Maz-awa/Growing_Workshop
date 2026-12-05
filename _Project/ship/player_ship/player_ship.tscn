@@ -29,6 +29,7 @@ script = ExtResource("8_l671f")
 metadata/_custom_type_script = "uid://gy0mpu0t7tm1"
 
 [node name="RaftManager" type="Node2D" parent="." unique_id=1090614414]
+unique_name_in_owner = true
 script = ExtResource("9_raftmgr")
 raft_scene = ExtResource("10_raftscene")
 initial_layout = Array[ExtResource("12_placement")]([SubResource("RaftPlacement_core")])

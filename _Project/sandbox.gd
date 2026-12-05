@@ -37,8 +37,8 @@ var preview_raft: Raft
 
 var _is_transitioning := false
 
-@onready var player_ship: PlayerShip = $PlayerShip
-@onready var raft_manager: RaftManager = $PlayerShip/RaftManager
+@onready var player_ship: PlayerShip = %PlayerShip
+@onready var raft_manager: RaftManager = %PlayerShip.raft_manager
 @onready var enemy_manager: EnemyManager = %EnemyManager
 @onready var camera: Camera2D = $Camera2D
 @onready var fade_rect: ColorRect = $FadeLayer/FadeRect
