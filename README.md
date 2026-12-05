@@ -341,7 +341,8 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - 内部 8 个 `AudioStreamPlayer` 轮转
 - `play_sfx(key: StringName)`：库里没有这个 key 就静默返回
 - 启动时递归扫描 `res://_Project/Arts/sounds/`，**文件名去扩展名就是 key**（`destroy`、`lives`、`xjimix`…），重名时后者覆盖并报警
-- 当前接入的事件：木筏放下 `wow`、木筏拆下 `oh_yeah`、核心发射 `xjimix`、子弹命中 `xmanbox2`、进入战斗 `xomajirimanbox`、本波清空 `xwashaimanbox`、玩家死亡 `lives`
+- 当前接入的事件：木筏放下 `wow`、木筏拆下 `oh_yeah`、核心发射 `xjimix2`、子弹命中 `xmanbox2`、进入战斗 `xomajirimanbox`、本波清空 `xwashaimanbox`、玩家死亡 `lives`、敌人死亡 `laugh`（-6 dB）
+- 每个 key 一个独立 `AudioStreamPlayer`，`max_polyphony = 4`，不同音效之间不会互相抢占截断
 
 ## 约定
 

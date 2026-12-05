@@ -204,10 +204,10 @@ func _fire(p_dir: int) -> void:
 	if bullet_manager == null:
 		push_error("核心 %s 找不到 BulletManager，无法发弹" % name)
 		return
-
+	
 	bullet_manager.spawn_bullet(cell, p_dir, BulletData.new(), 0)
 	core_fired.emit(p_dir)
-	AudioManager.play_sfx(&"xjimix2", -20.0)
+	AudioManager.play_sfx(&"xjimix2", -26.0)
 
 
 # ↓ 这玩意是ai写的 ↓
@@ -218,7 +218,7 @@ func _resolve_out_dir() -> int:
 	var out_dir := config.default_out_dir
 	if Direction.has(config.out_ports_mask, out_dir):
 		return out_dir
-
+	
 	var fallback := Direction.NONE
 	for direction in Direction.DIRECTIONS:
 		if Direction.has(config.out_ports_mask, direction):
