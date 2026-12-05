@@ -83,10 +83,12 @@ func place_raft(raft: Raft, cell: Vector2i) -> void:
 	grid[cell] = raft
 
 
-func remove_raft(cell: Vector2i) -> void:
+## 注销并销毁木筏，返回被删的节点供调用方回收它的配置
+func remove_raft(cell: Vector2i) -> Raft:
 	var raft: Raft = grid.get(cell)
 	if raft == null:
-		return
+		return null
 
 	grid.erase(cell)
 	raft.queue_free()
+	return raft

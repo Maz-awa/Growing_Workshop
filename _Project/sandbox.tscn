@@ -9,8 +9,6 @@
 
 [node name="Sandbox" type="Node2D" unique_id=734282718]
 script = ExtResource("3_sandbox")
-play_area_aspect = 0.9
-build_camera_zoom = 4.0
 metadata/_custom_type_script = "uid://yygk1avav6bu"
 
 [node name="PlayerShip" parent="." unique_id=579477068 instance=ExtResource("1_gbu0c")]
@@ -26,19 +24,18 @@ metadata/_custom_type_script = "uid://cvnd8wd7daqyq"
 [node name="Camera2D" type="Camera2D" parent="." unique_id=1434469844]
 position = Vector2(284.4, -244)
 
-[node name="UILayer" type="CanvasLayer" parent="."]
+[node name="UILayer" type="CanvasLayer" parent="." unique_id=362274648]
 layer = 10
 
-[node name="UISprite" type="Sprite2D" parent="UILayer"]
+[node name="UISprite" type="Sprite2D" parent="UILayer" unique_id=620874507]
 texture = ExtResource("6_icon")
 
-[node name="CandidateBar" type="HBoxContainer" parent="UILayer"]
-visible = false
+[node name="CandidateBar" type="HBoxContainer" parent="UILayer" unique_id=878056286]
 
-[node name="FadeLayer" type="CanvasLayer" parent="."]
+[node name="FadeLayer" type="CanvasLayer" parent="." unique_id=2064250083]
 layer = 100
 
-[node name="FadeRect" type="ColorRect" parent="FadeLayer"]
+[node name="FadeRect" type="ColorRect" parent="FadeLayer" unique_id=1263799148]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

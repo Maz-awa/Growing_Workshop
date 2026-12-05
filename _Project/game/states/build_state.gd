@@ -74,8 +74,11 @@ func _physics_update(_delta: float) -> void:
 			break
 
 	var cell := sandbox.world_to_cell(sandbox.get_global_mouse_position())
-	sandbox.preview_cell = cell
-	sandbox.queue_redraw()
+
+	var preview_config: RaftConfig = null
+	if _selected_index >= 0 and _selected_index < _candidates.size():
+		preview_config = _candidates[_selected_index]
+	sandbox.set_build_preview(cell, preview_config, _preview_rot)
 
 	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_try_place(cell)
@@ -154,11 +157,18 @@ func _try_place(cell: Vector2i) -> void:
 
 
 ## 锚点格是整条船的基准，拆了之后木筏的格子坐标全乱
+## 拆下来的木筏会变回候选，允许玩家反悔重放
 func _try_remove(cell: Vector2i) -> void:
 	if cell == ANCHOR_CELL:
 		return
 
-	sandbox.raft_manager.remove_raft(cell)
+	var raft := sandbox.raft_manager.remove_raft(cell)
+	if raft == null:
+		return
+
+	_candidates.append(raft.config)
+	_selected_index = _candidates.size() - 1
+	sandbox.show_candidates(_candidates, _selected_index)
 
 
 func _has_neighbor(cell: Vector2i) -> bool:
