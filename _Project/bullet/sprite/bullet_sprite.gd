@@ -48,7 +48,7 @@ var target_cell: Vector2i = Vector2i.ZERO
 var dir: int = Direction.UP
 ## 已经走过的格数
 var step_count: int = 0
-## 剩余寿命（格），每到达一个木筏中心减 1，归零就力尽
+## 剩余寿命（格），每离开一格减 1，归零后在下一个木筏中心判死
 var life_left: int = DEFAULT_LIFE
 ## 停留剩余帧数
 var stay_frames_left: int = 0
