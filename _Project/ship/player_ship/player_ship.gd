@@ -24,6 +24,9 @@ var is_movement_enabled: bool = true
 
 ## 船创建完成后建立木筏管理器与子弹管理器的引用关系
 func _on_ready() -> void:
+	# 供需要找玩家船的东西（比如能量盾木筏）使用
+	add_to_group(&"entity_player")
+
 	if raft_manager == null or bullet_manager == null:
 		push_error("PlayerShip 缺少 RaftManager 或 BulletManager")
 		return
