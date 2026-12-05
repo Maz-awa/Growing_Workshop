@@ -2,6 +2,7 @@ class_name EnemyConfig
 extends Resource
 
 @export var max_hp: float = 5.0
+@export var max_shield: float = 0.0
 @export var move_speed: float = 60.0
 
 ## 行为脚本，State 子类（状态机或单个状态）

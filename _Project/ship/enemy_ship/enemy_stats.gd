@@ -12,4 +12,6 @@ func setup(p_config: EnemyConfig) -> void:
 
 	max_hp = p_config.max_hp
 	hp = max_hp
+	max_shield = p_config.max_shield
+	shield = max_shield
 	move_speed = p_config.move_speed

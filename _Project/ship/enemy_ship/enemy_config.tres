@@ -6,4 +6,5 @@
 [resource]
 script = ExtResource("1_config")
 max_hp = 2.0
+max_shield = 5.0
 behavior_script = ExtResource("3_sm")
