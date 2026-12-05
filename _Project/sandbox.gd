@@ -71,6 +71,7 @@ func _ready() -> void:
 
 	if is_instance_valid(player_ship):
 		player_ship.stats.hp_changed.connect(_on_player_hp_changed)
+		player_ship.stats.shield_changed.connect(_on_player_shield_changed)
 
 	player_ship.move_bounds = get_play_bounds()
 	player_ship.bullet_manager.despawn_bounds = get_battle_view_bounds()
@@ -166,6 +167,10 @@ func hide_health_bar() -> void:
 
 
 func _on_player_hp_changed(_current: float, _maximum: float) -> void:
+	_refresh_player_health()
+
+
+func _on_player_shield_changed(_current: float, _maximum: float) -> void:
 	_refresh_player_health()
 
 
