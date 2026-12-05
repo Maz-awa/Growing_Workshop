@@ -32,6 +32,8 @@ var phase_machine: GameStateMachine
 var raft_configs: Array[RaftConfig] = []
 ## 从 WAVE_CONFIG_DIR 扫出来的波次配置，按文件名末尾数字升序
 var wave_configs: Array[EnemyWaveConfig] = []
+## 下一波要用的下标，波次全部打完后回绕到 0
+var current_wave_index: int = 0
 
 ## 拼船阶段的鼠标格子预览
 var preview_cell: Vector2i = Vector2i.ZERO

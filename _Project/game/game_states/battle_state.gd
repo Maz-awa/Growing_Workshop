@@ -62,6 +62,7 @@ func _physics_update(_delta: float) -> void:
 
 
 ## 从 Sandbox 扫描到的波次列表里取本波并启动
+## 下标由 Sandbox 维护，波次全部打完后回绕到第一个
 ## 列表为空时退回 EnemyManager 的默认刷怪流程，保证没有波次资源也能跑
 func _start_current_wave() -> void:
 	if sandbox.wave_configs.is_empty():
@@ -69,10 +70,18 @@ func _start_current_wave() -> void:
 		sandbox.enemy_manager.start_wave()
 		return
 
-	sandbox.enemy_manager.start_wave(sandbox.wave_configs[0])
+	var wave_count := sandbox.wave_configs.size()
+	var index := sandbox.current_wave_index % wave_count
+	print("[阶段] 开始第 %d 波（共 %d 个波次配置）" % [index + 1, wave_count])
+	sandbox.enemy_manager.start_wave(sandbox.wave_configs[index])
 
 
 func _on_wave_cleared() -> void:
 	print("[阶段] 本波清空，%.1f 秒后进入拼船" % (WAVE_CLEAR_DELAY_FRAMES / 60.0))
 	_wave_clear_frames = WAVE_CLEAR_DELAY_FRAMES
 	AudioManager.play_sfx(&"xwashaimanbox", -6.0)
+
+	# 指向下一波，用完就回到第一个循环
+	var wave_count := sandbox.wave_configs.size()
+	if wave_count > 0:
+		sandbox.current_wave_index = (sandbox.current_wave_index + 1) % wave_count
