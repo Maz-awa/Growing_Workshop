@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://b3jvvk7me5ypl"
-path="res://.godot/imported/开卡2.wav-51b19fac33fc363f703416bacdfc2b10.sample"
+path="res://.godot/imported/draw_card2.wav-f0075bed3d75fb70f7b8281347e53822.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/others/开卡2.wav"
-dest_files=["res://.godot/imported/开卡2.wav-51b19fac33fc363f703416bacdfc2b10.sample"]
+source_file="res://_Project/Arts/sounds/others/draw_card2.wav"
+dest_files=["res://.godot/imported/draw_card2.wav-f0075bed3d75fb70f7b8281347e53822.sample"]
 
 [params]
 

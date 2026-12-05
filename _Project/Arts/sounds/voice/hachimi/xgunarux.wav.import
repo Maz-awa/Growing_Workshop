@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://dqv7d77bxhxah"
-path="res://.godot/imported/xgunarux.wav-8be464ba768fd9fd59e0a35ef7e8f028.sample"
+path="res://.godot/imported/xgunarux.wav-ad8b93dd91bab7032f27a0b42e643605.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/声库/hachimi/xgunarux.wav"
-dest_files=["res://.godot/imported/xgunarux.wav-8be464ba768fd9fd59e0a35ef7e8f028.sample"]
+source_file="res://_Project/Arts/sounds/voice/hachimi/xgunarux.wav"
+dest_files=["res://.godot/imported/xgunarux.wav-ad8b93dd91bab7032f27a0b42e643605.sample"]
 
 [params]
 

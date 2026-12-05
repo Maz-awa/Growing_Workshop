@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://c7ho5e635slte"
-path="res://.godot/imported/喵.wav-24770000abcc03d55f8a1d006570d84d.sample"
+uid="uid://df52g183r6jg8"
+path="res://.godot/imported/yeah.wav-addc31c40b9934bbf5578f5eac89b6c5.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/others/喵.wav"
-dest_files=["res://.godot/imported/喵.wav-24770000abcc03d55f8a1d006570d84d.sample"]
+source_file="res://_Project/Arts/sounds/others/yeah.wav"
+dest_files=["res://.godot/imported/yeah.wav-addc31c40b9934bbf5578f5eac89b6c5.sample"]
 
 [params]
 

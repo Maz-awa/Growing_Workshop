@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://g3i71ghwrctx"
-path="res://.godot/imported/xashix.wav-b9cb65d978b0df13d9ebee77a2a3befe.sample"
+path="res://.godot/imported/xashix.wav-da654e09b2489c125863fedb661cfdd3.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/声库/hachimi/xashix.wav"
-dest_files=["res://.godot/imported/xashix.wav-b9cb65d978b0df13d9ebee77a2a3befe.sample"]
+source_file="res://_Project/Arts/sounds/voice/hachimi/xashix.wav"
+dest_files=["res://.godot/imported/xashix.wav-da654e09b2489c125863fedb661cfdd3.sample"]
 
 [params]
 

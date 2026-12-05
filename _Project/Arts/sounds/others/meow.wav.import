@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://c2qwgcqpohfo7"
-path="res://.godot/imported/哈.wav-b478b10a840165045d964e02020c48fa.sample"
+uid="uid://c7ho5e635slte"
+path="res://.godot/imported/meow.wav-a61ecf9d950a6b8ed55ea8895704b1fc.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/others/哈.wav"
-dest_files=["res://.godot/imported/哈.wav-b478b10a840165045d964e02020c48fa.sample"]
+source_file="res://_Project/Arts/sounds/others/meow.wav"
+dest_files=["res://.godot/imported/meow.wav-a61ecf9d950a6b8ed55ea8895704b1fc.sample"]
 
 [params]
 

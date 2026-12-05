@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://by5xsdgpktjgg"
-path="res://.godot/imported/残机.wav-3b3876bee85a1a4f1487e9953ff8f20b.sample"
+path="res://.godot/imported/lives.wav-8c91addfac62f09bd4ed867ddbd03b46.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/others/残机.wav"
-dest_files=["res://.godot/imported/残机.wav-3b3876bee85a1a4f1487e9953ff8f20b.sample"]
+source_file="res://_Project/Arts/sounds/others/lives.wav"
+dest_files=["res://.godot/imported/lives.wav-8c91addfac62f09bd4ed867ddbd03b46.sample"]
 
 [params]
 

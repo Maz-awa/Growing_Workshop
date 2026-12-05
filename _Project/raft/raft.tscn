@@ -1,31 +1,31 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bns5fann4h1rw"]
 
 [ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/raft/raft.gd" id="1_raft"]
-[ext_resource type="Script" path="res://_Project/raft/raft_arrow_overlay.gd" id="2_arrows"]
+[ext_resource type="Script" uid="uid://cucbffm1urqca" path="res://_Project/raft/raft_arrow_overlay.gd" id="2_arrows"]
 
-[node name="Raft" type="Sprite2D"]
+[node name="Raft" type="Sprite2D" unique_id=1521618008]
 script = ExtResource("1_raft")
 
-[node name="PortUp" type="Sprite2D" parent="."]
-z_index = 1
+[node name="PortUp" type="Sprite2D" parent="." unique_id=702530649]
 visible = false
-
-[node name="PortRight" type="Sprite2D" parent="."]
 z_index = 1
-visible = false
 
-[node name="PortDown" type="Sprite2D" parent="."]
+[node name="PortRight" type="Sprite2D" parent="." unique_id=1150868361]
+visible = false
 z_index = 1
-visible = false
 
-[node name="PortLeft" type="Sprite2D" parent="."]
+[node name="PortDown" type="Sprite2D" parent="." unique_id=1024616075]
+visible = false
 z_index = 1
-visible = false
 
-[node name="Center" type="Sprite2D" parent="."]
+[node name="PortLeft" type="Sprite2D" parent="." unique_id=2146085378]
+visible = false
+z_index = 1
+
+[node name="Center" type="Sprite2D" parent="." unique_id=1702330445]
 z_index = 10
-scale = Vector2(1, 1)
+scale = Vector2(0.5, 0.5)
 
-[node name="Arrows" type="Node2D" parent="."]
+[node name="Arrows" type="Node2D" parent="." unique_id=36451948]
 z_index = 2
 script = ExtResource("2_arrows")

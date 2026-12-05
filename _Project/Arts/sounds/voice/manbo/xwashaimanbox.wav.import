@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://bi0ai66nckopg"
-path="res://.godot/imported/xwashaimanbox.wav-837665dd8b3686a71f125d6c67d04a29.sample"
+path="res://.godot/imported/xwashaimanbox.wav-1b8981bb1f8b571b5f49806388950005.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/声库/manbo/xwashaimanbox.wav"
-dest_files=["res://.godot/imported/xwashaimanbox.wav-837665dd8b3686a71f125d6c67d04a29.sample"]
+source_file="res://_Project/Arts/sounds/voice/manbo/xwashaimanbox.wav"
+dest_files=["res://.godot/imported/xwashaimanbox.wav-1b8981bb1f8b571b5f49806388950005.sample"]
 
 [params]
 

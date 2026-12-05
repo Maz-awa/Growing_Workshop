@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://ffh8xiwt3so8"
-path="res://.godot/imported/xzabuzabuyudayudax.wav-e970ee178d9145b8a8954ce762a29f46.sample"
+path="res://.godot/imported/xzabuzabuyudayudax.wav-e19813ef18ea96b35c3edcf02255c199.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/声库/manbo/xzabuzabuyudayudax.wav"
-dest_files=["res://.godot/imported/xzabuzabuyudayudax.wav-e970ee178d9145b8a8954ce762a29f46.sample"]
+source_file="res://_Project/Arts/sounds/voice/manbo/xzabuzabuyudayudax.wav"
+dest_files=["res://.godot/imported/xzabuzabuyudayudax.wav-e19813ef18ea96b35c3edcf02255c199.sample"]
 
 [params]
 

@@ -27,8 +27,10 @@ func _draw() -> void:
 
 		var points: PackedVector2Array
 		if Direction.has(out_mask, dir):
+			# 出口朝外：顶点在远端
 			points = PackedVector2Array([tip, base + side, base - side])
 		else:
-			points = PackedVector2Array([base + side, base - side, tip])
+			# 入口朝内：顶点在近端
+			points = PackedVector2Array([base, tip + side, tip - side])
 
 		draw_colored_polygon(points, Color(1.0, 1.0, 1.0, 0.9))

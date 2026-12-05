@@ -17,8 +17,8 @@ config/icon="res://_Project/Arts/icon.svg"
 
 [autoload]
 
-PoolManager="*res://_Project/pool_manager.gd"
-AudioManager="*res://_Project/audio_manager.gd"
+PoolManager="*res://_Project/autoload/pool_manager.gd"
+AudioManager="*res://_Project/autoload/audio_manager.gd"
 
 [display]
 

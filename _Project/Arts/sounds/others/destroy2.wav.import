@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://b20s5mam8u1up"
-path="res://.godot/imported/击破2.wav-82b2b658cfd60118bf0a4fed4fad842e.sample"
+path="res://.godot/imported/destroy2.wav-7d4bf749409f9e24699b7a6dd01823d9.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/others/击破2.wav"
-dest_files=["res://.godot/imported/击破2.wav-82b2b658cfd60118bf0a4fed4fad842e.sample"]
+source_file="res://_Project/Arts/sounds/others/destroy2.wav"
+dest_files=["res://.godot/imported/destroy2.wav-7d4bf749409f9e24699b7a6dd01823d9.sample"]
 
 [params]
 

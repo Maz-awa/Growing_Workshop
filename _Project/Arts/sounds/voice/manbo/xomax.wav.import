@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://jlp0tl25iieg"
-path="res://.godot/imported/xomax.wav-1911df2628d8d4a59d82dbeb426cb7ce.sample"
+path="res://.godot/imported/xomax.wav-003d33966e14ba5ca6f10cb28fffcbcb.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/声库/manbo/xomax.wav"
-dest_files=["res://.godot/imported/xomax.wav-1911df2628d8d4a59d82dbeb426cb7ce.sample"]
+source_file="res://_Project/Arts/sounds/voice/manbo/xomax.wav"
+dest_files=["res://.godot/imported/xomax.wav-003d33966e14ba5ca6f10cb28fffcbcb.sample"]
 
 [params]
 

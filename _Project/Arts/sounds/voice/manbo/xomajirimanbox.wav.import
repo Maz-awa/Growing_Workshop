@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://dunbl35mcyk0s"
-path="res://.godot/imported/xomajirimanbox.wav-38a3c1f0acfa73dadfef1b74fbf8b7b5.sample"
+path="res://.godot/imported/xomajirimanbox.wav-0e1a9d0ffe740681b8f00dcdad760eaa.sample"
 
 [deps]
 
-source_file="res://_Project/Arts/sounds/声库/manbo/xomajirimanbox.wav"
-dest_files=["res://.godot/imported/xomajirimanbox.wav-38a3c1f0acfa73dadfef1b74fbf8b7b5.sample"]
+source_file="res://_Project/Arts/sounds/voice/manbo/xomajirimanbox.wav"
+dest_files=["res://.godot/imported/xomajirimanbox.wav-0e1a9d0ffe740681b8f00dcdad760eaa.sample"]
 
 [params]
 
