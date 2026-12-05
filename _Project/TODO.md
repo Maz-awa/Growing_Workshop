@@ -730,21 +730,29 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 **遗留**
 
-- [ ] 子弹类型行为：穿透 / 追踪（用户 2026-12-05 明确说还没让动，等指令）
-- [x] 音效接入：`AudioManager` 递归扫 `Arts/sounds/`，按文件名当 key；已接木筏放下 / 拆下、核心发射、子弹命中、进入战斗、本波清空、玩家死亡 ✅ 2026-12-05
+- [ ] 子弹类型行为：穿透 / 追踪（用户 2026-12-05 明确说还没让动，等指令）。追踪已有 `homing_raft`，穿透还缺
+- [x] 音效接入：`AudioManager` 递归扫 `Arts/sounds/`，按文件名当 key；已接木筏放下 / 拆下、核心发射、子弹命中、进入战斗、本波清空、玩家死亡、敌人死亡 ✅ 2026-12-05
 - [x] autoload 脚本收进 `_Project/autoload/` ✅ 2026-12-05
 - [x] 音效文件中文名改英文 ✅ 2026-12-05
-- [ ] **护盾接入**（消费逻辑已定，只差配数值）：
-	  > `Damage` 只管按类型存数值，怎么消费由 `ShipStats.take_damage` 决定，不在 `Damage` 层面讨论「某种类型有没有用」
-	  > 护盾是**所有 `Ship` 都有的属性**：`ShipStats.max_shield` / `ShipStats.shield` 已有，默认 0，谁要护盾就给它赋值
-	  > 结算规则（已定）：`shield` 伤害扣护盾，`body` 伤害在护盾存在时按 `shield` 未吸收的比例穿透，`energy` 怎么处理由消费方自行决定
-	  > 恢复方式：由具体的 `state` 或别的行为驱动，**不做通用恢复机制**，需要时在对应状态里写
-	  > 待做：给 `EnemyConfig` 之类的配置加 `max_shield` 并在 `setup` 时灌进 `ShipStats`，让至少一种敌人或玩家真正带上护盾
+- [x] **护盾接入**：`EnemyConfig` / `PlayerShip` 各配 `max_shield`，`EnemyStats.setup` 和 `PlayerShip._create_stats` 灌进 `ShipStats`。敌人默认 5 盾，玩家默认 15 盾 ✅ 2026-12-05
+	  > `Damage` 只管按类型存数值，怎么消费由 `ShipStats.take_damage` 决定
+	  > 护盾是所有 `Ship` 都有的属性，默认 0，谁要护盾就给它赋值
+	  > 恢复方式由具体 `state` 或行为驱动，不做通用恢复机制
 - [x] **右键拆掉的木筏进右侧 UI 暂存**，允许反悔重放 ✅ 2026-12-05
 - [x] **放置前的朝向预览**：`Sandbox.set_build_preview` 实例化真实木筏当虚影，通道 / 箭头跟着走 ✅ 2026-12-05
 - [ ] **拆除没有连通性检测**，可以把船拆成孤立的一块；用户表示可以留给后人
-- [x] **木筏显示相关**：端口通道（场景预置 `Sprite2D`）、单向端口箭头（`ArrowOverlay`）、中心覆盖层（`z_index = 10`）、`RaftVisualState` 占用闪烁、拼船预览改用实例化木筏 ✅ 2026-12-05
-- [x] 敌人死亡音效：`EnemyShip._on_death` 覆写，播放 `laugh`，-6 dB ✅ 2026-12-05
+- [x] **木筏显示相关**：端口通道、单向端口箭头、中心覆盖层、`RaftVisualState` 占用闪烁、拼船预览改用实例化木筏 ✅ 2026-12-05
+- [x] 敌人死亡音效，自然离开屏幕时不播 ✅ 2026-12-05
+- [x] **波次系统**：`EnemyWaveConfig`（只存 `enemy_configs` 列表 + `behavior_script` + `state_scripts`）+ `WaveState` / `WaveStateMachine`，`game/waves/` 按 `wave_数字` 命名扫描并按数字升序排。`BattleState` 开波时推进下标，用完回绕 ✅ 2026-12-05
+- [x] **敌人配置结构对齐木筏**：`other_classes/` 放 `EnemyConfig` / `EnemyStats` / `EnemyState` / `EnemyStateMachine`，自定义敌人放 `enemies/<名字>/`，一个 `EnemyConfig` 只描述本体的血量护盾和 `behavior_script`，具体数值全在状态里 ✅ 2026-12-05
+- [x] **三种敌人**：`basic_enemy`（减速下移 + 三连发带 5° 扩散）、`big_enemy`（下移停下 + 环形弹幕）、`small_enemy`（定向匀速 + 连发 5 发） ✅ 2026-12-05
+- [x] **`EnemyShip.extra_data` 字典**：`EnemyShip` 不为任何子类预留具体字段，外部往字典塞 key，状态按约定读取 ✅ 2026-12-05
+- [x] **玩家死亡后的瞄准占位**：`EnemyManager.last_target_position` 缓存目标最后位置，目标销毁后写进所有活敌人的 `extra_data[&"fallback_target"]` ✅ 2026-12-05
+- [x] **子弹类型扩展**：`BulletType` 加 `modulate` / `scale` / `speed_ratio`，子弹在 `_on_ready` 里应用 ✅ 2026-12-05
+- [x] **伤害数字**：`ShipStats.take_damage` 返回实际伤害总和，`Bullet._on_hit` 在命中位置飘出两位小数的数字，0.5 秒上飘淡出 ✅ 2026-12-05
+- [x] **双血量条**：敌人和玩家各两根（护盾浅蓝在上、本体黄色在下），接 `hp_changed` / `shield_changed` 两个信号 ✅ 2026-12-05
+- [x] **新木筏**：分流器（上/右/左轮转）、霰弹（炸成 4 颗基础伤害 0.2 倍的弹丸）、重炮（吸收子弹充能，每 5 点打一发）、能量盾（能量伤害 0.1 倍转玩家护盾） ✅ 2026-12-05
+- [x] **敌人节点名**：日志里显示成 `@Area2D@N`，未设置具名 ✅ 2026-12-05（用户决定留给后人）
 
 ---
 

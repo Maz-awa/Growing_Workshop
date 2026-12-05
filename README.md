@@ -35,9 +35,9 @@ _Project/
   autoload/                 全局自动加载脚本（对象池、音效）
   basic_classes/            Entity / State / StateMachine / Direction / Damage
   bullet/                   子弹基础（脚本、数据、默认配置）
-    actual/                 船外真实子弹（Bullet / BulletState / BulletStateMachine / 默认直线状态机）
+    actual/                 船外真实子弹（Bullet / BulletState / BulletStateMachine / 默认直线状态机 / states/shotgun 之外的公共状态）
     sprite/                 船内子弹（BulletSprite / MoveState）
-    data/                   子弹数据（BulletData / BulletBuff / BulletType / BulletCenterResult）
+    other_classes/          子弹数据（BulletData / BulletBuff / BulletType / BulletCenterResult）
     basic_buffs/            默认子弹类型（BulletType 是 BulletBuff 子类）
     common_buffs/           通用 buff 预留目录，跨木筏、跨敌人复用的放这里
     bullet_manager.gd       船内子弹调度器
@@ -46,24 +46,29 @@ _Project/
     visual_states/          表现状态基类 + 默认实现（占用闪烁）
     rafts/                  自定义木筏，每个一个目录，自带 config / 状态 / 状态机
       basic_raft/           普通木筏
-      core_raft/            核心木筏
-      split_raft/           分裂木筏
-      homing_raft/          追踪木筏
+      core_raft/            核心木筏，周期向四方向发弹
+      split_raft/           分裂木筏，下方进、左上出两颗
+      splitter_raft/        分流器，下方进，按 上/右/左 顺序轮流送出
+      shotgun_raft/         霰弹，让子弹炸成 4 颗弹丸
+      cannon_raft/          重炮，吸收子弹充能，每 5 点打一发追踪弹
+      energy_shield_raft/   能量盾，吸收子弹把能量伤害转成玩家护盾
+      homing_raft/          追踪，让子弹变成追踪弹
       simple_boost_raft/    增伤木筏
+      density_boost_raft/   增伤木筏
   ship/                     船基类、玩家船、敌人
     player_ship/            玩家船场景与脚本
     enemy_ship/             敌人脚本、管理器
       other_classes/        EnemyConfig / EnemyStats / EnemyState / EnemyStateMachine
       enemies/              自定义敌人，每个一个目录，自带配置 / 状态 / 状态机
-        basic_enemy/
+        basic_enemy/        减速下移 + 三连发
+        big_enemy/          下移后停下 + 环形弹幕
+        small_enemy/        定向匀速飞行 + 连发 5 发，出屏即消失
   game/                     游戏阶段机与阶段状态
     other_classes/          EnemyWaveConfig / WaveState / WaveStateMachine
     game_states/            battle_state / build_state
     waves/                  波次配置，只认 wave_数字.tres 这种命名
-      wave_1.tres
-      wave_1_state.gd
-      wave_2.tres
-      wave_2_state.gd
+      wave_1.tres ~ wave_5.tres
+      wave_N_state.gd       每个波次自己的刷怪逻辑
   Arts/
     sounds/                 音效与人声切片，按文件名当 key 自动登记
 ```
@@ -179,7 +184,9 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 **`BulletType extends BulletBuff`** — 子弹类型，唯一能改变行为的 buff
 
 - `behavior_script: Script`（State 子类，状态机或单个状态）/ `state_scripts: Array[Script]`
-- `modulate: Color`：子弹渲染颜色，先用 `modulate` 占位，以后可换材质或着色器
+- `modulate: Color`：子弹渲染颜色
+- `scale: float`：整体缩放，贴图和碰撞箱一起变
+- `speed_ratio: float`：速度倍率，`Bullet._on_ready` 里乘到 `data.move_speed`
 
 **`BulletData extends Resource`** — 一颗子弹的数据
 
@@ -195,7 +202,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `move_straight(delta)`：直线推进一帧，命中就结算；行为脚本可以调它
 - `die()`：销毁
 - `[钩子] _can_interact_with(entity) -> bool`：默认只和不同阵营的 `Ship` 交互
-- `[钩子] _on_hit(entity)`：命中结算
+- `[钩子] _on_hit(entity)`：命中结算，拿到实际伤害后飘出伤害数字
 
 **`BulletState extends State`** — 子弹移动状态基类，持有 `var bullet: Bullet`
 
@@ -281,31 +288,36 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 - `@export var faction: BulletData.Factions`
 - `var stats: ShipStats`
-- `take_damage(damage: Damage)`：转发给 `stats`
+- `take_damage(damage: Damage) -> float`：转发给 `stats`，返回实际造成的伤害总量
 - `[钩子] _create_stats() -> ShipStats` / `[钩子] _on_death(death_cause)`
 
 **`ShipStats extends RefCounted`**
 
 - `signal hp_changed(current, maximum)` / `signal died(death_cause)`
 - `max_hp` / `hp` / `max_shield` / `shield`
-- `take_damage(damage: Damage)`：先扣护盾，溢出比例穿透本体
+- `take_damage(damage: Damage) -> float`：先扣护盾，溢出比例穿透本体，返回实际伤害总和
 - `die(death_cause)` / `is_alive()`
 
 **`PlayerShip extends Ship`**
 
-- `@export var move_speed` / `@export var slow_ratio`
+- `@export var move_speed` / `@export var slow_ratio` / `@export var max_hp`（默认 10）/ `@export var max_shield`（默认 15）
 - `var move_bounds: Rect2`（由 `Sandbox` 注入）/ `var is_movement_enabled: bool`
 - `clear_all_bullets()` / `reset_to_origin()`
 - `[钩子] _on_ready()`：建初始布局、把 `RaftManager` 注入 `BulletManager`
+- `[钩子] _create_stats()`：按 `max_hp` / `max_shield` 建 `ShipStats`，开局满血满盾
+- 进 `entity_player` 组，供「找玩家船」一类的逻辑使用
 
 **`EnemyShip extends Ship`**
 
 - `@export var target_entity: Entity` / `@export var config: EnemyConfig`
 - `var target_position: Vector2` / `var behavior: State` / `var despawn_bounds: Rect2`
+- `var extra_data: Dictionary`：外部附加参数，`EnemyShip` 不关心里面有什么，状态按约定的 key 读
 - `fire_at(target_position, bullet_data)`：朝目标发射一颗敌方子弹
 - `get_stats() -> EnemyStats` / `get_target_position() -> Vector2`
+- 进 `entity_enemy` 组，供「找最近敌人」一类的逻辑使用
+- 目标被销毁时 `get_target_position()` 退回 `extra_data[&"fallback_target"]`
 
-**`EnemyConfig extends Resource`**：`max_hp` / `max_shield` / `behavior_script` / `state_scripts`。移动速度属于状态职责，不在这里配。
+**`EnemyConfig extends Resource`**：`max_hp` / `max_shield` / `key` / `scale` / `behavior_script` / `state_scripts`。移动速度属于状态职责，不在这里配。
 
 **`EnemyStats extends ShipStats`**：`setup(config)`，灌 `max_hp` / `max_shield`。移动速度不在这里，由状态自己定义。
 
@@ -313,11 +325,12 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 - `signal wave_cleared`
 - `@export var enemy_scene` / `enemy_config` / `target_entity` / `wave_size` / `spawn_interval_frames` / `spawn_y` / `spawn_x_range`
-- `var despawn_bounds: Rect2`
+- `var despawn_bounds: Rect2` / `var play_bounds: Rect2`
 - `var wave: EnemyWaveConfig` / `var wave_behavior: State` / `var wave_enemy_configs: Dictionary`
 - `start_wave(wave = null)`：传了带 `behavior_script` 的波次时，刷怪节奏交给波次行为；否则走 `wave_size` / `spawn_interval_frames` 的默认流程
 - `clear_all()` / `spawn_one(config = null) -> EnemyShip` / `notify_wave_cleared()`
 - `get_alive_count()` / `get_wave_enemy_config(key)`
+- `last_target_position`：目标最后已知位置，目标销毁后写进所有活敌人的 `extra_data`（占位逻辑）
 
 **`EnemyState extends State`**：`var enemy_ship: EnemyShip`
 
@@ -334,11 +347,14 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `world_to_cell(position)` / `get_play_bounds()` / `get_battle_view_bounds()`
 - `set_all_cores_firing(is_firing)`
 - `show_test_fire_switch()` / `hide_test_fire_switch()`：拼船阶段的试发射开关显隐
+- `show_health_bar()` / `hide_health_bar()`：战斗阶段的玩家血量条显隐
 - `apply_battle_camera()` / `apply_build_camera()`
 - `change_phase_with_transition(key)`：黑屏淡入淡出后切阶段
-- `@onready`：`player_ship` / `raft_manager` / `enemy_manager` / `camera` / `fade_rect` / `ui_sprite` / `candidate_bar` / `test_fire_button`
+- `@onready`：`player_ship` / `raft_manager` / `enemy_manager` / `camera` / `fade_rect` / `ui_sprite` / `candidate_bar` / `test_fire_button` / `health_bar` / `shield_bar` / `body_bar`
 - `var wave_configs: Array[EnemyWaveConfig]`：从 `game/waves/` 扫出来的波次，按文件名末尾数字升序
 - `var current_wave_index: int`：下一波下标，用完回绕到 0
+
+**玩家血量条**：右侧 UI 区，护盾在上（浅蓝）、本体在下（黄色），宽度按各自比例从左侧缩，接 `hp_changed` 和 `shield_changed` 两个信号。
 
 ### 波次
 
@@ -355,7 +371,15 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **波次目录**：`game/waves/`，只认 `wave_数字.tres` 这种命名，其它文件一律忽略。启动时扫描并按数字升序排进 `Sandbox.wave_configs`。
 
-**波次状态样例**：`wave_1_state.gd`（5 只）、`wave_2_state.gd`（6 只，测试用）。两者的生成线都在 `y = -600`，即战斗区域上边界之外，敌人从画面上方进场。
+**现有波次**：
+
+| 文件 | 内容 |
+|---|---|
+| `wave_1` | 3 只 basic |
+| `wave_2` | 5 只 basic |
+| `wave_3` | 开场左右两只 big，2 秒后按 1 秒节奏刷 5 只 basic |
+| `wave_4` | 10 只 basic + 左右各 4 只 small |
+| `wave_5` | 0 秒左侧 big / 10 秒右侧 big；basic 每 1.5 秒一只共 10 只；small 在 5~10 秒窗口内每 0.8 秒一只、左右交替 |
 
 **推进规则**：`BattleState._start_current_wave()` 取 `wave_configs[current_wave_index]` 后立刻把下标推到下一个，用完回绕到 0，所以波次会无限循环。
 
