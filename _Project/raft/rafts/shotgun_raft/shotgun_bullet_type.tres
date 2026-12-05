@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="BulletType" format=3]
+[gd_resource type="Resource" script_class="BulletType" format=3 uid="uid://ba4nbwqmhgm82"]
 
 [ext_resource type="Script" uid="uid://bucxxbxxl567t" path="res://_Project/bullet/other_classes/bullet_type.gd" id="1_type"]
-[ext_resource type="Script" path="res://_Project/raft/rafts/shotgun_raft/shotgun_state.gd" id="2_state"]
+[ext_resource type="Script" uid="uid://vpuxkptma3pi" path="res://_Project/raft/rafts/shotgun_raft/shotgun_state.gd" id="2_state"]
 
 [resource]
 script = ExtResource("1_type")
 behavior_script = ExtResource("2_state")
+modulate = Color(1, 0, 0, 1)
 metadata/_custom_type_script = "uid://bucxxbxxl567t"

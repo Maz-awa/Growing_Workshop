@@ -11,3 +11,5 @@ extends BulletBuff
 @export var state_scripts: Array[Script] = []
 ## 子弹渲染颜色，先用 modulate 占位，以后可以换成材质或着色器
 @export var modulate: Color = Color.WHITE
+## 整体缩放比例，1.0 是基准大小。贴图和碰撞箱一起缩放
+@export var scale: float = 1.0

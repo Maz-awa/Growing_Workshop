@@ -35,6 +35,11 @@ func _on_ready() -> void:
 	# 渲染颜色由类型决定，先用 modulate 占位
 	modulate = data.bullet_type.modulate
 
+	# 整体缩放，贴图和碰撞箱一起变
+	if not is_equal_approx(data.bullet_type.scale, 1.0):
+		var type_scale := data.bullet_type.scale
+		scale = Vector2(type_scale, type_scale)
+
 	behavior = _create_behavior()
 
 
