@@ -42,21 +42,28 @@ _Project/
     common_buffs/           通用 buff 预留目录，跨木筏、跨敌人复用的放这里
     bullet_manager.gd       船内子弹调度器
   raft/                     木筏基础（实体、管理器、基类）
-    data/                   RaftConfig / RaftPlacement
-    states/                 基础行为状态（normal）
+    other_classes/          RaftConfig / RaftPlacement / RaftState / RaftStateMachine
     visual_states/          表现状态基类 + 默认实现（占用闪烁）
     rafts/                  自定义木筏，每个一个目录，自带 config / 状态 / 状态机
       basic_raft/           普通木筏
       core_raft/            核心木筏
       split_raft/           分裂木筏
       homing_raft/          追踪木筏
+      simple_boost_raft/    增伤木筏
   ship/                     船基类、玩家船、敌人
     player_ship/            玩家船场景与脚本
     enemy_ship/             敌人脚本、管理器
-      data/                 EnemyConfig / EnemyStats / EnemyAttackConfig
-      enemies/              自定义敌人，每个一个目录
-        straight_chase_enemy/
+      other_classes/        EnemyConfig / EnemyStats / EnemyState / EnemyStateMachine
+      enemies/              自定义敌人，每个一个目录，自带配置 / 状态 / 状态机
+        basic_enemy/
   game/                     游戏阶段机与阶段状态
+    other_classes/          EnemyWaveConfig / WaveState / WaveStateMachine
+    game_states/            battle_state / build_state
+    waves/                  波次配置，只认 wave_数字.tres 这种命名
+      wave_1.tres
+      wave_1_state.gd
+      wave_2.tres
+      wave_2_state.gd
   Arts/
     sounds/                 音效与人声切片，按文件名当 key 自动登记
 ```
@@ -266,7 +273,7 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`RaftStateMachine extends StateMachine`**：`can_handle` 判 `is RaftState`，`_setup_state` 注入 `raft`
 
-**木筏状态**：`raft/states/normal_state.gd`（空实现，基础路由）、`raft/rafts/split_raft/split_state.gd`（本地方向为 DOWN 时分裂左右两颗）
+**木筏状态**：`raft/rafts/split_raft/split_state.gd`（本地方向为 DOWN 时分裂左右两颗）。没有行为脚本的木筏走基础端口路由，不需要单独的空状态。
 
 ### 船
 
@@ -300,8 +307,6 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 
 **`EnemyConfig extends Resource`**：`max_hp` / `max_shield` / `behavior_script` / `state_scripts`。移动速度属于状态职责，不在这里配。
 
-**`EnemyAttackConfig extends Resource`**：`attack_range` / `attack_interval_frames` / `bullet_data`，由攻击状态自己 `preload`
-
 **`EnemyStats extends ShipStats`**：`setup(config)`，灌 `max_hp` / `max_shield`。移动速度不在这里，由状态自己定义。
 
 **`EnemyManager extends Node2D`**
@@ -309,13 +314,16 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `signal wave_cleared`
 - `@export var enemy_scene` / `enemy_config` / `target_entity` / `wave_size` / `spawn_interval_frames` / `spawn_y` / `spawn_x_range`
 - `var despawn_bounds: Rect2`
-- `start_wave()` / `clear_all()` / `spawn_one() -> EnemyShip`
+- `var wave: EnemyWaveConfig` / `var wave_behavior: State` / `var wave_enemy_configs: Dictionary`
+- `start_wave(wave = null)`：传了带 `behavior_script` 的波次时，刷怪节奏交给波次行为；否则走 `wave_size` / `spawn_interval_frames` 的默认流程
+- `clear_all()` / `spawn_one(config = null) -> EnemyShip` / `notify_wave_cleared()`
+- `get_alive_count()` / `get_wave_enemy_config(key)`
 
 **`EnemyState extends State`**：`var enemy_ship: EnemyShip`
 
 **`EnemyStateMachine extends StateMachine`**：`can_handle` 判 `is EnemyState`
 
-**敌人状态**：`straight_chase_state.gd`（追击）、`attack_state.gd`（射程内按间隔开火）
+**敌人状态**：`basic_enemy_state.gd`（减速冲向目标，边冲边定时开火）
 
 ### 阶段
 
@@ -329,6 +337,27 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 - `apply_battle_camera()` / `apply_build_camera()`
 - `change_phase_with_transition(key)`：黑屏淡入淡出后切阶段
 - `@onready`：`player_ship` / `raft_manager` / `enemy_manager` / `camera` / `fade_rect` / `ui_sprite` / `candidate_bar` / `test_fire_button`
+- `var wave_configs: Array[EnemyWaveConfig]`：从 `game/waves/` 扫出来的波次，按文件名末尾数字升序
+- `var current_wave_index: int`：下一波下标，用完回绕到 0
+
+### 波次
+
+**`EnemyWaveConfig extends Resource`** — 一波敌人的配置
+
+- `enemy_configs: Array[EnemyConfig]`：这一波可用的敌人配置
+- `behavior_script: Script` / `state_scripts: Array[Script]`：刷怪节奏由行为脚本决定
+
+只描述「这一波由谁驱动、能用哪些敌人」。刷几只、间隔多少、从哪刷、什么时候算结束，全在行为状态内部用常量算。
+
+**`WaveState extends State`**：`var manager: EnemyManager` / `var wave: EnemyWaveConfig`
+
+**`WaveStateMachine extends StateMachine`**：`can_handle` 判 `is WaveState`，`_setup_state` 注入 `manager` 和 `wave`
+
+**波次目录**：`game/waves/`，只认 `wave_数字.tres` 这种命名，其它文件一律忽略。启动时扫描并按数字升序排进 `Sandbox.wave_configs`。
+
+**波次状态样例**：`wave_1_state.gd`（5 只）、`wave_2_state.gd`（6 只，测试用）。两者的生成线都在 `y = -600`，即战斗区域上边界之外，敌人从画面上方进场。
+
+**推进规则**：`BattleState._start_current_wave()` 取 `wave_configs[current_wave_index]` 后立刻把下标推到下一个，用完回绕到 0，所以波次会无限循环。
 
 **`GameState extends State`**：`var sandbox: Sandbox`
 
@@ -381,12 +410,11 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 | `raft/raft.gd` | `DEFAULT_TEXTURE` | `res://_Project/Arts/icon.svg` |
 | `raft/raft.gd` | `DEFAULT_VISUAL_STATE_PATH` | `res://_Project/raft/visual_states/default_visual_state.gd` |
 | `sandbox.gd` | `RAFT_CONFIG_DIR` | `res://_Project/raft/rafts` |
+| `sandbox.gd` | `WAVE_CONFIG_DIR` | `res://_Project/game/waves` |
 | `sandbox.gd` | `PREVIEW_RAFT_SCENE` | `res://_Project/raft/raft.tscn` |
-| `raft/rafts/split_raft/split_state_machine.gd` | `SPLIT_STATE` | `res://_Project/raft/rafts/split_raft/split_state.gd` |
-| `raft/rafts/homing_raft/homing_state_machine.gd` | `HOMING_STATE` | `res://_Project/raft/rafts/homing_raft/homing_state.gd` |
-| `enemies/straight_chase_enemy/state_machine.gd` | `CHASE_STATE` / `ATTACK_STATE` | 同级 `states/` 下两个文件 |
-| `enemies/straight_chase_enemy/states/attack_state.gd` | `ATTACK_CONFIG` | 同级 `attack_config.tres` |
-| `enemies/straight_chase_enemy/states/straight_chase_state.gd` | `ATTACK_CONFIG` | 同上 |
+| `raft/rafts/split_raft/split_state.gd` | 无（单状态，由 `split_raft_config.tres` 直接引用） | — |
+| `game/waves/wave_1_state.gd` / `wave_2_state.gd` | `ENEMY_KEY` | 波次配置里 `EnemyConfig.key` 的值，默认 `basic` |
+| `enemies/basic_enemy/basic_enemy_state.gd` | `BULLET_DATA` | 同级 `basic_enemy_bullet_data.tres` |
 
 ### 场景与资源引用
 
@@ -400,10 +428,10 @@ State            实函数管 is_alive 门禁，把生命周期拆成 _on_enter 
 | `bullet/actual/bullet.tscn` | `actual/bullet.gd` / `Arts/icon.svg` |
 | `bullet/sprite/bullet_sprite.tscn` | `sprite/bullet_sprite.gd` / `Arts/icon.svg` |
 | `bullet/basic_buffs/basic_bullet_type.tres` | `data/bullet_type.gd` / `actual/basic_bullet_state_machine.gd` |
-| `raft/rafts/*/*.tres` | `raft/data/raft_config.gd` / `bullet/data/bullet_buff.gd` / 各自的 `*_state_machine.gd` / `homing_type.tres`（追踪那块） |
-| `ship/enemy_ship/enemy_config.tres` | `data/enemy_config.gd` / `enemies/straight_chase_enemy/state_machine.gd` |
-| `ship/enemy_ship/enemy_bullet_data.tres` | `bullet/data/bullet_data.gd` |
-| `ship/enemy_ship/enemies/straight_chase_enemy/attack_config.tres` | `data/enemy_attack_config.gd` / `enemy_bullet_data.tres` |
+| `raft/rafts/*/*.tres` | `raft/other_classes/raft_config.gd` / `bullet/other_classes/bullet_buff.gd` / 各自的 `behavior_script` / `homing_type.tres`（追踪那块） |
+| `ship/enemy_ship/enemy_config.tres` | `other_classes/enemy_config.gd` / `enemies/basic_enemy/basic_enemy_state.gd` |
+| `ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres` | `bullet/other_classes/bullet_data.gd` |
+| `game/waves/wave_1.tres` / `wave_2.tres` | `game/other_classes/enemy_wave_config.gd` / `enemies/basic_enemy/basic_enemy_config.tres` / 各自的 `wave_N_state.gd` |
 
 ### 项目配置
 
