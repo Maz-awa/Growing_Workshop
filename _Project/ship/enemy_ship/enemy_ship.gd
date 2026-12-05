@@ -112,12 +112,22 @@ func get_stats() -> EnemyStats:
 	return enemy_stats
 
 
+## 外部通过 extra_data 传「目标丢失后的瞄准点」用的 key
+const FALLBACK_TARGET_KEY: StringName = &"fallback_target"
+
+
 ## 获得目标实体的瞄准坐标
 ## 目标可能在游戏过程中被销毁，freed 的引用不能直接判 null，用 is_instance_valid
+## 目标没了就退回外部给的最后已知位置，占位逻辑
 func get_target_position() -> Vector2:
-	if not is_instance_valid(target_entity):
-		return global_position
-	return target_entity.get_aim_position()
+	if is_instance_valid(target_entity):
+		return target_entity.get_aim_position()
+
+	var fallback: Variant = extra_data.get(FALLBACK_TARGET_KEY)
+	if fallback is Vector2:
+		return fallback
+
+	return global_position
 
 
 func _create_behavior() -> State:

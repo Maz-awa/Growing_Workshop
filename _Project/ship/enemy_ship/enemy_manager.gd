@@ -32,6 +32,14 @@ var wave_behavior: State
 ## 当前波次可用的敌人配置，key 是 EnemyConfig.key
 var wave_enemy_configs: Dictionary = {}
 
+## 目标最近一次有效的位置
+## 占位逻辑：目标被销毁后敌人继续瞄准这里。以后要做真正的失败流程或者尸体，
+## 改 _update_target_cache 和 _apply_fallback_to_alive_enemies 这两处就够了
+var last_target_position: Vector2 = Vector2.ZERO
+var _has_target_position: bool = false
+## 已经处理过「目标丢失」这件事，避免每帧重复遍历
+var _target_lost: bool = false
+
 ## 本波还没生成的敌人数量
 var _remaining: int = 0
 ## 场上还活着的敌人数量
@@ -107,6 +115,9 @@ func spawn_one(p_config: EnemyConfig = null) -> EnemyShip:
 	# 玩家可能已经死了，freed 的引用赋给带类型的属性会直接报错，先判有效
 	if is_instance_valid(target_entity):
 		enemy.target_entity = target_entity
+	elif _has_target_position:
+		# 目标已经没了，新刷的敌人直接带上最后已知位置
+		enemy.extra_data[&"fallback_target"] = last_target_position
 	enemy.despawn_bounds = despawn_bounds
 	enemy.extra_data[&"play_bounds"] = play_bounds
 	enemy.position = Vector2(
@@ -126,7 +137,31 @@ func notify_wave_cleared() -> void:
 	wave_cleared.emit()
 
 
+## 每帧记录目标的最后有效位置，目标一失效就把这个位置发给场上所有敌人
+## 占位逻辑：以后要做真正的失败流程时改这里
+func _update_target_cache() -> void:
+	if is_instance_valid(target_entity):
+		last_target_position = target_entity.get_aim_position()
+		_has_target_position = true
+		_target_lost = false
+		return
+
+	if _has_target_position and not _target_lost:
+		_target_lost = true
+		_apply_fallback_to_alive_enemies()
+
+
+## 把最后已知位置写进所有存活敌人的 extra_data
+## 占位逻辑：以后要换成别的行为（比如乱飞、撤退）改这里
+func _apply_fallback_to_alive_enemies() -> void:
+	for child in get_children():
+		if child is EnemyShip:
+			(child as EnemyShip).extra_data[&"fallback_target"] = last_target_position
+
+
 func _physics_process(delta: float) -> void:
+	_update_target_cache()
+
 	# 配了波次行为就完全交给它，默认流程不参与
 	if wave_behavior != null:
 		wave_behavior.physics_update(delta)
