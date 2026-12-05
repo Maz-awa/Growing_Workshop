@@ -2,16 +2,16 @@
 
 [ext_resource type="Script" uid="uid://daox8jqwkw6qe" path="res://_Project/ship/enemy_ship/enemy_ship.gd" id="1_mgh7s"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_mh5h2"]
-[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemy_config.tres" id="3_config"]
+[ext_resource type="Resource" uid="uid://cuysn0qrdqdj3" path="res://_Project/ship/enemy_ship/enemy_config.tres" id="3_config"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_1t0nm"]
-radius = 20.0
+radius = 24.0
 
 [node name="EnemyShip" type="Area2D" unique_id=1677583489]
 script = ExtResource("1_mgh7s")
-metadata/_custom_type_script = "uid://daox8jqwkw6qe"
-faction = 2
 config = ExtResource("3_config")
+faction = 2
+metadata/_custom_type_script = "uid://daox8jqwkw6qe"
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=166608969]
 scale = Vector2(0.25, 0.25)

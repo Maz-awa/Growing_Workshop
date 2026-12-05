@@ -14,7 +14,7 @@ scene = ExtResource("10_raftscene")
 config = ExtResource("11_corecfg")
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_fwa1v"]
-radius = 2.5
+radius = 2.0
 
 [node name="PlayerShip" type="Area2D" unique_id=579477068]
 script = ExtResource("1_05p40")
@@ -38,7 +38,8 @@ metadata/_custom_type_script = "uid://nfiu68a5djxs"
 shape = SubResource("CircleShape2D_fwa1v")
 
 [node name="HitPoint" type="Sprite2D" parent="." unique_id=88960618]
+visible = false
+modulate = Color(2.5, 2.5, 2.5, 1)
 z_index = 325
-modulate = Color(1.8, 1.8, 1.8, 1)
 scale = Vector2(0.1, 0.1)
 texture = ExtResource("14_icon")

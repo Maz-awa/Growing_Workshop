@@ -570,7 +570,11 @@ machine.change_state_by_key(initial_key)    # 首次进入
 
 - [ ] 木筏视觉表现：`Raft` 节点没有 `_draw` 也没有 `Sprite2D`，拼船放上去看不见方块，只能靠子弹路径判断有没有放对
 - [ ] 放置预览格子（半透明高亮）
-- [ ] 试发射：按 `0.9.2` 后置
+- [ ] **试发射 / 子弹路径预览**（用户 2026-12-05 决定现在做，实现方案待定）：
+	  > 选项 A 影子子弹：真跑一次 `BulletManager`，预演子弹不占位不堵塞，所有 `behavior_script` 都生效，但要给 manager 加预演模式，且走完需要真实时间
+	  > 选项 B 纯端口模拟：只用 `can_enter` / `can_exit` / `default_out_dir` 走格子，零侵入，但分裂这类行为算不出来
+	  > 选项 C 木筏预演接口：给 `Raft` 加 `simulate_bullet(data, in_dir) -> Array[出口]`，状态机在预演模式下跑，准但每个状态要写两套逻辑
+	  > 倾向先做 B，后续升级时 B 的格子遍历逻辑能直接复用
 - [ ] 阶段切换方式：现在按空格手动切，`EnemyManager` 做完后应改成清完波次自动切
 
 ### 0.8.7 敌人管理与对象池
@@ -730,7 +734,12 @@ machine.change_state_by_key(initial_key)    # 首次进入
 - [x] 音效接入：`AudioManager` 递归扫 `Arts/sounds/`，按文件名当 key；已接木筏放下 / 拆下、核心发射、子弹命中、进入战斗、本波清空、玩家死亡 ✅ 2026-12-05
 - [x] autoload 脚本收进 `_Project/autoload/` ✅ 2026-12-05
 - [x] 音效文件中文名改英文 ✅ 2026-12-05
-- [ ] `ShipStats` 的护盾字段有了，但没有任何敌人或玩家配护盾
+- [ ] **护盾接入**（消费逻辑已定，只差配数值）：
+	  > `Damage` 只管按类型存数值，怎么消费由 `ShipStats.take_damage` 决定，不在 `Damage` 层面讨论「某种类型有没有用」
+	  > 护盾是**所有 `Ship` 都有的属性**：`ShipStats.max_shield` / `ShipStats.shield` 已有，默认 0，谁要护盾就给它赋值
+	  > 结算规则（已定）：`shield` 伤害扣护盾，`body` 伤害在护盾存在时按 `shield` 未吸收的比例穿透，`energy` 怎么处理由消费方自行决定
+	  > 恢复方式：由具体的 `state` 或别的行为驱动，**不做通用恢复机制**，需要时在对应状态里写
+	  > 待做：给 `EnemyConfig` 之类的配置加 `max_shield` 并在 `setup` 时灌进 `ShipStats`，让至少一种敌人或玩家真正带上护盾
 - [x] **右键拆掉的木筏进右侧 UI 暂存**，允许反悔重放 ✅ 2026-12-05
 - [x] **放置前的朝向预览**：`Sandbox.set_build_preview` 实例化真实木筏当虚影，通道 / 箭头跟着走 ✅ 2026-12-05
 - [ ] **拆除没有连通性检测**，可以把船拆成孤立的一块；用户表示可以留给后人
