@@ -6,11 +6,6 @@
 [resource]
 script = ExtResource("1_type")
 behavior_script = ExtResource("2_sm")
-shield_flat = 1.0
-shield_mult = 2.0
-body_flat = 1.0
-body_mult = 2.0
-energy_mult = 0.0
 modulate = Color(0.3, 0.5, 1, 1)
 scale = 1.2
 speed_ratio = 0.8

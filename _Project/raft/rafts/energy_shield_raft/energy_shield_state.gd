@@ -2,7 +2,9 @@ extends RaftState
 
 
 ## 子弹能量伤害转护盾的比例
-const SHIELD_RATIO: float = 0.1
+## 0.2 = 每颗弹按 20% 能量折成护盾。护盾上限只有 20，
+## 抬高比例比抬高上限安全——上限是减伤率的分母，不能乱动
+const SHIELD_RATIO: float = 0.2
 ## 玩家船所在的分组名
 const PLAYER_GROUP: StringName = &"entity_player"
 
@@ -11,11 +13,9 @@ func _init() -> void:
 	state_name = &"energy_shield"
 	
 	
-func handle_bullet(data: BulletData, res: BulletCenterResult, _in_dir: int, _p_sprite: BulletSprite) -> void:
-	# 四方向都收，吸完不出弹
-	res.is_passable = false
-	
-	var energy := data.get_damage().energy * SHIELD_RATIO
+## 吸收：折算成护盾，不发送。数据到此终止
+func output(data: BulletData, _in_dir: int) -> void:
+	var energy := data.energy * SHIELD_RATIO
 	if energy <= 0.0:
 		return
 		

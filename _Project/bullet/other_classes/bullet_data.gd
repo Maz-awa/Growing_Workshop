@@ -1,5 +1,8 @@
 class_name BulletData
 extends Resource
+## 一颗弹药的全部数值
+## 只回答「有多少数」，不做伤害计算链；算账交给 ShipStats
+## 六项核心字段各司其职，互不重复表达同一件事
 
 signal data_changed
 
@@ -9,51 +12,54 @@ enum Factions {
 	ENEMY,
 }
 
-## 子弹速度，单位为 像素/秒
-@export var move_speed: float = 900.0
 ## 子弹阵营
 @export var faction: Factions = Factions.PLAYER
+## 子弹速度，单位为 像素/秒
+## 玩家基准值。必须比敌人快——目前敌人是 140 / 70，
+## 玩家 600 大约是敌人的 4 倍，追得上也躲得开
+@export var move_speed: float = 600.0
 
-## 基础护盾伤害，创建时定死，之后只读
-@export var base_shield: float = 1.0
-## 基础本体伤害，创建时定死，之后只读
-@export var base_body: float = 1.0
-## 基础能量伤害，创建时定死，之后只读
-@export var base_energy: float = 1.0
+## 能量：既是伤害值，也是木筏可用的能量资源
+## 命中时先扣护盾，护盾不够的部分溢出扣本体
+@export var energy: float = 1.0
+## 破甲：命中时优先削减护盾，不穿透本体
+@export var armor_break: float = 1.0
+## 剩余弹射次数，默认 0 表示命中即销毁
+@export var ricochet_left: int = 0
+## 发射时的弹丸数量，1 表示单发
+## 只影响「分成几份」，不影响总伤害：发射时总量固定为 energy × 1.5，
+## 分成 n 份就是每份 energy × 1.5 / n。所以堆弹丸数不会让总伤害翻倍
+@export var pellet_count: int = 1
 
-## 子弹类型，决定行为；为为空时子弹走内置直线移动
+## 子弹类型，决定行为与外观；为空时子弹走内置直线移动
 @export var bullet_type: BulletType
-## 只影响伤害、不影响行为的 buff 列表
-@export var damage_buffs: Array[BulletBuff] = []
+
+## 累积染色，仅用于表现，不参与任何伤害计算
+## **只在没有子弹类型时才有意义**：有类型就一律显示类型色，
+## 因为玩家判断「这颗是什么弹」靠的是颜色，颜色必须和行为一致。
+## 累积染色会把途经模块的颜色叠成第三种颜色，出现「看着红的实际是追踪弹」
+@export var tint: Color = Color.WHITE
 
 
-## 计算最终伤害
-## 顺序：基础值 → 全部加算 → 全部乘算
-## 乘算值是直接相乘的系数（1.0 不变、1.2 +20%、0.5 减半），每个 buff 都是独立乘区
-func get_damage() -> Damage:
+## 最终显示颜色
+## 有类型时直接返回类型色——颜色是玩家判断弹药种类的唯一线索，
+## 必须和行为完全对应，不能被沿途染色污染
+## 无类型时才退回 tint（裸 new 出来的数据、或无类型的自定义弹药）
+func get_modulate() -> Color:
+	if bullet_type != null:
+		return Color(
+			bullet_type.modulate.r,
+			bullet_type.modulate.g,
+			bullet_type.modulate.b,
+			1.0,
+		)
+	return tint
+
+
+## 产出这次命中要结算的伤害包
+## 不做加算/乘算链：数值就在字段上，木筏直接改字段
+func make_damage() -> Damage:
 	var result := Damage.new()
-	result.shield = base_shield
-	result.body = base_body
-	result.energy = base_energy
-	
-	for buff in damage_buffs:
-		result.shield += buff.shield_flat
-		result.body += buff.body_flat
-		result.energy += buff.energy_flat
-		
-	if bullet_type != null:
-		result.shield += bullet_type.shield_flat
-		result.body += bullet_type.body_flat
-		result.energy += bullet_type.energy_flat
-		
-	for buff in damage_buffs:
-		result.shield *= buff.shield_mult
-		result.body *= buff.body_mult
-		result.energy *= buff.energy_mult
-		
-	if bullet_type != null:
-		result.shield *= bullet_type.shield_mult
-		result.body *= bullet_type.body_mult
-		result.energy *= bullet_type.energy_mult
-		
+	result.armor_break = armor_break
+	result.energy = energy
 	return result

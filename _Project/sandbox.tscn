@@ -1,65 +1,17 @@
-[gd_scene format=3 uid="uid://cbe45wkqdgfbc"]
+[gd_scene load_steps=2 format=3 uid="uid://cbe45wkqdgfbc"]
 
-[ext_resource type="PackedScene" uid="uid://c5i78ffay4ntg" path="res://_Project/ship/enemy_ship/enemy_ship.tscn" id="1_fvegi"]
-[ext_resource type="PackedScene" uid="uid://djw4ktosl4wt" path="res://_Project/ship/player_ship/player_ship.tscn" id="1_gbu0c"]
 [ext_resource type="Script" uid="uid://yygk1avav6bu" path="res://_Project/sandbox.gd" id="3_sandbox"]
-[ext_resource type="Script" uid="uid://cvnd8wd7daqyq" path="res://_Project/ship/enemy_ship/enemy_manager.gd" id="4_enemymgr"]
-[ext_resource type="Resource" uid="uid://boypg123odg7v" path="res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_config.tres" id="5_config"]
-[ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="6_icon"]
 
-[node name="Sandbox" type="Node2D" unique_id=734282718]
+[node name="Sandbox" type="Node2D"]
 script = ExtResource("3_sandbox")
-metadata/_custom_type_script = "uid://yygk1avav6bu"
 
-[node name="PlayerShip" parent="." unique_id=579477068 instance=ExtResource("1_gbu0c")]
+[node name="SceneHost" type="Node2D" parent="."]
 unique_name_in_owner = true
 
-[node name="EnemyManager" type="Node2D" parent="." unique_id=1647602019 node_paths=PackedStringArray("target_entity")]
-unique_name_in_owner = true
-script = ExtResource("4_enemymgr")
-enemy_scene = ExtResource("1_fvegi")
-enemy_config = ExtResource("5_config")
-target_entity = NodePath("../PlayerShip")
-spawn_x_range = 0.0
-metadata/_custom_type_script = "uid://cvnd8wd7daqyq"
-
-[node name="Camera2D" type="Camera2D" parent="." unique_id=1434469844]
-position = Vector2(284.4, -244)
-
-[node name="UILayer" type="CanvasLayer" parent="." unique_id=362274648]
-layer = 10
-
-[node name="UISprite" type="Sprite2D" parent="UILayer" unique_id=620874507]
-texture = ExtResource("6_icon")
-
-[node name="CandidateBar" type="HBoxContainer" parent="UILayer" unique_id=878056286]
-metadata/_edit_use_anchors_ = true
-
-[node name="TestFireButton" type="Button" parent="UILayer" unique_id=910001]
-visible = false
-toggle_mode = true
-text = "试发射"
-
-[node name="HealthBar" type="Control" parent="UILayer" unique_id=910201]
-visible = false
-layout_mode = 3
-anchors_preset = 0
-mouse_filter = 2
-
-[node name="ShieldBar" type="ColorRect" parent="UILayer/HealthBar" unique_id=910202]
-layout_mode = 0
-mouse_filter = 2
-color = Color(0.5, 0.8, 1, 1)
-
-[node name="BodyBar" type="ColorRect" parent="UILayer/HealthBar" unique_id=910203]
-layout_mode = 0
-mouse_filter = 2
-color = Color(1, 0.9, 0.3, 1)
-
-[node name="FadeLayer" type="CanvasLayer" parent="." unique_id=2064250083]
+[node name="FadeLayer" type="CanvasLayer" parent="."]
 layer = 100
 
-[node name="FadeRect" type="ColorRect" parent="FadeLayer" unique_id=1263799148]
+[node name="FadeRect" type="ColorRect" parent="FadeLayer"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

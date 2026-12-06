@@ -31,6 +31,11 @@ var despawn_bounds: Rect2 = Rect2()
 func _physics_process(delta: float) -> void:
 	target_position = get_target_position()
 	
+	# 护盾自动恢复。放在行为之前：同一帧内先回盾再判定，玩家看到的血条是回完的
+	var enemy_stats := get_stats()
+	if enemy_stats != null:
+		enemy_stats.tick_regen(delta)
+	
 	if behavior != null:
 		behavior.physics_update(delta)
 		

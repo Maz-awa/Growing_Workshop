@@ -6,4 +6,3 @@
 [resource]
 script = ExtResource("2_w0g1h")
 behavior_script = ExtResource("1_8epag")
-energy_mult = 0.0

@@ -6,7 +6,8 @@ var sandbox: Sandbox
 
 
 func _init() -> void:
-	initial_state_key = &"battle"
+	# 启动固定进组装界面：存档只在进组装时写，档本身就等价于「站在组装界面」
+	initial_state_key = &"build"
 	
 	
 ## 只接受游戏阶段状态

@@ -8,6 +8,10 @@ const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/basic_buffs/basic_bulle
 ## 子弹类型没配状态机脚本时用的默认状态机
 const DEFAULT_STATE_MACHINE_PATH := "res://_Project/bullet/actual/bullet_state_machine.gd"
 
+## 弹射时对「反射后角度」的随机修正幅度（度），左右各取这么多
+## 没有修正时，垂直打墙的子弹会原路弹回，连续弹射永远走同一条线
+const RICOCHET_JITTER_DEGREE: float = 5.0
+
 var data: BulletData = BulletData.new()	# new 一个测试下
 ## 弧度制的飞行角度
 ## 虽然但是我是文盲搞不懂弧度，后面所有涉及到弧度的东西大概率都是 ai 帮忙搞的
@@ -34,8 +38,8 @@ func _on_ready() -> void:
 	if data.bullet_type == null:
 		data.bullet_type = load(DEFAULT_BULLET_TYPE_PATH) as BulletType
 		
-	# 渲染颜色由类型决定，先用 modulate 占位
-	modulate = data.bullet_type.modulate
+	# 渲染颜色 = 累积染色 × 类型颜色，多段染色可以共存
+	modulate = data.get_modulate()
 	
 	# 整体缩放，贴图和碰撞箱一起变
 	if not is_equal_approx(data.bullet_type.scale, 1.0):
@@ -45,6 +49,14 @@ func _on_ready() -> void:
 	# 速度倍率乘到自己的数据上，data 是这颗子弹独占的
 	if not is_equal_approx(data.bullet_type.speed_ratio, 1.0):
 		data.move_speed *= data.bullet_type.speed_ratio
+		
+	# 伤害/破甲倍率同样在这里乘一次。放在 _on_ready 而不是发射时，
+	# 是因为它属于「这颗弹是什么类型」的固有属性：类型一旦换上，
+	# 数值就该跟着变，与沿途经过哪些模块无关
+	if not is_equal_approx(data.bullet_type.damage_ratio, 1.0):
+		data.energy *= data.bullet_type.damage_ratio
+	if not is_equal_approx(data.bullet_type.armor_break_ratio, 1.0):
+		data.armor_break *= data.bullet_type.armor_break_ratio
 		
 	behavior = _create_behavior()
 	
@@ -120,6 +132,15 @@ func _sweep(p_displacement: Vector2) -> Dictionary:
 ## 这颗子弹是否应该与目标实体发生交互
 ## 子类覆写它来支持特殊规则（子弹打子弹、穿过友军木筏等）
 func _can_interact_with(p_entity: Entity) -> bool:
+	# 墙不分阵营：敌我子弹都会弹。它不是船也不是模块，
+	# 造伤那一步会自然空转（_apply_damage 开头筛 Ship），只剩弹射
+	if p_entity is BoundsWall:
+		return true
+		
+	# 木筏只在「敌方子弹打玩家模块」这条规则里参与判定，且模型里只有玩家有木筏
+	if p_entity is Raft:
+		return data.faction != BulletData.Factions.PLAYER
+		
 	if p_entity is Ship:
 		# 打穿型子弹已经打过的目标不再交互，避免同一颗子弹反复扣血
 		if _hit_rids.has(p_entity.get_rid()):
@@ -128,19 +149,59 @@ func _can_interact_with(p_entity: Entity) -> bool:
 	return false
 	
 	
-## 命中结算，子类可以覆写来加特殊效果
+## 命中结算：先造伤，再弹射。两步互不读对方的中间结果
 func _on_hit(p_entity: Entity) -> void:
-	if p_entity is Ship:
-		var damage := data.get_damage()
-		var applied := (p_entity as Ship).take_damage(damage)
-		_show_damage_number(global_position, applied)
-		_hit_rids.append(p_entity.get_rid())
-		
+	var normal := p_entity.get_hit_normal(global_position)
+	
+	_apply_damage(p_entity)
+	
 	AudioManager.play_sfx(&"xmanbox2", -12.0)
 	
-	# 打穿型子弹不销毁，继续往前飞；普通子弹打中就死
-	if data.bullet_type == null or data.bullet_type.is_destroy_on_hit:
+	_handle_ricochet(normal)
+	
+	
+## 第一步：造伤。命中即发生，与弹射无关
+## 目标可能是 Ship（船本体/敌人）或 Raft（模块，伤害转投所属船），两者都实现 Entity.take_damage()
+func _apply_damage(p_entity: Entity) -> void:
+	var damage := data.make_damage()
+	var applied := p_entity.take_damage(damage)
+	_show_damage_number(global_position, applied)
+	if p_entity is Ship:
+		# 只记船本体，打穿型子弹不该因为换了个模块就重复扣血
+		_hit_rids.append(p_entity.get_rid())
+	
+	
+## 第二步：弹射。只看剩余次数与命中法线，不看伤害结果
+## 角度修正是「命中之后、按反射结果修正」：
+## 先算镜面反射角，再在反射角上加减 RICOCHET_JITTER_DEGREE。
+## 不修正入射角——入射方向是子弹真实飞过来的方向，改它等于凭空拐弯，
+## 还会让贴近墙面飞行的子弹被抖进墙里
+func _handle_ricochet(p_normal: Vector2) -> void:
+	if data.ricochet_left <= 0:
 		die()
+		return
+		
+	data.ricochet_left -= 1
+	
+	# 没有法线时无法确定反射方向，按销毁处理，避免子弹乱飞
+	if p_normal.is_zero_approx():
+		die()
+		return
+		
+	# 先镜面反射：这一步决定「往哪半边飞」
+	var bounced := Vector2.from_angle(angle).bounce(p_normal).angle()
+	
+	# 再在反射角上做修正
+	var jitter := deg_to_rad(randf_range(-RICOCHET_JITTER_DEGREE, RICOCHET_JITTER_DEGREE))
+	var corrected := bounced + jitter
+	
+	# 修正必须留在法线外侧：擦着墙飞进来的子弹反射后几乎与墙平行，
+	# ±5° 可能把它抖回墙里，下一帧立刻又撞一次同一面墙。
+	# 这种情况下放弃修正，用纯反射角——宁可呆板也不能原地抖
+	if Vector2.from_angle(corrected).dot(p_normal) < 0.0:
+		corrected = bounced
+		
+	angle = corrected
 		
 		
 ## 在命中位置飘出一个伤害数字，0.5 秒内上飘并淡出

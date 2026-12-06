@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/raft/raft.gd" id="1_raft"]
+[ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_tex"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hit"]
+radius = 6.4
+
+[node name="RicochetRaft" type="Area2D"]
+script = ExtResource("1_raft")
+
+[node name="Body" type="Sprite2D" parent="."]
+z_index = -1
+texture = ExtResource("2_tex")
+
+[node name="Center" type="Sprite2D" parent="."]
+z_index = 10
+texture = ExtResource("2_tex")
+
+[node name="HitShape" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_hit")

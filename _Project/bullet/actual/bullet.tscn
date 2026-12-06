@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://dmkxs7g0gxxpl" path="res://_Project/bullet/actual/bullet.gd" id="1_cfidc"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_1t0nm"]
+[ext_resource type="Script" path="res://_Project/basic_classes/texture_fit.gd" id="3_fit"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_e7ys4"]
 radius = 3.0
@@ -12,8 +13,9 @@ script = ExtResource("1_cfidc")
 metadata/_custom_type_script = "uid://dmkxs7g0gxxpl"
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1916969826]
-scale = Vector2(0.08, 0.08)
 texture = ExtResource("2_1t0nm")
+script = ExtResource("3_fit")
+target_size = Vector2(6, 6)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1521461512]
 z_index = 799

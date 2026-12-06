@@ -1,0 +1,68 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" uid="uid://d1w0shpybuijq" path="res://_Project/game/stages/build_scene.gd" id="1_build"]
+[ext_resource type="PackedScene" uid="uid://djw4ktosl4wt" path="res://_Project/ship/player_ship/player_ship.tscn" id="2_player"]
+[ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="3_icon"]
+[ext_resource type="Script" path="res://_Project/game/stages/build_interaction.gd" id="4_inter"]
+
+[node name="Build" type="Node2D"]
+script = ExtResource("1_build")
+
+[node name="PlayerShip" parent="." instance=ExtResource("2_player")]
+unique_name_in_owner = true
+
+[node name="Camera2D" type="Camera2D" parent="."]
+unique_name_in_owner = true
+
+[node name="Interaction" type="Node2D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("4_inter")
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="PlayArea" type="ReferenceRect" parent="UILayer"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 583.2
+offset_bottom = 648.0
+mouse_filter = 2
+editor_only = false
+border_color = Color(0.3, 0.8, 1, 0.4)
+border_width = 1.0
+
+[node name="UISprite" type="Sprite2D" parent="UILayer"]
+unique_name_in_owner = true
+texture = ExtResource("3_icon")
+
+[node name="CandidateScroll" type="ScrollContainer" parent="UILayer"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 0
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 2
+
+[node name="CandidateBar" type="GridContainer" parent="UILayer/CandidateScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 4
+
+[node name="TestFireButton" type="Button" parent="UILayer"]
+unique_name_in_owner = true
+text = "试运行"
+
+[node name="NextWaveButton" type="Button" parent="UILayer"]
+unique_name_in_owner = true
+text = "下一关"
+
+[node name="RotateLeftButton" type="Button" parent="UILayer"]
+unique_name_in_owner = true
+text = "⟲ Q"
+
+[node name="RotateRightButton" type="Button" parent="UILayer"]
+unique_name_in_owner = true
+text = "⟳ E"

@@ -14,6 +14,7 @@ func _ready() -> void:
 	
 	
 ## 转发给 stats，返回实际造成的伤害总量
+## 覆写 Entity.take_damage()
 func take_damage(damage: Damage) -> float:
 	return stats.take_damage(damage)
 	

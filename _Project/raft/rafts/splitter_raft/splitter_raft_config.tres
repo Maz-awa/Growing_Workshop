@@ -1,14 +1,16 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3]
 
-[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/bullet/other_classes/bullet_buff.gd" id="1_buff"]
 [ext_resource type="Script" path="res://_Project/raft/rafts/splitter_raft/splitter_state.gd" id="2_state"]
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/other_classes/raft_config.gd" id="3_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/splitter_raft.tscn" id="3_prefab"]
 
 [resource]
 script = ExtResource("3_cfg")
+prefab_scene = ExtResource("3_prefab")
+ports = {
+1: 2, 2: 2, 4: 1, 8: 2
+}
 display_name = "分流"
-in_ports_mask = 4
-out_ports_mask = 11
 default_out_dir = 1
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

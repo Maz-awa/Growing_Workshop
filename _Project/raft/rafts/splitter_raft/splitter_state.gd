@@ -17,23 +17,14 @@ func _on_enter() -> void:
 	_next_index = 0
 	
 	
-func handle_bullet(data: BulletData, res: BulletCenterResult, in_dir: int, p_sprite: BulletSprite) -> void:
-	if in_dir != Direction.DOWN:
-		return
-		
-	# 找到下一个能出的口，最多绕一圈，全都不通就交回默认路由
-	var chosen := Direction.NONE
+func output(data: BulletData, in_dir: int) -> void:
+	# 找到下一个能出的口，最多绕一圈全都不通就交回基类
 	for step in OUT_CYCLE.size():
 		var index := (_next_index + step) % OUT_CYCLE.size()
 		var world_dir := Direction.dir_rotate(OUT_CYCLE[index], raft.raft_rot)
 		if raft.can_exit(world_dir):
 			_next_index = (index + 1) % OUT_CYCLE.size()
-			chosen = world_dir
-			break
+			raft._send(data, world_dir)
+			return
 			
-	if chosen == Direction.NONE:
-		return
-		
-	# 自己把子弹送出去，默认路由不再生成第二颗
-	res.is_passable = false
-	raft.request_spawn(raft.cell, chosen, data, p_sprite)
+	super(data, in_dir)

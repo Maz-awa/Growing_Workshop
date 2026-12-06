@@ -9,8 +9,9 @@ const MOVE_SPEED: float = 200.0
 const BURST_COUNT: int = 5
 ## 连发之间的秒数
 const BURST_INTERVAL: float = 0.1
-## 一轮总时长，5 × 0.1 连发 + 0.6 冷却
-const CYCLE_TIME: float = 1.1
+## 一轮总时长：5 × 0.1 秒连发 + 1.5 秒冷却
+## 从 1.1 抬到 2.0 与另外两种敌人统一节奏，平均 2.5 发/秒
+const CYCLE_TIME: float = 2.0
 ## 离开战斗区域后还要飞多久才消失，秒
 const OFF_SCREEN_LIFETIME: float = 0.5
 

@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="RelayGame2"
+config/name="第三棒接力"
 run/main_scene="uid://bca5ghctvddee"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://_Project/Arts/icon.svg"
@@ -19,6 +19,7 @@ config/icon="res://_Project/Arts/icon.svg"
 
 PoolManager="*res://_Project/autoload/pool_manager.gd"
 AudioManager="*res://_Project/autoload/audio_manager.gd"
+SaveManager="*res://_Project/autoload/save_manager.gd"
 
 [display]
 

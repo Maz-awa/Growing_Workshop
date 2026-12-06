@@ -7,7 +7,7 @@
 script = ExtResource("2_juc3w")
 behavior_script = ExtResource("1_juc3w")
 modulate = Color(1, 1, 0, 1)
-shield_mult = 0.8
-body_mult = 0.8
-energy_mult = 0.8
+speed_ratio = 0.8
+damage_ratio = 0.8
+armor_break_ratio = 0.8
 metadata/_custom_type_script = "uid://bucxxbxxl567t"

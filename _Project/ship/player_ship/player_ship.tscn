@@ -7,6 +7,7 @@
 [ext_resource type="Resource" uid="uid://unh6c8fv1f1y" path="res://_Project/raft/rafts/core_raft/core_config.tres" id="11_corecfg"]
 [ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/other_classes/raft_placement.gd" id="12_placement"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="14_icon"]
+[ext_resource type="Script" path="res://_Project/basic_classes/texture_fit.gd" id="15_fit"]
 
 [sub_resource type="Resource" id="RaftPlacement_core"]
 script = ExtResource("12_placement")
@@ -43,5 +44,6 @@ shape = SubResource("CircleShape2D_fwa1v")
 visible = false
 modulate = Color(4, 4, 4, 1)
 z_index = 325
-scale = Vector2(0.075, 0.075)
 texture = ExtResource("14_icon")
+script = ExtResource("15_fit")
+target_size = Vector2(6, 6)

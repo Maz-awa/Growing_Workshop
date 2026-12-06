@@ -5,8 +5,8 @@
 
 [resource]
 script = ExtResource("1_cfg")
-max_hp = 8.0
-max_shield = 10.0
+max_hp = 32.0
+max_shield = 20.0
 key = &"big"
 scale = 1.5
 behavior_script = ExtResource("2_sm")

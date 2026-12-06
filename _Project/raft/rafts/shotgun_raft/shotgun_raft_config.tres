@@ -1,14 +1,14 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://bv0o6rndpe7g0"]
 
-[ext_resource type="Script" uid="uid://bk2smls2ghh01" path="res://_Project/bullet/other_classes/bullet_buff.gd" id="1_buff"]
-[ext_resource type="Resource" uid="uid://ba4nbwqmhgm82" path="res://_Project/raft/rafts/shotgun_raft/shotgun_bullet_type.tres" id="2_type"]
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/other_classes/raft_config.gd" id="3_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/shotgun_raft.tscn" id="3_prefab"]
 
 [resource]
 script = ExtResource("3_cfg")
+prefab_scene = ExtResource("3_prefab")
+ports = {
+1: 2, 2: 1, 4: 1, 8: 1
+}
 display_name = "霰弹"
-in_ports_mask = 14
-stay_time = 0.25
-bullet_type = ExtResource("2_type")
-modulate = Color(1, 0, 0, 1)
+pellet_count_delta = 2
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

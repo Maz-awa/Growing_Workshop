@@ -5,7 +5,9 @@ extends State
 var raft: Raft
 
 
-## 子弹到达木筏中心时，由当前状态补充自己的行为
-## 基础端口路由由 Raft 兜底处理，状态只负责「消费这颗子弹」的特殊部分
-func handle_bullet(_data: BulletData, _res: BulletCenterResult, _in_dir: int, _sprite: BulletSprite) -> void:
-	pass
+## 一块木筏收到一颗数据后，决定它去哪
+## 这是模块对弹药的唯一处理入口：改数值 / 换类型 / 选出口 都在这里做
+## 不调 raft._send() 也不调 raft.launch()，就是吸收（炮台充能、能量盾回盾）
+## 基类默认行为：按所有出口各送一份
+func output(data: BulletData, _in_dir: int) -> void:
+	raft._send_all(data)

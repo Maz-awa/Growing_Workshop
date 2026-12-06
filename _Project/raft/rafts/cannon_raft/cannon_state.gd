@@ -1,4 +1,6 @@
 extends RaftState
+## 重炮：吸收进来的能量攒着，攒够一发就朝最近的敌人打出去
+## 它是典型的「吸收型」模块——output() 里从不调用 _send()，数据到此终止
 
 
 ## 一发重炮需要多少点能量充能
@@ -31,14 +33,10 @@ func _physics_update(_delta: float) -> void:
 		_pending_shots -= 1
 		
 		
-func handle_bullet(data: BulletData, res: BulletCenterResult, in_dir: int, _p_sprite: BulletSprite) -> void:
-	if in_dir != Direction.DOWN:
-		return
-		
-	# 吸收这颗子弹，不走默认出弹
-	res.is_passable = false
-	
-	var energy := data.get_damage().energy
+## 吸收：把能量攒起来，不做任何发送
+## 所以这颗数据在这里就终止了，下游收不到，也不需要 res 之类的返回值
+func output(data: BulletData, _in_dir: int) -> void:
+	var energy := data.energy
 	if energy <= 0.0:
 		return
 		
@@ -56,7 +54,8 @@ func _fire_one() -> bool:
 		
 	var origin := raft.global_position
 	var data := CANNON_DATA.duplicate(true) as BulletData
-	raft.request_launch(data, (target.global_position - origin).angle(), origin)
+	# 重炮由木筏直接发射，不走连接；方向朝向目标，所以不用出口方向
+	raft.launch_at(data, (target.global_position - origin).angle())
 	return true
 	
 	
