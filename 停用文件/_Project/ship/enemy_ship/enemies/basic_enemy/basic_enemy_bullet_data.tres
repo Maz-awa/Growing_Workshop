@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BulletData" format=3 uid="uid://xhxex8eus00v"]
+
+[ext_resource type="Resource" uid="uid://cavpb5t3s0cvm" path="res://_Project/bullet/basic_buffs/basic_enemy_bullet_type.tres" id="1_ivy3g"]
+[ext_resource type="Script" uid="uid://cwdsnkrjkq8r" path="res://_Project/bullet/data/bullet_data.gd" id="2_ivy3g"]
+
+[resource]
+script = ExtResource("2_ivy3g")
+move_speed = 140.0
+faction = 2
+energy = 1.0
+armor_break = 1.0
+bullet_type = ExtResource("1_ivy3g")
+metadata/_custom_type_script = "uid://cwdsnkrjkq8r"

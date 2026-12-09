@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://unh6c8fv1f1y"]
 
-[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/other_classes/raft_config.gd" id="2_670n3"]
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="2_670n3"]
 [ext_resource type="PackedScene" path="res://_Project/raft/prefabs/core_raft.tscn" id="3_prefab"]
 
 [resource]
@@ -9,5 +9,7 @@ prefab_scene = ExtResource("3_prefab")
 ports = {
 1: 2, 2: 2, 4: 2, 8: 2
 }
+run_interval = 1.0
 auto_tick = true
-modulate = Color(0, 1, 0, 1)
+is_core = true
+generates_ammo = true

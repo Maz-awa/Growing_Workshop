@@ -4,12 +4,12 @@ extends Node2D
 ##
 ## 与 BuildScene 的分工：
 ##   BuildScene   —— 候选数据、背包槽显示、相机、存档、游玩区判定
-##   本脚本       —— 读输入、持物状态、端口连通校验、浮空模块清理
+##   本脚本       —— 读输入、持物状态、物理连通校验、浮空模块清理
 ##
-## 为什么判定叫「端口连通」而不是「有邻居」：
-## 有邻居只保证格子相邻。玩家可以在远离核心的地方先摆两块、再拆掉中间那块，
-## 剩下的两块彼此相邻却谁也没连到核心，仍被判合法——这就是浮空模块。
-## 这里改成从目标格沿「端口互补」的边做 BFS，能走到核心才允许放下。
+## **放置合法性只看物理相邻（S6 起）**：四连通区域里含核心就能放，不看端口。
+## 旧版要求「端口链能走到核心」，那条判据太严——贴着核心但端口不互补的模块
+## （哑模块：占负载、算质量、推进器照样能烧燃料，就是不通弹）本该放得下。
+## 端口互补的判定挪到了 `RaftManager.build_links()`，那才是它该在的地方。
 
 ## 拿起的来源：背包槽 / 板上已有的模块
 enum Source { BAG, BOARD }
@@ -80,14 +80,28 @@ func _physics_process(_delta: float) -> void:
 func on_start() -> void:
 	_active = true
 	queue_redraw()
+
+
+## 开关拼船输入。喷口按键面板打开时关掉，否则在面板上点一下
+## 后面的场景也在响应，会同时拿起一个模块
+## **关掉时要清掉持物**：不清的话下次开面板回来手里还攥着一块，
+## 它停在最后一次鼠标位置，看着像凭空多了一块
+func set_active(p_active: bool) -> void:
+	_active = p_active
+	if not p_active:
+		_prev_left_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		_prev_right_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	
 	
 # ---- 未持物：选候选、旋转、拿起、右键拆除 ----
 
 func _update_idle() -> void:
-	# 未持物时 ui_accept 才是出战；持物时它是「顺时针转一档」，见 _update_holding
+	# 未持物时 ui_accept 是「退出组装、回到航行」；持物时它是「顺时针转一档」
+	# **调 scene 的对外方法，不能调 go_battle()**：那个方法在双场景方案里
+	# 已经没有对应物（关卡制删掉后没有战斗阶段可切）。
+	# 动态调用不存在的成员返回 null 而不是报错，表现为「按空格没反应」
 	if Input.is_action_just_pressed(&"ui_accept"):
-		scene.go_battle()
+		scene.leave_building()
 		return
 		
 	if Input.is_action_just_pressed(&"rotate_left"):
@@ -135,7 +149,8 @@ func _begin_hold() -> void:
 	if raft == null or not is_instance_valid(raft):
 		return
 	# 核心不能拿起：它既是整条船的基准，也没有配置以外的意义
-	if raft.config != null and raft.config.auto_tick:
+	# 判 is_core 而不是 auto_tick：弹射模块也定时输出，但它是可拿起的普通模块
+	if raft.config != null and raft.config.is_core:
 		return
 		
 	held_config = raft.config
@@ -145,6 +160,9 @@ func _begin_hold() -> void:
 	held_index = -1
 	# 配置与朝向都已经拿到，原实例不需要了；remove_raft 会摘表并销毁
 	_manager().remove_raft(_target_cell)
+	# 从中间抽走一块，下游可能立刻悬空。松手时 _release_hold() 还会再算一次，
+	# 这里先算是为了**拿起过程中就标橙**：玩家悬着它移动时能看到后果，而不是松手才发现
+	refresh_orphan_marks()
 	_start_hold()
 	
 	
@@ -177,8 +195,11 @@ func _update_preview() -> void:
 	_target_ok = _can_attach(_target_cell, held_config, held_rot)
 	
 	if drag_preview != null and is_instance_valid(drag_preview):
-		drag_preview.position = Vector2(_target_cell) * Raft.CELL_SIZE
+		# 先设朝向再算位置：get_center() 要用旋转后的尺寸，
+		# 反过来（先定位后转）会让非正方形模块在旋转那一刻跳半格
 		drag_preview.raft_rot = held_rot
+		drag_preview.cell = _target_cell
+		drag_preview.position = drag_preview.get_center()
 		drag_preview.modulate = Color.WHITE if _target_ok else BAD_TINT
 		
 		
@@ -209,6 +230,10 @@ func _place_at(p_cell: Vector2i) -> void:
 		
 	raft.config = held_config
 	raft.raft_rot = held_rot
+	# **组装场景里模块一律不跑**：本场景的 `set_all_rafts_running(false)`
+	# 只覆盖进场那一刻已存在的模块，新放上来的这块必须自己带上标记，
+	# 否则「组装时模块不跑」只在进场那一瞬间成立，放一块上去就破功
+	raft.logic_enabled = false
 	_manager().place_raft(raft, p_cell)
 	
 	# 背包来源要把这一块从包里摘掉；板上来源前面已经 remove 过了，不用再动
@@ -244,6 +269,10 @@ func _release_hold() -> void:
 	_target_ok = false
 	_region.clear()
 	_release_preview()
+	# 一次拖拽结束就把悬空标记重算一遍（方案 22.4）。
+	# 挂在这里而不是 _place_at()：放下会接活一批；**拿起也会**——从中间抽走一块，
+	# 下游立刻悬空。两条路最后都经过这里，一个点覆盖齐全，不会漏
+	refresh_orphan_marks()
 	queue_redraw()
 	
 	
@@ -288,7 +317,9 @@ func rotate_all(p_step: int) -> void:
 	var delta := Direction.RIGHT if p_step > 0 else Direction.LEFT
 	for i in scene.bag_rots.size():
 		scene.bag_rots[i] = Direction.dir_rotate(scene.bag_rots[i], delta)
-	scene.refresh_bag_display()
+	# ⚠️ **只能重建视觉，不能调 refresh_bag_display()**：那个会把 bag_rots
+	# 整个重置成 Direction.UP，刚转的朝向立刻被冲掉，且不报错
+	scene.rebuild_bag_visuals()
 	
 	if not is_holding:
 		return
@@ -301,126 +332,191 @@ func rotate_all(p_step: int) -> void:
 		
 # ---- 连通校验 ----
 
-## 目标格放上 (config, rot) 后能否经端口链走到核心
-## 顺带把能走到的整片区域记进 _region，失败时画出来给玩家看
+## 目标格放上 (config, rot) 后能否合法装上这条船（方案 22.3 S6）
+##
+## **只看物理相邻，不看端口**。这是与旧实现最大的区别：
+## 旧版走端口 BFS，要求「端口链能走到核心」，导致「贴着核心但端口不互补」的模块放不上去。
+## 但那类模块是合法的——它物理上装在船上，只是这条链不通弹药
+## （「哑模块」：占负载、算质量、推进器照样能烧燃料，就是不通弹）。
+##
+## 端口互补的判定没有删，它挪到了该在的地方：`RaftManager.build_links()`。
+## 那里建的是「弹药流图」，与放置合法性本来就是两件事
 func _can_attach(p_cell: Vector2i, p_config: RaftConfig, p_rot: int) -> bool:
 	_region.clear()
 	if p_config == null:
 		return false
-	if not scene.is_inside_play_area(p_cell):
+		
+	# ① 整片占位都要在游玩区内、且全空。只判锚点格会让多格模块的半边悬在区外，
+	# 或者压在别的模块上
+	var cells := Raft.occupied_cells(p_cell, p_config.size, p_rot)
+	for cell_pos in cells:
+		if not scene.is_inside_play_area(cell_pos):
+			return false
+	if not _manager().is_area_free(cells):
 		return false
-	if _manager().has_raft(p_cell):
-		return false
-	return _scan_region(p_cell, p_config, p_rot)
+		
+	# ② 物理连接：四连通区域里含核心即可
+	var connected := _is_physically_connected(cells)
+	# 把本块占位标出来供 _draw() 用：放不下时画成绿色孤岛，
+	# 玩家看到它与核心之间断着，就知道不是朝向错了而是离核心太远。
+	# 没有这个提示他会一直转方向
+	for cell_pos in cells:
+		_region[cell_pos] = true
+	return connected
 	
 	
-## 从目标格出发做 BFS，边只走「端口互补」的邻接
-## 起点用 (config, rot) 虚拟参与，不真的塞进 RaftManager——
-## 塞进去会污染布局，还会被 _save_layout 写进存档
-func _scan_region(p_cell: Vector2i, p_config: RaftConfig, p_rot: int) -> bool:
-	_region = {p_cell: true}
-	var queue: Array[Vector2i] = [p_cell]
+## 这片格子是否与核心**物理**相连（只看格子相邻，不看端口）
+## 起点用虚拟落位参与，不真的塞进 RaftManager——塞进去会污染布局、还会被写进存档
+##
+## 两个必须踩对的点：
+## ① **多格模块要展开全部占位格**。只把 `node.cell`（锚点格）入队的话，
+##    5×5 模块只有左上角那格能往外扩，右边下边四格扩不出去 —— 船莫名断开且不报错
+## ② **必须按 `get_instance_id()` 去重**。`grid.get()` 对同一实例返回多个条目
+##    （每格一条），不去重的话 5×5 会被展开 25 遍
+func _is_physically_connected(p_cells: Array[Vector2i]) -> bool:
+	var manager := _manager()
+	var visited: Dictionary = {}
+	for cell_pos in p_cells:
+		visited[cell_pos] = true
+		
+	var queue: Array[Vector2i] = p_cells.duplicate()
+	var expanded: Dictionary = {}
 	
 	while not queue.is_empty():
 		var cur: Vector2i = queue.pop_front()
 		
-		var cur_config: RaftConfig = p_config
-		var cur_rot: int = p_rot
-		if cur != p_cell:
-			var node: Raft = _manager().grid.get(cur)
-			if node == null or not is_instance_valid(node):
-				continue
-			# 核心就是 auto_tick 的模块，工程里一直用这个约定区分核心与玩家放的模块
-			if node.config != null and node.config.auto_tick:
+		var node: Raft = manager.grid.get(cur)
+		if node != null and is_instance_valid(node):
+			if node.config != null and node.config.is_core:
 				return true
-			cur_config = node.config
-			cur_rot = node.raft_rot
-			
-		if cur_config == null:
-			continue
-			
+			var rid := node.get_instance_id()
+			if not expanded.has(rid):
+				expanded[rid] = true
+				for cell_pos in Raft.occupied_cells(node.cell, node.get_size(), node.raft_rot):
+					if not visited.has(cell_pos):
+						visited[cell_pos] = true
+						queue.append(cell_pos)
+						
 		for dir in Direction.DIRECTIONS:
-			var kind := _port_kind(cur_config, cur_rot, dir)
-			if kind == PortKind.NONE:
+			var next_cell := cur + Vector2i(Direction.dir_to_vec2(dir))
+			if visited.has(next_cell):
 				continue
-				
-			var next_cell: Vector2i = cur + Vector2i(Direction.dir_to_vec2(dir))
-			if _region.has(next_cell):
+			if manager.grid.get(next_cell) == null:
 				continue
-				
-			var neighbor: Raft = _manager().grid.get(next_cell)
-			if neighbor == null or not is_instance_valid(neighbor):
-				continue
-				
-			if not _ports_match(kind, neighbor.get_port_kind(Direction.opposite(dir))):
-				continue
-				
-			_region[next_cell] = true
+			visited[next_cell] = true
 			queue.append(next_cell)
 			
 	return false
 	
 	
-## 虚拟落位的模块在某个世界方向上是什么端口
-## 与 Raft.get_port_kind 同一套换算，只是手上还没有实例可依赖
-func _port_kind(p_config: RaftConfig, p_rot: int, p_world_dir: int) -> int:
-	var local_dir := Direction.dir_rotate(p_world_dir, p_rot, true)
-	return p_config.get_port_kind(local_dir)
-	
-	
-## 我方在 dir 有口、对方在同一 dir 的反方向有口时，两者是否咬合
+## 我方有口、对方在同一 dir 的反方向有口时，两者是否咬合
 ## INPUT 只能接 OUTPUT：背对背（两个都是出口）不算连接
-func _ports_match(p_a: int, p_b: int) -> bool:
+## 全工程唯一的咬合判定，拼船校验与浮空清理都走它，避免两份实现慢慢分叉
+func _segments_match(p_a: int, p_b: int) -> bool:
 	if p_a == PortKind.NONE or p_b == PortKind.NONE:
 		return false
 	return p_a != p_b
 	
 	
-# ---- 浮空清理 ----
+# ---- 浮空标记 ----
 
-## 从核心往外做一次可达搜索，返回没走到的所有模块
-## 必须从核心出发：从被拆的那块出发会漏掉它下游的整串
+## 从核心出发做格子 BFS（**不看端口**），返回走不到的所有模块
+##
+## **S7 把这里从端口 BFS 改成了物理 BFS**。改的原因不是性能，是语义：
+## S6 之后「合法」的定义变成「物理上连着船」，那「非法」自然也该是
+## 「物理上断开」。若仍按端口判，一块贴着核心但端口不通的**合法**哑模块
+## 会被当成悬空 —— 玩家放下去就被标橙，而他其实放对了。
+##
+## **不要和 `_is_physically_connected()` 抽公共函数**：两者起点语义不同
+## （一个是虚拟落位、一个是核心集合），抽出来会变成带 5 个参数的怪物。
+## 几十行重复换可读性是划算的
 func _collect_orphans() -> Array[Raft]:
 	var manager := _manager()
-	var reachable: Dictionary = {}
-	var queue: Array[Raft] = []
+	var visited: Dictionary = {}
+	var expanded: Dictionary = {}
+	var queue: Array[Vector2i] = []
 	
+	# 起点是核心占的**每一格**，不是一个
 	for core in manager.get_cores():
-		if not is_instance_valid(core):
-			continue
-		reachable[core.cell] = true
-		queue.append(core)
+		for cell_pos in Raft.occupied_cells(core.cell, core.get_size(), core.raft_rot):
+			if not visited.has(cell_pos):
+				visited[cell_pos] = true
+				queue.append(cell_pos)
+		expanded[core.get_instance_id()] = true
 		
 	while not queue.is_empty():
-		var cur: Raft = queue.pop_front()
+		var cur: Vector2i = queue.pop_front()
+		
+		var node: Raft = manager.grid.get(cur)
+		if node != null and is_instance_valid(node):
+			var rid := node.get_instance_id()
+			if not expanded.has(rid):
+				expanded[rid] = true
+				for cell_pos in Raft.occupied_cells(node.cell, node.get_size(), node.raft_rot):
+					if not visited.has(cell_pos):
+						visited[cell_pos] = true
+						queue.append(cell_pos)
+						
 		for dir in Direction.DIRECTIONS:
-			var kind: int = cur.get_port_kind(dir)
-			if kind == PortKind.NONE:
+			var next_cell := cur + Vector2i(Direction.dir_to_vec2(dir))
+			if visited.has(next_cell):
 				continue
-				
-			var next_cell: Vector2i = cur.cell + Vector2i(Direction.dir_to_vec2(dir))
-			if reachable.has(next_cell):
+			if manager.grid.get(next_cell) == null:
 				continue
-				
-			var neighbor: Raft = manager.grid.get(next_cell)
-			if neighbor == null or not is_instance_valid(neighbor):
-				continue
-				
-			if not _ports_match(kind, neighbor.get_port_kind(Direction.opposite(dir))):
-				continue
-				
-			reachable[next_cell] = true
-			queue.append(neighbor)
+			visited[next_cell] = true
+			queue.append(next_cell)
 			
 	var orphans: Array[Raft] = []
-	for raft in manager.grid.values():
-		if not is_instance_valid(raft):
+	# 判可达性必须按**实例 id**，不能按 raft.cell：
+	# 多格模块只有非锚点格接上核心时，visited 里记的是那些邻格，
+	# 锚点格本身可能不在里面，按 cell 判会把接好的模块当成悬空扔回背包
+	for raft in manager.get_rafts():
+		if raft.config != null and raft.config.is_core:
 			continue
-		if raft.config != null and raft.config.auto_tick:
-			continue
-		if not reachable.has(raft.cell):
+		if not expanded.has(raft.get_instance_id()):
 			orphans.append(raft)
 	return orphans
+	
+	
+## 遍历全船打悬空标记，返回悬空列表。**不退回背包、不改布局**
+## 每次布局变更后调一次，挂在 `mark_links_dirty()` 旁边
+## **只在标记真变了才 queue_redraw()**：否则每次放一块都要重绘全船
+func refresh_orphan_marks() -> Array[Raft]:
+	var orphans := _collect_orphans()
+	var orphan_ids: Dictionary = {}
+	for raft in orphans:
+		orphan_ids[raft.get_instance_id()] = true
+		
+	for raft in _manager().get_rafts():
+		var want := orphan_ids.has(raft.get_instance_id())
+		if raft.is_orphan != want:
+			raft.is_orphan = want
+			raft.queue_redraw()
+	# 顺带同步侧栏按钮（文字带数量、为 0 时禁用）。
+	# 挂在这里而不是各调用点：所有布局变更最终都会走到这个函数，一处覆盖齐全
+	if scene.has_method("refresh_orphan_ui"):
+		scene.refresh_orphan_ui(orphans.size())
+	return orphans
+	
+	
+## 一键拆除所有悬空模块（侧栏按钮）
+## 按钮常驻但悬空为 0 时禁用；**不做二次确认**——玩家是看到橙标记后主动点的，弹框是纯摩擦
+func clear_orphans() -> void:
+	var orphans := refresh_orphan_marks()
+	if orphans.is_empty():
+		return
+	for raft in orphans:
+		_send_back(raft)
+	scene.refit_camera()
+	# 拆完要立刻重算：刚被扔回去的模块可能让别的块也悬空了
+	refresh_orphan_marks()
+	AudioManager.play_sfx(&"oh_yeah", -12.0)
+	print("[组装] 一键拆除 %d 块悬空模块" % orphans.size())
+	
+	
+## 场上悬空模块数，给侧栏按钮文字与出战校验用。**只数不标记**，轻量
+func orphan_count() -> int:
+	return _collect_orphans().size()
 	
 	
 ## 进入组装时跑一次：把与核心断开的模块退回背包
@@ -433,19 +529,28 @@ func cleanup_orphans() -> void:
 		print("[组装] 清理 %d 块浮空模块，已退回背包" % orphans.size())
 		
 		
-## 右键拆除：这块退回背包，顺带把它带断的整串一起退回
-## 级联没有「是否值得」的判断，断开的一律退回，不自动重连、不猜玩家意图
+## 右键拆除：**只拆这一块**，不级联、不猜玩家意图（方案 22.4）
+##
+## **级联在 S7 被删掉了**。旧版拆完会把 `_collect_orphans()` 的结果一起退回，
+## 在「连通性决定合法性」的模型下是自洽的，但换成物理连接后它不区分两种情况：
+## 拆中间块 → 下游确实悬空（该退）；拆末端块 → 上游仍挨着核心（不该退）。
+## 一律退回的后果是「手一抖半个船没了」，箱庭里这比「场上暂时不干净」伤得多
+##
+## 悬空**不做任何自动处理**：只打橙标记，玩家能接着拼、能拖走、能重接，
+## 想清就点侧栏的「清理悬空」。
+## **S9 起不再拦出海**：自由世界里没有「出战」这一刻，关掉组装面板就继续航行，
+## 悬空模块照样在船上（算质量、可能带推力、只是不通弹药）。
+## 挡住的旧做法是「关卡制里出航=进入战斗」时代的产物，那个闸门已无对应动作
 func _remove_at(p_cell: Vector2i) -> void:
 	var raft: Raft = _manager().get_raft(p_cell)
 	if raft == null or not is_instance_valid(raft):
 		return
-	if raft.config != null and raft.config.auto_tick:
+	if raft.config != null and raft.config.is_core:
 		return
 		
 	_send_back(raft)
-	for orphan in _collect_orphans():
-		_send_back(orphan)
-		
+	# 拆完立刻重算：这块可能就是下游唯一的物理连接
+	refresh_orphan_marks()
 	scene.refit_camera()
 	AudioManager.play_sfx(&"oh_yeah", -12.0)
 	

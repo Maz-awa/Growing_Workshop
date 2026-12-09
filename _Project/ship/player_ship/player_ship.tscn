@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://nfiu68a5djxs" path="res://_Project/raft/raft_manager.gd" id="9_raftmgr"]
 [ext_resource type="PackedScene" uid="uid://bns5fann4h1rw" path="res://_Project/raft/raft.tscn" id="10_raftscene"]
 [ext_resource type="Resource" uid="uid://unh6c8fv1f1y" path="res://_Project/raft/rafts/core_raft/core_config.tres" id="11_corecfg"]
-[ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/other_classes/raft_placement.gd" id="12_placement"]
+[ext_resource type="Script" uid="uid://cqrrwwfoyhi32" path="res://_Project/raft/data/raft_placement.gd" id="12_placement"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="14_icon"]
 [ext_resource type="Script" path="res://_Project/basic_classes/texture_fit.gd" id="15_fit"]
 
@@ -19,7 +19,6 @@ radius = 1.0
 
 [node name="PlayerShip" type="Area2D" unique_id=579477068]
 script = ExtResource("1_05p40")
-move_speed = 400.0
 faction = 1
 metadata/_custom_type_script = "uid://dfi8flwm7aqiq"
 
@@ -35,6 +34,9 @@ script = ExtResource("9_raftmgr")
 raft_scene = ExtResource("10_raftscene")
 initial_layout = Array[ExtResource("12_placement")]([SubResource("RaftPlacement_core")])
 metadata/_custom_type_script = "uid://nfiu68a5djxs"
+
+[node name="GeometryCenter" type="Marker2D" parent="." unique_id=1830472911]
+unique_name_in_owner = true
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=211200047]
 z_index = 799

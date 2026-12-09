@@ -25,8 +25,3 @@ func deliver(p_data: BulletData, p_in_dir: int) -> bool:
 		return false
 	to.receive_bullet(p_data, p_in_dir)
 	return true
-
-
-## 下游木筏的格子，动画用它算终点
-func get_target_cell() -> Vector2i:
-	return to.cell if is_instance_valid(to) else Vector2i.ZERO

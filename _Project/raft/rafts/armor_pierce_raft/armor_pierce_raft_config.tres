@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3]
 
-[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/other_classes/raft_config.gd" id="3_cfg"]
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="3_cfg"]
 [ext_resource type="PackedScene" path="res://_Project/raft/prefabs/armor_pierce_raft.tscn" id="3_prefab"]
 
 [resource]
@@ -10,8 +10,7 @@ ports = {
 1: 2, 2: 1, 4: 1, 8: 1
 }
 display_name = "破甲弹"
-energy_ratio = 0.8
 armor_break_ratio = 1.5
 speed_ratio = 0.8
-modulate = Color(1, 0.5, 0, 1)
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+price = 15

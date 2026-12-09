@@ -43,10 +43,15 @@ func read() -> Dictionary:
 		return {}
 		
 	var data := parsed as Dictionary
-	# 版本不符直接按新档处理，不做迁移
+	# **比当前版本旧的档要读进来，不能直接扔**：`RunData.from_dict()` 会给
+	# 所有缺失字段填默认值（金币按 level 折算、负载给 DEFAULT_CAPACITY），
+	# 那本身就是迁移。一刀切按新档处理等于「升级一次，玩家的船和关卡全没了」，
+	# 而这不会报任何错 —— 玩家只会觉得存档坏了
+	# 比当前版本**新**的档才拒：那是用更高版本的游戏写的，字段语义可能有变
 	var raw_version: Variant = data.get("version", 0)
-	if int(raw_version) != RunData.CURRENT_VERSION:
-		push_warning("SaveManager：存档版本不符（%s），按新档处理" % str(raw_version))
+	if int(raw_version) > RunData.CURRENT_VERSION:
+		push_warning("SaveManager：存档版本(%s)高于当前(%d)，按新档处理"
+			% [str(raw_version), RunData.CURRENT_VERSION])
 		return {}
 		
 	return data

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="2_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/gather_raft.tscn" id="3_prefab"]
+
+[resource]
+script = ExtResource("2_cfg")
+prefab_scene = ExtResource("3_prefab")
+ports = {
+1: 2, 2: 2, 4: 2, 8: 2
+}
+display_name = "聚能"
+run_interval = 2.0
+auto_tick = true
+generates_ammo = true
+metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+price = 25

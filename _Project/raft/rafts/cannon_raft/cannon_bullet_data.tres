@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="BulletData" format=3]
 
 [ext_resource type="Resource" path="res://_Project/raft/rafts/cannon_raft/cannon_bullet_type.tres" id="2_type"]
-[ext_resource type="Script" uid="uid://cwdsnkrjkq8r" path="res://_Project/bullet/other_classes/bullet_data.gd" id="3_data"]
+[ext_resource type="Script" uid="uid://cwdsnkrjkq8r" path="res://_Project/bullet/data/bullet_data.gd" id="3_data"]
 
 [resource]
 script = ExtResource("3_data")

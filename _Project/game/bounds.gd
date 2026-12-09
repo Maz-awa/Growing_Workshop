@@ -10,6 +10,10 @@ extends Node2D
 ## 游玩区本身有淡蓝边框，玩家看到的框就是子弹反弹的框，两者永远一致。
 ## 墙的厚度朝外长，不侵占游玩区内部的空间。
 
+## 墙的场景模板：碰撞层 / mask / monitoring / 矩形碰撞体都在场景里设好，
+## 打开编辑器就能看到墙长什么样，不用读代码猜
+const WALL_SCENE := preload("res://_Project/game/bounds_wall.tscn")
+
 ## 墙的厚度，朝游玩区外侧长
 const THICKNESS: float = Raft.CELL_SIZE * 2.0
 
@@ -44,23 +48,18 @@ func build(p_bounds: Rect2) -> void:
 	))
 	
 	
-## 造一面墙：Area2D + 矩形碰撞体，法线由 facing 决定
+## 摆一面墙：实例化场景，只填位置和尺寸这类由游玩区推导的值
+## 结构（Area2D + 矩形碰撞体 + 碰撞层）已在场景里，这里不再重复设置
 func _add_wall(p_facing: int, p_rect: Rect2) -> void:
-	var wall := BoundsWall.new()
+	var wall := WALL_SCENE.instantiate() as BoundsWall
 	wall.name = "Wall" + Direction.to_str(p_facing)
 	wall.facing = p_facing
-	# 碰撞层与子弹的 mask 对齐才能被 _sweep() 查到；
-	# mask 留 0：墙不需要主动探测任何东西，它只是被动挨撞
-	wall.collision_layer = 1
-	wall.collision_mask = 0
-	wall.monitoring = false
 	wall.position = p_rect.get_center()
-	
-	var shape := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = p_rect.size
-	shape.shape = rect
-	wall.add_child(shape)
+	# 碰撞体是场景里的共享资源，必须复制一份再改尺寸，
+	# 否则四面墙共用同一个 Shape2D，最后一面会把前四面一起改掉
+	var shape := wall.get_node(^"HitShape") as CollisionShape2D
+	shape.shape = (shape.shape as RectangleShape2D).duplicate()
+	(shape.shape as RectangleShape2D).size = p_rect.size
 	
 	add_child(wall)
 	_walls.append(wall)

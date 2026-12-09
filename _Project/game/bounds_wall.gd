@@ -21,5 +21,11 @@ extends Entity
 ## 按面朝向给法线，而不是按圆心连线
 ## 墙是长条矩形，圆心连线在斜角处会给出奇怪的方向，子弹会贴着墙滑走；
 ## 固定用面法线，反射方向永远是「弹回场内」这一个确定解
+##
+## 法线必须指向场内，与 Ship.get_hit_normal 的约定一致：两者都返回
+## 「子弹该飞往的那一侧」。facing 记的是这面墙在游玩区的哪一边，
+## 所以法线取它的反方向。取同向会让法线指向场外，
+## Bullet._handle_ricochet 里那个「修正是否跑进墙里」的判断恒为真，
+## 弹射抖动会被整段丢弃，子弹只会沿纯镜面反射来回弹
 func get_hit_normal(_p_from: Vector2) -> Vector2:
-	return Direction.dir_to_vec2(facing)
+	return Direction.dir_to_vec2(Direction.opposite(facing))

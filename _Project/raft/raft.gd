@@ -1,7 +1,9 @@
 class_name Raft
 extends Entity
 ## 木筏的基类
-## 行为与表现全部由 RaftConfig 决定，核心木筏也只是配置里 auto_tick = true 的一种
+## 行为与表现全部由 RaftConfig 决定
+## auto_tick 决定「要不要自己定时产出」，is_core 决定「是不是船体核心」，两者独立
+## 核心是 is_core = true 的那一种，同时也是 auto_tick = true
 ## 本体是 Area2D，只为「被子弹打中」存在；命中面固定 CircleShape2D，不吃缩放
 
 const CELL_SIZE: float = 16.0
@@ -17,10 +19,115 @@ const ARROW_COLOR := Color(1.0, 1.0, 1.0, 0.9)
 const ARROW_SIZE_RATIO: float = 0.3
 ## 中心盖板占格子的比例，比本体略小一圈
 const CENTER_SIZE_RATIO: float = 0.5
+## 推进器喷口占位色。**临时占位**：正式喷口贴图到位后删掉这段绘制，
+## 改成给喷口位置挂 Sprite2D。灰色是要一眼能看出「这里还缺美术」
+const NOZZLE_COLOR := Color(0.55, 0.55, 0.58, 0.85)
+## 喷口矩形沿边方向的长度占格子比例，垂直边方向的厚度占格子比例
+## 做成长条而不是方块：喷口是「一条出气缝」，方块会看起来像一个端口
+const NOZZLE_LENGTH_RATIO: float = 0.55
+const NOZZLE_THICK_RATIO: float = 0.2
+
+## ---- 喷口动画（纯表现，不进物理）----
+## 喷口底板的呼吸：静止时也缓慢明暗起伏，读作「这是个会出气的口」而不是
+## 一块灰色贴纸。幅度必须小——太大就成了在出力，会误导玩家
+const NOZZLE_BREATH_HZ: float = 0.5
+const NOZZLE_BREATH_AMPLITUDE: float = 0.18
+## 火焰长度占格子比例（推力满时）。**取 0.8 不是 1.1**：
+## 超过 1 格会盖住相邻模块，1×1 推进器密集排布时糊成一片橙色
+const FLAME_LENGTH_RATIO: float = 0.8
+## 火焰抖动的基频（Hz）与幅度（占长度比例）
+## 18Hz 是「火苗窜动」的观感下限，再低就像在做慢动作
+const FLAME_FLICKER_HZ: float = 18.0
+const FLAME_FLICKER_AMPLITUDE: float = 0.22
+## 火焰尖端横向摆动的幅度（占长度比例）
+const FLAME_SWAY_AMPLITUDE: float = 0.12
+## 外焰偏红、内焰偏白黄，两层叠出温度梯度
+const FLAME_COLOR_OUTER := Color(1.0, 0.42, 0.10, 0.55)
+const FLAME_COLOR_INNER := Color(1.0, 0.86, 0.38, 0.90)
+## 静止态每隔几帧重绘一次。呼吸是 0.5Hz，60fps 采样属于 120 倍过采样，
+## 6 帧（10fps）下一个周期仍有 20 个采样点，看不出台阶，重绘量降到 1/6
+const NOZZLE_IDLE_REDRAW_EVERY: int = 6
+
+
+# ---- 静态几何：不依赖实例，拼船校验拿虚拟落位直接算 ----
+#
+# 全静态是因为这些公式的调用方常常还没有木筏实例：
+# BuildInteraction 判「能不能放」时手上只有一个 (config, rot)，没有节点。
+# 写进实例方法就只能先造一个假木筏，那是自找的麻烦。
+
+## 旋转后的尺寸。非正方形转 90° 要交换长短边
+static func rotated_size(p_size: Vector2i, p_rot: int) -> Vector2i:
+	if p_rot == Direction.UP or p_rot == Direction.DOWN:
+		return p_size
+	return Vector2i(p_size.y, p_size.x)
+	
+	
+## 木筏在世界里的中心坐标
+## 尺寸自己先过 rotated_size：非正方形转 90° 后占的是 h×w，
+## 传未旋转的 size 会让中心偏到旁边半格去，只有正方形恰好看不出来
+## 1×1 时 (size - ONE) 是零，退化成 Vector2(cell) * CELL_SIZE，与旧版逐位相等
+func get_center() -> Vector2:
+	var size := rotated_size(get_size(), raft_rot)
+	return Vector2(cell) * CELL_SIZE + Vector2(size - Vector2i.ONE) * CELL_SIZE * 0.5
+	
+	
+## 占用的全部格子，锚点是旋转后包围盒的左上格
+static func occupied_cells(p_cell: Vector2i, p_size: Vector2i, p_rot: int) -> Array[Vector2i]:
+	var size := rotated_size(p_size, p_rot)
+	var result: Array[Vector2i] = []
+	for y in size.y:
+		for x in size.x:
+			result.append(p_cell + Vector2i(x, y))
+	return result
+	
+	
+## 第 seg 个面段在本地方向下的格偏移，未旋转
+## 索引沿边界**顺时针绕行**：UP 西→东、RIGHT 北→南、DOWN 东→西、LEFT 南→北。
+## 这个约定不是为了好看，是为了旋转时索引不动：
+## 顺转 90° 只是边换到下一条，seg 保持原值，
+## 换成「所有边都从左往右数」的直觉写法，旋转时一半的边索引会反转，
+## 那时 can_exit 里就得多一个「这条边是横是竖、转了几档」的分支，
+## 错了以后表现为「某些模块转一下就不通」，且不报错
+static func segment_local_cell(p_local_dir: int, p_seg: int, p_size: Vector2i) -> Vector2i:
+	match p_local_dir:
+		Direction.UP:
+			return Vector2i(p_seg, 0)
+		Direction.RIGHT:
+			return Vector2i(p_size.x - 1, p_seg)
+		Direction.DOWN:
+			return Vector2i(p_size.x - 1 - p_seg, p_size.y - 1)
+		Direction.LEFT:
+			return Vector2i(0, p_size.y - 1 - p_seg)
+	return Vector2i.ZERO
+	
+	
+## 未旋转的本地格偏移 → 旋转后的相对格偏移
+## 必须按 size 算而不是只看 rot：w×h 的网格转 90° 会变成 h×w，
+## 漏掉换边这一步，非正方形模块的 DOWN / LEFT 面段会算到格子外面去
+## 旋转数学只在这里写一份，占位、面段、邻格三处都调它
+static func rotate_cell_offset(p_local: Vector2i, p_rot: int, p_size: Vector2i) -> Vector2i:
+	match p_rot:
+		Direction.RIGHT:
+			return Vector2i(p_size.y - 1 - p_local.y, p_local.x)
+		Direction.DOWN:
+			return Vector2i(p_size.x - 1 - p_local.x, p_size.y - 1 - p_local.y)
+		Direction.LEFT:
+			return Vector2i(p_local.y, p_size.x - 1 - p_local.x)
+	return p_local
+	
+	
+## 第 seg 个面段所在的世界格。建图和拼船校验都用它，保证算出来的格子一致
+static func segment_world_cell(p_cell: Vector2i, p_size: Vector2i, p_rot: int,
+		p_world_dir: int, p_seg: int) -> Vector2i:
+	var local_dir := Direction.dir_rotate(p_world_dir, p_rot, true)
+	var local := segment_local_cell(local_dir, p_seg, p_size)
+	return p_cell + rotate_cell_offset(local, p_rot, p_size)
+
 
 ## 木筏所使用的配置文件
 @export var config: RaftConfig
-## 木筏的船体内坐标
+## 木筏的船体内坐标，**锚点**：旋转后包围盒的左上格
+## 1×1 时它同时是唯一那格与矩形的左上角，语义与旧版完全一致
 @export var cell: Vector2i = Vector2i.ZERO
 ## 木筏朝向，UP 视作未旋转方向
 @export_enum("UP:1", "RIGHT:2", "DOWN:4", "LEFT:8") var raft_rot: int = Direction.UP:
@@ -34,17 +141,65 @@ const CENTER_SIZE_RATIO: float = 0.5
 		if is_node_ready():
 			queue_redraw()
 			
-## 是否允许发射，只对 auto_tick 的配置有效
+## 是否允许发射，只对 auto_tick 的配置有效（核心与弹射模块都受它管）
 var is_firing: bool = true
+
+## **总闸**：为 false 时整个模块不跑任何逻辑（不造弹、不转发、不结算、不烧燃料）
+##
+## 与 `is_firing` 的分工：
+##   `is_firing` 只停「定时产出」，被动模块（转化 / 护盾）照常处理流进来的弹药；
+##   这一个把 `_physics_process` 整段拦住，覆盖**全部**模块。
+##
+## 组装时关掉它：玩家一边拼船一边有模块在结算金币 / 推船 / 消费弹药，
+## 拼出来的东西跟放下去的瞬间对不上，而界面上看不出任何异常。
+## 停在 `_physics_process` 入口而不是逐个模块加判断：漏一个模块就是它还在偷偷跑。
+var logic_enabled: bool = true
 ## 行为，State 子类（状态机或单个状态），config 没配时为空
 var behavior: State
 ## 表现状态，不经过状态机，直接持有
 var visual_state: RaftVisualState
 
+## 节拍模块的弹药队列上限
+## 核心每 0.5 秒送一颗、弹射每 1.5 秒排一颗，进比出快一倍，
+## 所以队列必然越来越长。上限只留最近几颗：多出来的宁可丢掉，
+## 也不让排队延迟随累计量线性增长（那会让弹药出手时机完全失控）
+const MAX_INBOX: int = 3
+
+## 被动模块（auto_tick = false）两次输出之间的最小间隔，单位为秒
+## 被动模块收到就转发，同一帧进来多颗会一起冲出去：动画叠成一片、
+## 音效叠成一团糊音，看着听着都分不出到底打了几发。
+## 限成每 0.1 秒触发一次，队列照收，只是排得慢一点——
+## 上游是核心的产出节拍（每 0.5 秒一颗，合 2 颗/秒），远低于 10 颗/秒，
+## 所以限流不会让被动模块积压，只是把同一帧的爆发摊开
+const PASSIVE_INTERVAL: float = 0.1
+
 ## 世界方向出口 -> RaftLink，进入战斗时由 RaftManager.build_links() 建好
 var outputs: Dictionary = {}
-## 等待处理的上行数据，每物理帧由 _drain_inbox() 取空
+## 哪些输入面段已经接上上游，key = Vector2i(世界方向, 面段)
+## 由 RaftManager.build_links() 唯一写入，绘制时只读
+var connected_inputs: Dictionary = {}
+## 是否隐藏未连接的输入口
+## **组装场景必须 false**（全部显示，玩家要看着接口拼船）；
+## **航行场景由 build_links() 置 true**（在跑，死口不该显示）
+var hide_unconnected_inputs: bool = false
+## 收到的上行数据。被动模块按节拍取走转发；节拍模块把它当自身的弹药队列
 var inbox: Array[Dictionary] = []
+
+## 推进器未配按键时的红色外沿标记，由 ThrusterKeyPanel 每帧刷新
+## **画外沿不整体染色**：整体染色会和 9 种模块类型色抢位置，
+## 玩家会看不出这到底是什么模块。外沿描边不动内部
+var key_unbound: bool = false
+
+## 喷口动画的时钟（秒），累积真实时间
+## **必须自己累加并每帧 `queue_redraw()`**：`_draw()` 不会自己刷新，
+## 光改这个值而不请求重绘，火焰会定格成一张静态三角
+var _nozzle_time: float = 0.0
+
+## 物理悬空标记（方案 22.4 S7）：拆掉中间块后与核心断开的模块
+## 只影响显示，**不影响质量与推力**——加 `if is_orphan: skip` 会让
+## 「拆错了船反而更轻更灵活」，错误状态有奖励是设计事故
+## 由 `BuildInteraction.refresh_orphan_marks()` 唯一写入，**改标记必须 queue_redraw()**
+var is_orphan: bool = false
 
 var _bullet_manager: BulletManager
 ## 帧调度队列：{ data, link, out_dir, frames_left }，到 0 就交付或发射
@@ -53,6 +208,22 @@ var _outbox: Array[Dictionary] = []
 var _tick_left: int = 0
 ## 一拍的时长（帧）
 var _interval_frames: int = 1
+
+## 到下一次允许被动输出还剩的帧数
+## 与 _tick_left 分开计：那个是「主动节拍」的倒计时，这个是「被动转发」的限流。
+## 一个模块只可能是其中一种（auto_tick 决定），两套计时不会同时起作用
+var _passive_left: int = 0
+## 被动输出间隔的帧长，按 PASSIVE_INTERVAL 换算
+var _passive_interval_frames: int = 1
+
+## 到下一次允许发射还剩的帧数，**按出口面段分别计**
+## 核心四方向都能出弹、5×5 模块一条边最多 5 段，共用一个冷却的话，
+## 冷却期间其余出口的弹全被作废，实际只有顺序第一个口在打——
+## 那不是限速，是只留一个口。按档位分开计，每个口各自按 fire_interval 限流
+## key 是冷却档位：面段发射用 (世界方向, 面段)，launch_at 用 Direction.NONE
+var _fire_left: Dictionary = {}
+## 发射节拍的帧长，按 config.fire_interval 换算，换配置时刷新
+var _fire_interval_frames: int = 1
 
 @onready var _body: Sprite2D = $Body
 @onready var _center_sprite: Sprite2D = $Center
@@ -64,7 +235,9 @@ func _ready() -> void:
 		
 	_apply_texture()
 	
-	position = Vector2(cell) * CELL_SIZE
+	# 定位到矩形中心。1×1 时与旧的 Vector2(cell) * CELL_SIZE 相等，
+	# 所以现有全部模块的位置逐像素不变
+	position = get_center()
 	# 根节点保持白色：Area2D.modulate 会向下乘到 Body/Center 全部子节点，
 	# 各处颜色由自己管，根节点不染
 	modulate = Color.WHITE
@@ -78,12 +251,22 @@ func _ready() -> void:
 	
 	behavior = _create_behavior()
 	
+	_refresh_hit_shape()
 	refresh_visuals()
 	
 	super()
 	
 	
 func _physics_process(delta: float) -> void:
+	# 喷口动画**故意放在总闸之前**：它是纯表现，不属于「模块运行」。
+	# 放闸后就只有航行期才动，而组装期正是玩家要看清喷口朝哪边的时候
+	_tick_nozzle_anim(delta)
+
+	# ⚠️ **组装期总闸**，拦住下面全部逻辑。
+	# 少拦一处（比如只拦 _tick_interval）就会漏掉被动模块的结算与推力消费
+	if not logic_enabled:
+		return
+
 	if behavior != null:
 		behavior.physics_update(delta)
 		
@@ -94,13 +277,54 @@ func _physics_process(delta: float) -> void:
 	_drain_inbox()
 	_tick_interval()
 	
+	# 发射冷却在这里递减，而不是在发射入口里靠时间戳算：
+	# 工程约定时间一律用整数帧，帧计数天然与物理帧同步，不会因掉帧漂移
+	# 按档位（方向+面段）分别计，所以每个出口各自倒计时，互不抢占
+	#
+	# 🔒 **当前恒为空字典，整段空转**：唯一写入点在 `_launch_cooled()` 的
+	# `_fire_left[p_slot] = _fire_interval_frames`，而那段已被整段注释
+	# （全体模块禁止发射）。保留它是为**恢复发射时一行都不用改**，
+	# 不要当成「冷却在生效」的依据——现在没有任何地方会往里写
+	_tick_fire_cooldowns()
+
 	_on_physics_update(delta)
+
+
+## 发射冷却倒计时。**恢复发射之前它恒为空转**，见上方调用点的说明。
+## 单独成函数而不是留在 `_physics_process` 里内联：那段主流程已经够长，
+## 而这一段的生命周期只到「恢复发射」为止，摘掉时只删一个调用
+func _tick_fire_cooldowns() -> void:
+	for slot in _fire_left:
+		var left: int = _fire_left[slot]
+		if left > 0:
+			_fire_left[slot] = left - 1
 	
 	
 ## 子类加自己的每帧逻辑就覆写这里，不要覆写 _physics_process
 ## 默认不做事；自动节拍已经由 _tick_interval() 统一驱动
 func _on_physics_update(_delta: float) -> void:
 	pass
+
+
+## 喷口动画的驱动。**纯表现，不碰物理也不读逻辑状态机**
+##
+## ⚠️ **只有推进器才推进时钟并请求重绘**：`_draw()` 里画的是全量端口三角，
+## 整条船几十块每帧 `queue_redraw()` 等于每帧重算一遍所有几何。
+## 非推进器一块都不重绘，开销为零
+##
+## ⚠️ **静止态分频重绘**（方案「物理模拟性能方案」§4.2）：呼吸只有 0.5Hz，
+## 60fps 采样是 120 倍过采样，而每帧重绘付的是**全量端口三角**的重传代价
+## （为了一个 3px 宽的喷口）。10fps（每 6 帧一次）下一个呼吸周期仍有 20 个采样点，
+## 看不出台阶；出力态照旧每帧，火焰抖动不受影响。
+## **时钟仍然每帧累加**：分的是重绘频率不是相位，否则动画会一顿一顿地走
+func _tick_nozzle_anim(delta: float) -> void:
+	var state := _current_state()
+	if not (state is ThrusterState):
+		return
+	_nozzle_time += delta
+	if (state as ThrusterState).is_burning() \
+			or Engine.get_physics_frames() % NOZZLE_IDLE_REDRAW_EVERY == 0:
+		queue_redraw()
 		
 		
 ## 换配置后刷新全部表现，拼船预览会调
@@ -109,16 +333,38 @@ func apply_config(p_config: RaftConfig) -> void:
 	_refresh_interval_frames()
 	_apply_texture()
 	_refresh_center_sprite()
+	# 换配置可能换了尺寸，命中面要跟着换。放在 refresh_visuals 之前，
+	# 保证重建出来的画面和命中面同一次刷新到位
+	_refresh_hit_shape()
 	refresh_visuals()
 	
 	
-## 按 config.run_interval 换算成帧数，换配置或初始时调
+## 按 config 把两个节拍都换算成帧数，换配置或初始时调
+## 逻辑节拍 run_interval 管链内进出，发射节拍 fire_interval 管射出船体，
+## 两套独立计数，互不影响
 func _refresh_interval_frames() -> void:
+	# 被动输出间隔是常量，与 config 无关，所以放在空判断之前算
+	_passive_interval_frames = maxi(int(round(PASSIVE_INTERVAL * Engine.physics_ticks_per_second)), 1)
+	_passive_left = 0
 	if config == null:
-		_interval_frames = 1
+		_interval_frames = _passive_interval_frames
+		_fire_interval_frames = _passive_interval_frames
 		return
-	_interval_frames = maxi(int(round(config.run_interval * Engine.physics_ticks_per_second)), 1)
+	# 所有模块的所有输出通道都有 0.1s 下限，配置写更小也无效：
+	# 被动通道由 _drain_inbox 直接按 _passive_interval_frames 限流；
+	# 主动通道（auto_tick）走 _interval_frames，射出船体走 _fire_interval_frames，
+	# 这两条以前只兜到 1 帧，配成 0.01s 就会每帧触发，
+	# 动画和音效叠成一团糊音，还会让上游 2 颗/秒的产量瞬间冲出去
+	_interval_frames = maxi(
+		int(round(config.run_interval * Engine.physics_ticks_per_second)),
+		_passive_interval_frames
+	)
 	_tick_left = _interval_frames
+	_fire_interval_frames = maxi(
+		int(round(config.fire_interval * Engine.physics_ticks_per_second)),
+		_passive_interval_frames
+	)
+	_fire_left.clear()
 	
 	
 ## 模块被打中就等于玩家被打中（7.3.1）
@@ -149,12 +395,89 @@ func refresh_visuals() -> void:
 	queue_redraw()
 	
 	
+## 这块木筏的尺寸，配置缺失时按 1×1 兜底
+## 兜底是必要的：预制体被单独打开预览时 config 可能是空的，不能因此算出零尺寸
+func get_size() -> Vector2i:
+	if config == null:
+		return Vector2i.ONE
+	return config.size
+	
+	
 ## 返回世界方向下这个端口是什么类型
+## 只回答「这条边上有没有这个类型的口」，不区分面段。
+## 需要面段精度的地方（建图、发射、绘制）用 get_segment_kind
 func get_port_kind(world_dir: int) -> int:
 	if config == null:
 		return PortKind.NONE
 	var local_dir := Direction.dir_rotate(world_dir, raft_rot, true)
 	return config.get_port_kind(local_dir)
+	
+	
+## 世界方向下第 seg 个面段是什么类型
+func get_segment_kind(world_dir: int, p_seg: int) -> int:
+	if config == null:
+		return PortKind.NONE
+	var local_dir := Direction.dir_rotate(world_dir, raft_rot, true)
+	return config.get_segment_kind(local_dir, p_seg)
+	
+	
+## 世界方向下这条边有几个面段，等于该方向的边长
+## UP / DOWN 走宽（旋转后的 x），LEFT / RIGHT 走高（旋转后的 y）
+func get_segment_count(world_dir: int) -> int:
+	var size := rotated_size(get_size(), raft_rot)
+	if world_dir == Direction.UP or world_dir == Direction.DOWN:
+		return size.x
+	return size.y
+	
+	
+## 世界方向下第 seg 个面段正对的邻格
+func get_segment_neighbor_cell(world_dir: int, p_seg: int) -> Vector2i:
+	var size := get_size()
+	var here := segment_world_cell(cell, size, raft_rot, world_dir, p_seg)
+	return here + Vector2i(Direction.dir_to_vec2(world_dir))
+	
+	
+## 第 seg 个出口面段的位置：那格自己的几何中心
+## 返回的是 RaftManager 坐标系（既是 Raft 的父坐标系，也是 transit_root 的坐标系）
+##
+## **子弹出生点与动画起点都取它**，两个值必须逐像素相同，
+## 否则看到的是「弹从 A 点出去、动画从 B 点起飞」。
+##
+## 用「那一格的格心」，不是格边中点也不是整个模块的几何中心：
+## - 格边中点会让弹贴在最外沿，视觉上有半格悬在模块外面；
+## - 整个模块的几何中心对多格模块来说离出口可能好几格远，
+##   5×5 的第 3 段从正中心射出会像从模块内部穿出来；
+## - 格心两头都对：1×1 时正好等于模块中心（与改造前逐像素相同，零回归），
+##   多格时每个面段各在自己那格的中心（2×1 的两个口相距一格，不叠在一起）
+func get_segment_pos(world_dir: int, p_seg: int) -> Vector2:
+	var cell_pos := segment_world_cell(cell, get_size(), raft_rot, world_dir, p_seg)
+	return Vector2(cell_pos) * CELL_SIZE
+	
+	
+## 格子 p_cell 落在我这条边上时，它是第几段；不在那条边上返回 -1
+## p_cell 是「我方那个面段正对的邻格」，而邻方本来就占着那一格，
+## 所以它同时也是邻方在这一侧边上的格子，直接拿它算偏移即可，不要再加减方向
+##
+## **咬合判定必须走它**：两块木筏尺寸不同时，段号根本不对齐。
+## 我方 5 格宽的第 3 段正对的是邻格 X，而邻方那块 1×1 只有一个第 0 段，
+## 直接拿我方的 seg 去问邻方，会问到一个不存在的面段，
+## 结果是「接得上却判成接不上」，且只在两块尺寸不等时才出现
+func get_segment_facing(p_world_dir: int, p_cell: Vector2i) -> int:
+	var size := rotated_size(get_size(), raft_rot)
+	var offset := p_cell - cell
+	if offset.x < 0 or offset.y < 0 or offset.x >= size.x or offset.y >= size.y:
+		return -1
+	# 还要确认这格确实落在这个方向的那条边上，否则算出来的段号没有意义
+	match p_world_dir:
+		Direction.UP:
+			return offset.x if offset.y == 0 else -1
+		Direction.DOWN:
+			return size.x - 1 - offset.x if offset.y == size.y - 1 else -1
+		Direction.RIGHT:
+			return offset.y if offset.x == size.x - 1 else -1
+		Direction.LEFT:
+			return size.y - 1 - offset.y if offset.x == 0 else -1
+	return -1
 	
 	
 ## 世界方向下是否有准入口
@@ -171,36 +494,66 @@ func can_exit(world_dir: int) -> bool:
 
 ## 上游把数据交进来的唯一入口，由 RaftLink.deliver() 调
 ## 只做入队，不在这里处理：同一帧进来多颗也不会互相打断，按序排队
+##
+## 队列有长度上限，两类模块都适用：
+## 节拍模块是进得比出得快（核心 2 颗/秒进、弹射 0.67 颗/秒出），
+## 被动模块则是在限流下排（10 颗/秒的排出上限，正常上游到不了这个速度）。
+## 无论哪种，队列无限长都会让排队延迟随 N 线性变长，
+## 满了就丢最老的——宁可让这一拍少发，也不让延迟越拖越远
 func receive_bullet(data: BulletData, in_dir: int) -> void:
 	if data == null:
 		return
 		
-	# 入口方向必须真的是 INPUT，否则说明连接图建错了，直接丢弃并报出来
+	# 入场方向必须真的是 INPUT，否则说明连接图建错了，直接丢弃并报出来
 	if not can_enter(in_dir):
 		push_warning("木筏 %s：世界方向 %s 不是入口，拒绝了上游数据" % [name, Direction.to_str(in_dir)])
 		return
 		
+	# 推进器把弹药**直接烧成能量，不进 inbox**（方案 21.5）。
+	# 放在这里而不是行为脚本里，是为了让下面两条下游通道天然无事可做：
+	# _drain_inbox() 不会把燃料当弹药转发出去，_tick_interval() 也不会
+	# 在没按键时照烧燃料。若把转换点挪回行为脚本，两个坑会立刻复活，
+	# 症状是「燃料凭空消失」
+	var state := _current_state()
+	if state is ThrusterState:
+		(state as ThrusterState).absorb(data)
+		return
+		
+	if inbox.size() >= MAX_INBOX:
+		inbox.pop_front()
+		
 	inbox.append({"data": data, "in_dir": in_dir})
 	
 	
-## 每物理帧取空 inbox
-## 不受 run_interval 限制：输入照收照处理，节拍只管模块自己的主动产出
+## 按被动间隔从 inbox 里排一颗出去处理
+## 被动模块（auto_tick = false）走这里，节拍模块（auto_tick = true）由 _tick_interval() 驱动
+##
+## 一次只排一颗、且两次之间至少隔 PASSIVE_INTERVAL：
+## 以前是每帧把整个 inbox 取空全转发，同一帧进来几颗就同时冲出去，
+## 动画和音效一起炸开，既听不清也看不出打了几发。
+## 排队列不清队列：剩下的留在 inbox 里，下一拍继续排。
+## 因为被动模块的入队速度（上游 2 颗/秒）远低于 10 颗/秒的排出速度，
+## 队列不会因此涨起来，限流只把「同一帧的爆发」摊成「每隔 0.1 秒一颗」
 func _drain_inbox() -> void:
 	if inbox.is_empty():
 		return
 		
-	# 先把队列换出来，避免处理过程中新进的数据在同一帧被重复消费
-	var pending := inbox
-	inbox = []
+	if config != null and config.auto_tick:
+		return
+		
+	if _passive_left > 0:
+		_passive_left -= 1
+		return
+		
+	_passive_left = _passive_interval_frames
 	
-	for entry in pending:
-		var data := entry["data"] as BulletData
-		var in_dir := entry["in_dir"] as int
-		_process_bullet(data, in_dir)
+	# 取出来再处理，避免处理过程中新进的数据被同一拍重复消费
+	var entry: Dictionary = inbox.pop_front()
+	_process_bullet(entry["data"] as BulletData, entry["in_dir"] as int)
 		
 		
 ## 一块木筏对一颗数据的完整处理：先叠自身配置，再交行为状态决定去向
-## 状态不调用 _send() / launch() 即为吸收——这是唯一表达「吸收」的方式
+## 状态不调用 _send() / launch_from() 即为吸收——这是唯一表达「吸收」的方式
 func _process_bullet(data: BulletData, in_dir: int) -> void:
 	_apply_bullet_config(data)
 	
@@ -215,11 +568,11 @@ func _process_bullet(data: BulletData, in_dir: int) -> void:
 		
 ## 根据木筏的 config 数据配置子弹的 data 数据
 func _apply_bullet_config(data: BulletData) -> void:
-	# 数值直接改在字段上，不再走 buff 列表
-	# 先加算再乘算：加算流派的模块仍然能用，且倍率总是作用在「已加过的总量」上，
-	# 顺序反过来会让「+0.4 之后再 ×1.2」和「×1.2 之后 +0.4」结果不一致，没法调数值
-	data.energy = (data.energy + config.energy_delta) * config.energy_ratio
-	data.armor_break = (data.armor_break + config.armor_break_delta) * config.armor_break_ratio
+	# 数值直接改在字段上，不再走 buff 列表。
+	# 早先这里还有 energy_delta / armor_break_delta 的加算项，
+	# 但那两个字段从来没有模块用过，已随字段一起删掉；将来真要加算流派再加回来
+	data.energy = maxf(data.energy * config.energy_ratio, BulletData.MIN_VALUE)
+	data.armor_break = maxf(data.armor_break * config.armor_break_ratio, BulletData.MIN_VALUE)
 	data.move_speed *= config.speed_ratio
 	# 弹丸数量至少留 1：减到 0 或负数会让发射端无从下手
 	data.pellet_count = maxi(data.pellet_count + config.pellet_count_delta, 1)
@@ -237,42 +590,68 @@ func _apply_bullet_config(data: BulletData) -> void:
 ## 把一个数据往某个世界方向送
 ## 有连接：n 帧后交给下游；无连接：n 帧后发射真实子弹
 ## 两种去向共用同一个帧队列，不另设计时
+##
+## 一条边上可能有多个出口面段，这里**每个面段各发一份**：
+## 5 格宽的边就有 5 发。这是现有 _send_all「每个出口各一份」语义的自然延伸，
+## 也是分裂模块两倍产量的来源，所以行为脚本完全不用感知面段
 func _send(data: BulletData, world_out_dir: int) -> void:
 	if data == null:
 		return
 		
-	_play_transit(data, world_out_dir)
-	
-	var link: RaftLink = outputs.get(world_out_dir)
-	_outbox.append({
-		"data": data,
-		"link": link,
-		"out_dir": world_out_dir,
-		"frames_left": _get_transit_frames(),
-	})
-	
-	
+	# 先把这条边上的出口面段挑出来，最后一个拿原对象，其余深拷贝
+	var segs := get_output_segments(world_out_dir)
+	if segs.is_empty():
+		return
+		
+	for index in segs.size():
+		var seg: int = segs[index]
+		var copy := data if index == segs.size() - 1 else data.duplicate(true) as BulletData
+		_play_transit(copy, world_out_dir, seg)
+		_outbox.append({
+			"data": copy,
+			"link": outputs.get(Vector2i(world_out_dir, seg)),
+			"out_dir": world_out_dir,
+			"seg": seg,
+			"frames_left": _get_transit_frames(),
+		})
+		
+		
 ## 按所有出口方向各送一份
 ## 基类默认行为，子类在自己的 output() 里可改成指定方向或干脆不调
 func _send_all(data: BulletData) -> void:
-	var dirs := get_output_dirs()
-	if dirs.is_empty():
+	if data == null:
 		return
 		
-	# 多路输出必须各拿一份深拷贝，否则下游改数值会互相写穿
-	for index in dirs.size():
-		var copy := data if index == dirs.size() - 1 else data.duplicate(true) as BulletData
-		_send(copy, dirs[index])
+	var outputs_dirs := get_output_dirs()
+	if outputs_dirs.is_empty():
+		return
+		
+	# 逐方向送，每个方向内部由 _send 按面段数展开
+	# 最后一个方向拿原对象，其余深拷贝——多路必须各持一份，
+	# 否则下游改数值会互相写穿
+	for index in outputs_dirs.size():
+		var copy := data if index == outputs_dirs.size() - 1 else data.duplicate(true) as BulletData
+		_send(copy, outputs_dirs[index])
 		
 		
-## 所有出口的世界方向
-func get_output_dirs() -> Array[int]:
-	if config == null:
-		return []
-		
+## 这条边上有哪几个面段是出口
+func get_output_segments(world_dir: int) -> Array[int]:
 	var result: Array[int] = []
-	for local_dir in config.get_dirs_of_kind(PortKind.OUTPUT):
-		result.append(Direction.dir_rotate(local_dir, raft_rot))
+	if config == null:
+		return result
+		
+	for seg in get_segment_count(world_dir):
+		if get_segment_kind(world_dir, seg) == PortKind.OUTPUT:
+			result.append(seg)
+	return result
+	
+	
+## 所有出口的世界方向（只要该边上有任意出口面段就算）
+func get_output_dirs() -> Array[int]:
+	var result: Array[int] = []
+	for dir in Direction.DIRECTIONS:
+		if not get_output_segments(dir).is_empty():
+			result.append(dir)
 	return result
 	
 	
@@ -290,14 +669,19 @@ func _tick_outbox() -> void:
 			
 	for entry in finished:
 		_outbox.erase(entry)
+		# 返回值不需要处理：送下游或发射成功都是「这条处理完了」，
+		# 被发射节拍拦下就是作废这一条，两种情况都是移除，不重排
 		_flush_output(entry)
 		
 		
 ## 一条出队的数据：连接还在就交给下游，否则从这一格射出去
+## 链内传递不受发射节拍管——它走的是逻辑节拍，这里按帧准时交付；
+## 只有真正射出船体那一关才由 launch_from() / launch_at() 限流
 func _flush_output(entry: Dictionary) -> void:
 	var data := entry["data"] as BulletData
 	var link := entry["link"] as RaftLink
 	var out_dir := entry["out_dir"] as int
+	var seg := entry["seg"] as int
 	
 	if data == null:
 		return
@@ -306,33 +690,92 @@ func _flush_output(entry: Dictionary) -> void:
 	if link != null and link.deliver(data, Direction.opposite(out_dir)):
 		return
 		
-	launch(data, out_dir)
+	# 被发射节拍拦下时就地作废，不排队等：压着等会把「本该现在出去的弹」
+	# 推到后面，一旦积压，出手时机就与装载量脱钩了
+	launch_from(data, out_dir, seg)
 	
 	
-## 把数据变成一颗真实子弹射出船体
-## 通用方法：子类只调用，不自己实现发射
-func launch(data: BulletData, world_out_dir: int) -> void:
-	launch_at(data, Direction.dir_to_angle(world_out_dir))
-	
-	
+## 从某个具体面段发射。出生点就在那个面段的格边中点，
+## 与动画起点用同一个 get_segment_pos，两者逐像素相同
+## 冷却按面段分别计：5×5 模块有 20 个出口，共用一个冷却
+## 等于只有第一个口能出弹，那不是限速，是只留一个口
+func launch_from(data: BulletData, world_out_dir: int, p_seg: int) -> bool:
+	# ===== 未完善战斗逻辑，暂不使用 =====
+	# 在入口就短路，省掉下面那次 get_segment_world_pos 的坐标换算
+	return false
+	# ==================================
+	# return _launch_cooled(
+	# 	data,
+	# 	Direction.dir_to_angle(world_out_dir),
+	# 	Vector2i(world_out_dir, p_seg),
+	# 	get_segment_world_pos(world_out_dir, p_seg),
+	# )
+
+
 ## 按任意角度发射，用于「朝目标打」这类不走出入口的特例（重炮）
-func launch_at(data: BulletData, p_angle: float) -> void:
-	if data == null:
-		return
-		
-	var bullet_manager := _get_bullet_manager()
-	if bullet_manager == null:
-		push_error("木筏 %s 找不到 BulletManager，无法发射" % name)
-		return
-		
-	AudioManager.play_sfx(&"xjimix2", -26.0)
-		
-	# 船在移动，位置必须在发射这一刻取世界坐标
-	bullet_manager.request_launch(
-		data.duplicate(true) as BulletData,
-		p_angle,
-		global_position,
-	)
+## 重炮没有出口方向，所有重炮共用同一个冷却档位（Direction.NONE）
+## 没有出口面段可依，出生点只能取模块中心
+## 返回这一发是否真的打出去了，炮台据此决定要不要消耗攒的发数
+func launch_at(data: BulletData, p_angle: float) -> bool:
+	# ===== 未完善战斗逻辑，暂不使用 =====
+	return false
+	# ==================================
+	# return _launch_cooled(data, p_angle, Direction.NONE, global_position)
+	
+	
+## 发射的真正实现：先过发射节拍，再交给 BulletManager
+## 把冷却检查收在一处，两个入口都走它，
+## 否则各写一份判断，迟早有一边漏掉
+## p_slot 是冷却档位：面段发射传 (方向, 面段)，launch_at 传 NONE
+## p_position 是世界坐标，由调用方按自己的语义给出（端口位置 / 模块中心）
+##
+## 🔒 **未完善战斗逻辑，暂不使用**：整个发射出口在此被关掉。
+## 这是**切断「真正射出船体」这一关的唯一一处**——`_send()` / `_flush_output()` /
+## `link.deliver()` 那条逻辑链路保持完整，弹药照常在船体内流通、
+## 照常进转化模块结算金币，只是不再变成飞出船体的真实子弹。
+##
+## 为什么关在这里而不是关在 `_flush_output()`：
+## 那里还要区分「有下游就送、没下游才发射」，一旦在那一层拦，
+## 很容易顺手把送给下游的也停掉（金币链路就断了，且不报错）。
+## 这里两个入口（`launch_from` / `launch_at`）都已经收口，堵一处等于全禁。
+func _launch_cooled(data: BulletData, p_angle: float, p_slot: Variant, p_position: Vector2) -> bool:
+	# ===== 未完善战斗逻辑，暂不使用 —— 全体模块禁止发射真实子弹 =====
+	# 下面整段发射实现在此被停用，**恢复时把注释去掉即可**，其余代码一行都不用动。
+	# 注意：不能写成「先 return false 再留活代码」——那会触发不可达代码警告
+	# if data == null:
+	# 	return false
+	#
+	# # 这个档位还在冷却就拒绝发射。拒绝时**不消耗**任何状态，
+	# # 累积型模块（炮台）下一帧会自己再试，弹药不会因被拦下而消失
+	# if int(_fire_left.get(p_slot, 0)) > 0:
+	# 	return false
+	#
+	# var bullet_manager := _get_bullet_manager()
+	# if bullet_manager == null:
+	# 	push_error("木筏 %s 找不到 BulletManager，无法发射" % name)
+	# 	return false
+	#
+	# # 真的打出去了才进入冷却。找不到 BulletManager 不算一次发射，
+	# # 否则配置一错就会静默地少打，还查不出原因
+	# _fire_left[p_slot] = _fire_interval_frames
+	#
+	# AudioManager.play_sfx(&"xjimix2", -26.0)
+	#
+	# bullet_manager.request_launch(
+	# 	data.duplicate(true) as BulletData,
+	# 	p_angle,
+	# 	p_position,
+	# )
+	# return true
+	# ==============================================================
+	return false
+	
+	
+## 面段位置的**世界坐标**版，给发射用
+## 船会移动，出生点必须在发射那一刻换算成世界坐标；
+## 动画用的是局部版 get_segment_pos（transit_root 与 RaftManager 同坐标系）
+func get_segment_world_pos(world_dir: int, p_seg: int) -> Vector2:
+	return get_parent().to_global(get_segment_pos(world_dir, p_seg))
 	
 	
 ## 一段连接的动画时长（帧），由 BulletManager 统一提供
@@ -345,11 +788,11 @@ func _get_transit_frames() -> int:
 	
 ## 播一段纯贴图动画，只做表现，不携带数据
 ## 挂在船下用局部坐标，船移动时动画跟着走，不会与木筏错位
-func _play_transit(data: BulletData, world_out_dir: int) -> void:
+func _play_transit(data: BulletData, world_out_dir: int, p_seg: int) -> void:
 	var bullet_manager := _get_bullet_manager()
 	if bullet_manager == null:
 		return
-	bullet_manager.play_transit(self, world_out_dir, data.get_modulate(), _get_transit_frames())
+	bullet_manager.play_transit(self, world_out_dir, p_seg, data.get_modulate(), _get_transit_frames())
 	
 	
 # ---- 自动节拍 ----
@@ -357,6 +800,9 @@ func _play_transit(data: BulletData, world_out_dir: int) -> void:
 ## 按 run_interval 驱动主动产出
 ## 整拍钳制：上一拍的数据还没走完就不开新拍，宁可少发也不排队堆积
 ## 「走完」的判据就是帧队列空了，所以钳制不需要额外维护状态
+##
+## 钳制只对核心有意义：核心造弹不消耗队列，不钳就会无限产弹；
+## 非核心是一次排一颗，队列本身就限住了产出，钳制只是顺带成立的保险
 func _tick_interval() -> void:
 	if config == null or not config.auto_tick or not is_firing:
 		return
@@ -373,37 +819,61 @@ func _tick_interval() -> void:
 	_emit_output()
 	
 	
-## 主动产出一拍。默认就是给自己发一颗新数据，按所有出口送出
-## 子类可覆写它做别的事（比如炮台只在攒够能量时打炮）
+## 节拍到点时产出一拍
+## 只有 generates_ammo 的模块会**新建**弹药；其余模块一律只吐自己 inbox 里已经收到的弹药
+##
+## 核心与聚能模块没有上游，inbox 恒空，所以它们必须自己造一颗
+## 弹射这类模块的上游是核心，弹药是别人给的，它只负责按自己的节拍
+## 把攒下的弹药排出去。让它造弹等于凭空多出一条产量，且造出来的弹
+## 不经过核心，数值和弹射次数都跟整条链无关
+##
+## ⚠️ 判据是 generates_ammo 而不是 is_core：聚能模块不是核心（可拆可存），
+## 但它必须造弹。用 is_core 会让它走下面「吐 inbox」的分支，
+## 而它的 inbox 恒空 → **一颗都不产**，且不报任何错
 func _emit_output() -> void:
-	_send_all(BulletData.new())
-	
-	
-# ↓ 这玩意是ai写的 ↓
-## 解析默认出口：配置的 default_out_dir 真的是 OUTPUT 就用它
-## 否则报警并回退到 DIRECTIONS 顺序里的第一个出口
-## 回退仅用于测试期兜底，正式版应改成配置校验
-func _resolve_out_dir() -> int:
-	if config == null:
-		return Direction.NONE
+	if config != null and config.generates_ammo:
+		var data := BulletData.new()
+		# 核心自己造的数据不经过 _process_bullet()，要在这里叠一次自身配置，
+		# 否则核心配置里的数值（若有）不会作用在这颗弹上
+		_apply_bullet_config(data)
+		_send_all(data)
+		return
 		
-	if config.is_default_out_valid():
-		return config.default_out_dir
+	# 非造弹模块：队列里有就排一颗，没有就空一拍
+	# 队列是「攒着的弹药」，一次排一颗而不是全部排空，
+	# 这样节拍才对弹药有减速作用；全排空等于节拍形同虚设
+	if inbox.is_empty():
+		return
 		
-	var dirs := config.get_dirs_of_kind(PortKind.OUTPUT)
-	var fallback := dirs[0] if not dirs.is_empty() else Direction.NONE
-	
-	push_warning("木筏 %s：默认出口 %s 不是出口，已回退为 %s" % [
-		name,
-		Direction.to_str(config.default_out_dir),
-		Direction.to_str(fallback),
-	])
-	return fallback
+	var entry: Dictionary = inbox.pop_front()
+	_process_bullet(entry["data"] as BulletData, entry["in_dir"] as int)
 	
 	
 ## 把朝向换成贴图旋转角度，UP 为 0
 func _rot_to_angle(p_rot: int) -> float:
 	return Direction.dir_to_angle(p_rot) - Direction.dir_to_angle(Direction.UP)
+	
+	
+## 命中面按尺寸调整
+## 1×1 保持预制体自带的 CircleShape2D(6.4) 不动：现有 12 个模块的命中手感
+## 一个字节都不变，这是整个多格改造里唯一能完全避免回归的做法。
+## 多格换成矩形，因为圆形半径按单格推的，5×5 用圆会让子弹从四角穿过去而不判命中
+func _refresh_hit_shape() -> void:
+	var shape_node := get_node_or_null(^"HitShape") as CollisionShape2D
+	if shape_node == null:
+		return
+		
+	var size := get_size()
+	if size == Vector2i.ONE:
+		return
+		
+	var rect := RectangleShape2D.new()
+	# 0.8 与现有圆的比例一致：直径 12.8 / 格 16
+	rect.size = Vector2(size) * CELL_SIZE * 0.8
+	# 必须复制一份：Shape2D 是共享资源，直接改预制体里的那个会改到所有同类木筏
+	shape_node.shape = rect
+	# 矩形以矩形中心为原点，而节点已经定位在中心，所以偏移归零
+	shape_node.position = Vector2.ZERO
 	
 	
 ## 背景贴图由预制体的 Body 提供，这里只补兜底与缩放
@@ -419,49 +889,169 @@ func _apply_texture() -> void:
 		_body.texture = DEFAULT_TEXTURE
 		
 	if _body.texture != null:
-		_body.scale = TextureFit.calc_scale_max_side(_body.texture.get_size(), CELL_SIZE)
+		# 1×1 走原来的「最长边不超过一格」；多格按整片矩形拉伸填满。
+		# 不能等比：预制体自带的是方格贴图，等比缩放只能塞进一格，
+		# 2×1 模块就会变成「左边有底图、右边透明」，看着像两块
+		var size := get_size()
+		if size == Vector2i.ONE:
+			_body.scale = TextureFit.calc_scale_max_side(_body.texture.get_size(), CELL_SIZE)
+		else:
+			_body.scale = TextureFit.calc_scale(
+				_body.texture.get_size(), Vector2(size) * CELL_SIZE, false
+			)
 		
-	# 背景不吃类型色，类型色在中心图上，见 _apply_center_tint()
+	# 背景不吃类型色，类型色由预制体的 Center 节点自己带，见 _refresh_center_sprite()
 	_body.modulate = Color.WHITE
 	
 	
-## 中心图染上模块类型色
-## 中心是模块的身份标识，类型色放这里才不会让整块木筏都变色
-## 亮度恒定不随运行状态变：持有中的模块不需要呼吸光之类的反馈
-func _apply_center_tint() -> void:
-	if _center_sprite == null:
-		return
-		
-	_center_sprite.modulate = config.modulate if config != null else Color.WHITE
-	
-	
-## 四向端口：进出口都画三角，方向相反
+## 端口三角：每个面段各画一个，进出口尖端朝向相反
 ## 注意：_draw() 画在自身局部坐标系里，根节点已经按 raft_rot 转过，
 ## 所以这里用本地方向，用世界方向会变成双重旋转
 func _draw() -> void:
 	if config == null:
 		return
 		
+	var size := get_size()
 	for local_dir in Direction.DIRECTIONS:
-		var kind := config.get_port_kind(local_dir)
-		if kind == PortKind.NONE:
-			continue
-		_draw_port_triangle(Direction.dir_to_vec2(local_dir), kind == PortKind.OUTPUT)
+		var count := size.x if (local_dir == Direction.UP or local_dir == Direction.DOWN) else size.y
+		for seg in count:
+			var kind := config.get_segment_kind(local_dir, seg)
+			if kind == PortKind.NONE:
+				continue
+			# 航行期（hide_unconnected_inputs = true），没接上上游的输入口不画：
+			# 那是个死口，显示出来只会让人以为那里能接弹。
+			# 组装期（false）全部照常画，玩家要看着接口决定往哪拼。
+			# 输出口一律照常显示——它没接下游时会把弹射出船体，是真正会用到的口
+			# _draw 走本地方向，connected_inputs 记的是世界方向，先转过去
+			if kind == PortKind.INPUT and hide_unconnected_inputs:
+				var world_dir := Direction.dir_rotate(local_dir, raft_rot)
+				if not connected_inputs.has(Vector2i(world_dir, seg)):
+					continue
+			var offset := segment_local_cell(local_dir, seg, size)
+			_draw_port_triangle(local_dir, offset, size, kind == PortKind.OUTPUT)
+
+	_draw_nozzle()
+
+	# 物理悬空：整块叠一层半透明橙（方案 22.4 S7）
+	if is_orphan:
+		var orphan_half := Vector2(get_size()) * CELL_SIZE * 0.5
+		draw_rect(
+			Rect2(-orphan_half, orphan_half * 2.0),
+			Color(1.0, 0.4, 0.2, 0.35)
+		)
+
+	# 推进器未配按键：外沿画红框（方案 21.6）
+	# 画外沿而不是整体染色，理由见 key_unbound 字段的注释
+	if key_unbound:
+		var half := Vector2(get_size()) * CELL_SIZE * 0.5
+		draw_rect(
+			Rect2(-half - Vector2.ONE * 2.0, half * 2.0 + Vector2.ONE * 4.0),
+			Color(1.0, 0.25, 0.25, 0.85), false, 2.0
+		)
+			
+			
+## 推进器喷口：底板 + 喷焰动画
+##
+## ⚠️ **喷口不是端口，所以它原先完全不可见**：`nozzle_face` 不进 `ports`，
+## `_draw()` 只遍历端口面段画三角，喷口一条线都没画。
+## 玩家看不到喷口就不知道这块往哪边推，只能靠试。
+##
+## 动画分两态（纯表现，不读物理，也不改物理）：
+## - **静止**：底板缓慢呼吸，读作「这是个会出气的口」
+## - **出力**（`is_burning()`）：底板点亮 + 双层喷焰向外窜，长度随 `_thrust_ratio` 伸缩
+##
+## ⚠️ **不在这里判 `logic_enabled`**：组装期它被关掉，`_physics_update` 不跑，
+## `_thrust_ratio` 天然恒 0，于是只呼吸不喷火——正是想要的。
+## 反过来这里再加一道闸，航行期某块被单独停掉时喷口就完全不亮了
+func _draw_nozzle() -> void:
+	var state := _current_state()
+	if not (state is ThrusterState):
+		return
 		
-		
-## 端口三角：始终画在本方向那一侧，只有尖端朝向区分进出
+	var t := state as ThrusterState
+	var half := Vector2(get_size()) * CELL_SIZE * 0.5
+	var dir_vec := Direction.dir_to_vec2(t.nozzle_face)
+	var perp := Vector2(-dir_vec.y, dir_vec.x)
+	var thick := CELL_SIZE * NOZZLE_THICK_RATIO
+	var along := CELL_SIZE * NOZZLE_LENGTH_RATIO
+	# 贴边内侧：矩形外沿正好落在模块边界上，看得出「气流从这条边出来」
+	# 用各轴分量而不是 half.length()：非正方形模块的 UP/DOWN 边比 LEFT/RIGHT 边短
+	var center := Vector2(
+		dir_vec.x * (half.x - thick * 0.5),
+		dir_vec.y * (half.y - thick * 0.5)
+	)
+	# 沿边那方向的长度用 along，垂直边那方向的厚度用 thick
+	var extents := Vector2(
+		maxf(absf(dir_vec.x) * thick, absf(dir_vec.y) * along),
+		maxf(absf(dir_vec.y) * thick, absf(dir_vec.x) * along)
+	)
+	
+	var ratio := t.get_thrust_ratio()
+	var burning := t.is_burning()
+	
+	# 底板：静止时呼吸，出力时按推力占比提亮
+	var breath := 1.0 + sin(_nozzle_time * TAU * NOZZLE_BREATH_HZ) * NOZZLE_BREATH_AMPLITUDE
+	var base_col := NOZZLE_COLOR
+	if burning:
+		# 出力时从灰变成暖色，并随 ratio 从暗到亮
+		base_col = NOZZLE_COLOR.lerp(FLAME_COLOR_INNER, 0.55 * ratio)
+		base_col.a = 0.95
+	else:
+		base_col.a = minf(NOZZLE_COLOR.a * breath, 1.0)
+	draw_rect(Rect2(center - extents * 0.5, extents), base_col)
+	
+	if not burning:
+		return
+	
+	# 喷焰：从模块边界（不是底板外沿）往外窜，底板本身的厚度不占长度
+	var edge := Vector2(dir_vec.x * half.x, dir_vec.y * half.y)
+	# 两个不同频率叠加，避免看出明显周期
+	var flicker := (
+		sin(_nozzle_time * TAU * FLAME_FLICKER_HZ) * 0.6
+		+ sin(_nozzle_time * TAU * FLAME_FLICKER_HZ * 2.7) * 0.4
+	)
+	var sway := sin(_nozzle_time * TAU * FLAME_FLICKER_HZ * 0.7) * FLAME_SWAY_AMPLITUDE
+	var full_len := CELL_SIZE * FLAME_LENGTH_RATIO * ratio
+	# 内焰短、外焰长；抖动只作用于长度，底宽不变，否则火苗会「一胖一瘦」
+	var outer_len := full_len * (1.0 + flicker * FLAME_FLICKER_AMPLITUDE)
+	var inner_len := outer_len * 0.58
+	var base_half := thick * 0.9
+	_draw_flame(edge, dir_vec, perp, base_half, outer_len, sway, FLAME_COLOR_OUTER)
+	_draw_flame(edge, dir_vec, perp, base_half * 0.62, inner_len, sway * 0.7, FLAME_COLOR_INNER)
+
+
+## 一枚喷焰：底边贴在喷口边界上，尖端沿 p_dir 外伸并带 p_sway 横摆
+## 分出来是因为内外焰只差尺寸与颜色，几何一样
+func _draw_flame(p_edge: Vector2, p_dir: Vector2, p_perp: Vector2,
+		p_half_width: float, p_len: float, p_sway: float, p_color: Color) -> void:
+	if p_len <= 0.5:
+		return
+	var base_a := p_edge + p_perp * p_half_width
+	var base_b := p_edge - p_perp * p_half_width
+	var tip := p_edge + p_dir * p_len + p_perp * p_len * p_sway
+	draw_colored_polygon(
+		PackedVector2Array([base_a, base_b, tip]),
+		p_color
+	)
+
+
+## 端口三角：画在指定面段所在那一格的那一侧，只有尖端朝向区分进出
 ## 出口尖端贴格子边缘朝外、根部朝格心；入口反过来，尖端朝格心
 ## 注意不能用「乘 -1」翻方向向量——那会把入口三角甩到对面去
-func _draw_port_triangle(p_dir_vec: Vector2, p_is_output: bool) -> void:
+func _draw_port_triangle(p_local_dir: int, p_cell_offset: Vector2i, p_size: Vector2i,
+		p_is_output: bool) -> void:
+	var dir_vec := Direction.dir_to_vec2(p_local_dir)
 	var arrow_len := CELL_SIZE * ARROW_SIZE_RATIO
 	var half_len := arrow_len * 0.5
+	# 面段所在格的中心，相对矩形中心
+	var cell_center := (Vector2(p_cell_offset) - Vector2(p_size - Vector2i.ONE) * 0.5) * CELL_SIZE
 	# 两个基准点都落在本方向这一侧
-	var outer := p_dir_vec * (CELL_SIZE * 0.5)
-	var inner := p_dir_vec * (CELL_SIZE * 0.5 - arrow_len)
+	var outer := cell_center + dir_vec * (CELL_SIZE * 0.5)
+	var inner := cell_center + dir_vec * (CELL_SIZE * 0.5 - arrow_len)
 	
 	var tip := outer if p_is_output else inner
 	var base := inner if p_is_output else outer
-	var perp := Vector2(-p_dir_vec.y, p_dir_vec.x) * half_len
+	var perp := Vector2(-dir_vec.y, dir_vec.x) * half_len
 	
 	draw_colored_polygon(
 		PackedVector2Array([tip, base + perp, base - perp]),
@@ -469,17 +1059,17 @@ func _draw_port_triangle(p_dir_vec: Vector2, p_is_output: bool) -> void:
 	)
 		
 		
-## 中心覆盖层：config.center_texture 可覆盖预制体自带的中心贴图
+## 中心覆盖层：贴图与颜色都取自预制体自带的 Center 节点
 ## 旋转反向抵消父级，保证盖板朝向不跟着木筏转
 ## 盖板比本体略小一圈（CENTER_SIZE_RATIO），看得出层次又不溢出到邻格
 func _refresh_center_sprite() -> void:
 	if _center_sprite == null:
 		return
 		
-	# 没配就用预制体自己的贴图，再没有才兜底
-	if config != null and config.center_texture != null:
-		_center_sprite.texture = config.center_texture
-	elif _center_sprite.texture == null:
+	# 贴图与颜色唯一来源是预制体上的 Center 节点，美术换图改色就改 prefab，
+	# 代码一律不覆盖它的 modulate——覆盖了美术在场景里调的颜色就白调了。
+	# 预制体没贴图时才兜底，避免单独打开一个空壳场景时中心是空白
+	if _center_sprite.texture == null:
 		_center_sprite.texture = DEFAULT_TEXTURE
 		
 	if _center_sprite.texture == null:
@@ -491,8 +1081,8 @@ func _refresh_center_sprite() -> void:
 		_center_sprite.texture.get_size(),
 		CELL_SIZE * CENTER_SIZE_RATIO
 	)
-	# 换过中心图要重新染类型色，否则颜色还是上一张的
-	_apply_center_tint()
+	# 颜色不在这里赋值：它在 prefab 的 Center 节点上，换贴图不影响
+	# 美术已经调好的 modulate
 	
 	
 ## 建表现状态；优先级：config 里配的 > 默认

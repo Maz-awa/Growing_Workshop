@@ -29,6 +29,18 @@ const SCATTER_DAMAGE_BONUS: float = 1.5
 ## 铺满 160° 时最外那颗几乎贴船身横飞，命中率低得像放烟花
 const SCATTER_TOTAL_DEGREE: float = 160.0
 
+## 一个输出口最多同时存在多少个动画
+## 动画只是表现，不是逻辑：逻辑按时交付，动画被挤掉不影响数据到达。
+## 5 已够看出「有东西在流动」；再多在 0.25 秒的飞行时长里完全重叠，
+## 视觉上分不出多一个少一个，只是白烧 tween 和 Sprite2D 的开销
+const MAX_TRANSIT_PER_PORT: int = 5
+
+## 动画弹固定飞一格
+## 这个距离让链上相邻模块的动画首尾相接：1×1 的 UP 口在 y-8，
+## 飞一格到 y-24，而上游那块自己的 UP 口正好也在 y-24，
+## 看起来就是「一颗弹连续穿过整条链」，不需要动画知道下游是谁
+const TRANSIT_DISTANCE: float = Raft.CELL_SIZE
+
 ## 木筏查询入口，由宿主船在初始化时注入
 var raft_manager: RaftManager
 ## 真实子弹飞出这个矩形就销毁，由 Sandbox 注入
@@ -38,6 +50,11 @@ var despawn_bounds: Rect2 = Rect2()
 var _pending_launches: Array[Dictionary] = []
 ## 动画弹挂载点（船），用局部坐标
 var _transit_root: Node2D
+
+## 每个出口正在播的动画数量：key 是「木筏实例 id + 世界方向」
+## 按「口」而不是按「木筏」计数：一块木筏可能有多个出口，
+## 全算一起的话，主出口把额度占满，其它出口就一个动画都不播了
+var _transit_counts: Dictionary = {}
 
 
 ## 请求发射一颗真实子弹，本帧末尾统一发射
@@ -54,25 +71,41 @@ func clear_all_world_bullets() -> void:
 			
 ## 清掉全部动画弹，阶段切换时调
 func clear_transits() -> void:
+	# 名额表必须一起清：cancel() 走的是 queue_free，不经过完成回调，
+	# 那些名额不会自己归还。留着的话下一次进战斗时，所有口的额度
+	# 都停在 5/5，一个动画都播不出来
+	_transit_counts.clear()
+	
 	if _transit_root == null or not is_instance_valid(_transit_root):
 		return
 		
 	for child in _transit_root.get_children():
 		if child is TransitSprite:
 			(child as TransitSprite).cancel()
-			
-			
-func cell_to_world(cell: Vector2i) -> Vector2:
-	return Vector2(cell) * Raft.CELL_SIZE
 	
 	
 # ---- 动画 ----
 
-## 播一段动画：从木筏中心沿出口方向飞半格，或飞向相邻木筏
-## 终点由调用方按「有没有连接」决定，这里只负责飞
-func play_transit(p_raft: Raft, p_out_dir: int, p_color: Color, p_frames: int) -> void:
+## 播一段动画：从出口面段沿出口方向飞一格
+## 轨迹只由「起点 + 方向 + 固定距离」决定，**不查连接图**——
+## 动画是纯表现，连没连上看起来该一模一样；
+## 跟着连接图变的话，拆掉下游模块会让弹的飞行轨迹突然改变，玩家无从理解
+##
+## p_seg 是这条边上的第几个面段。额度按面段独立计：
+## 一条 5 格宽的边有 5 个出口，共用 5 个额度的话
+## 看起来只有一个口在动，其余四个的动画被挤掉了
+##
+## 这个口已经在播的动画到上限就**直接不播**：动画是纯表现，
+## 数据该走照走（逻辑侧另有 _outbox 按时交付，与此无关）。
+## 挤掉而不是排队等：排队会让动画整体滞后于数据，
+## 看到的是「弹早就打出去了，贴图还在路上慢慢爬」
+func play_transit(p_raft: Raft, p_out_dir: int, p_seg: int, p_color: Color, p_frames: int) -> void:
 	var root := _get_transit_root()
 	if root == null or not is_instance_valid(p_raft):
+		return
+		
+	var port_key := _make_port_key(p_raft, p_out_dir, p_seg)
+	if int(_transit_counts.get(port_key, 0)) >= MAX_TRANSIT_PER_PORT:
 		return
 		
 	var sprite := PoolManager.get_instance(TRANSIT_SCENE) as TransitSprite
@@ -81,23 +114,37 @@ func play_transit(p_raft: Raft, p_out_dir: int, p_color: Color, p_frames: int) -
 		
 	sprite.modulate = p_color
 	root.add_child(sprite)
+	_transit_counts[port_key] = int(_transit_counts.get(port_key, 0)) + 1
 	
-	# 两端都用木筏的 cell 换算局部坐标，与船同一坐标系，船动不会错位
-	var from := cell_to_world(p_raft.cell)
-	var link: RaftLink = p_raft.outputs.get(p_out_dir)
-	var to := from
-	if link != null:
-		to = cell_to_world(link.get_target_cell())
-	else:
-		# 没连接：朝出口方向飞半格，表示飞出船体
-		to = from + Vector2(Direction.dir_to_vec2(p_out_dir)) * Raft.CELL_SIZE * 0.5
+	# 起点是出口面段的格边中点，与子弹出生点是同一个值；
+	# 终点与连接无关，只由方向和固定距离决定——起点和距离都确定，终点自然确定。
+	# 不查 outputs 是因为动画是纯表现：连没连上看起来应该一模一样，
+	# 让动画跟着连接图变，会出现「拆掉下游后弹的飞行轨迹突然变了」这种莫名现象
+	var from := p_raft.get_segment_pos(p_out_dir, p_seg)
+	var to := from + Vector2(Direction.dir_to_vec2(p_out_dir)) * TRANSIT_DISTANCE
 		
 	var duration := float(p_frames) / float(maxi(Engine.physics_ticks_per_second, 1))
-	sprite.play(from, to, duration, _on_transit_finished)
+	# 回调带上口标识，回到这里才能把这个口的名额减回去
+	sprite.play(from, to, duration, _on_transit_finished.bind(port_key))
 	
 	
-## 动画播完回池
-func _on_transit_finished(p_sprite: TransitSprite) -> void:
+## 「哪块木筏的哪个出口面段」的键
+## 用木筏实例 id 而不是节点引用：节点被释放后引用会失效，
+## 而 id 只是一个整数，即使木筏已经没了，残留的键也只是占个位置
+func _make_port_key(p_raft: Raft, p_out_dir: int, p_seg: int) -> String:
+	return "%d:%d:%d" % [p_raft.get_instance_id(), p_out_dir, p_seg]
+	
+	
+## 动画播完回池，并把这个口的名额减回去
+func _on_transit_finished(p_sprite: TransitSprite, p_port_key: String) -> void:
+	var left := int(_transit_counts.get(p_port_key, 0)) - 1
+	if left > 0:
+		_transit_counts[p_port_key] = left
+	else:
+		# 归零就删键，否则拆了又放的木筏会一直留下 0 值条目，
+		# 字典只增不减，一场仗打下来能堆出上千个废键
+		_transit_counts.erase(p_port_key)
+		
 	if not is_instance_valid(p_sprite):
 		return
 	p_sprite.modulate = Color.WHITE
@@ -162,8 +209,10 @@ func _launch_now(p_data: BulletData, p_angle: float, p_position: Vector2) -> voi
 ## 造一颗真实子弹并挂到场上，伤害按传入的数值覆盖
 func _spawn_one(p_data: BulletData, p_angle: float, p_position: Vector2,
 		p_parent: Node, p_energy: float, p_armor_break: float) -> void:
-	p_data.energy = p_energy
-	p_data.armor_break = p_armor_break
+	# 切分后仍要兜住下界：弹丸数量叠得多时单颗会被除到低于下限，
+	# 这种弹打不动护盾也扣不掉血，飞出去只是白占一趟
+	p_data.energy = maxf(p_energy, BulletData.MIN_VALUE)
+	p_data.armor_break = maxf(p_armor_break, BulletData.MIN_VALUE)
 	# 数据已经在这里切分完毕，落到子弹身上不该再被切一次
 	p_data.pellet_count = 1
 	

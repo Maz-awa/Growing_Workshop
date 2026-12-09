@@ -18,3 +18,7 @@ mono_crash.*.json
 
 # ---> Visual Studio
 .vs/
+
+# ---> 本地运行产物
+# Godot 每次运行都会在工程根写这个，属于本机日志，不是工程资源
+main.log

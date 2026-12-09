@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://dv7lipsdry1yq"]
 
 [ext_resource type="Script" uid="uid://bv4c50nvsqpar" path="res://_Project/raft/rafts/split_raft/split_state.gd" id="1_vp7tp"]
-[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/other_classes/raft_config.gd" id="2_bhca0"]
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="2_bhca0"]
 [ext_resource type="PackedScene" path="res://_Project/raft/prefabs/split_raft.tscn" id="3_prefab"]
 
 [resource]
@@ -11,7 +11,8 @@ ports = {
 2: 2, 4: 1, 8: 2
 }
 display_name = "分裂"
-default_out_dir = 2
-modulate = Color(1, 0, 1, 1)
+auto_tick = true
+run_interval = 0.3
 behavior_script = ExtResource("1_vp7tp")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+price = 20

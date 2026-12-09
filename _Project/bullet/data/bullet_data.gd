@@ -1,0 +1,70 @@
+class_name BulletData
+extends Resource
+## 一颗弹药的全部数值
+## 只回答「有多少数」，不做伤害计算链；算账交给 ShipStats
+## 六项核心字段各司其职，互不重复表达同一件事
+
+signal data_changed
+
+enum Factions {
+	NO_FACTION,
+	PLAYER,
+	ENEMY,
+}
+
+## 能量与破甲的下界，模块倍率再怎么叠也不会低于这个值
+## 归零会让这颗弹完全不产生效果：打不动护盾也扣不掉血，命中后只是白飞一趟。
+## 留一个下限，代价类模块就只能「削弱」而不能「废掉」一发弹药
+const MIN_VALUE: float = 0.5
+
+## 子弹阵营
+@export var faction: Factions = Factions.PLAYER
+## 子弹速度，单位为 像素/秒
+## 玩家基准值。必须比敌人快——目前敌人是 140 / 70，
+## 玩家 600 大约是敌人的 4 倍，追得上也躲得开
+@export var move_speed: float = 600.0
+
+## 能量：既是伤害值，也是木筏可用的能量资源
+## 命中时先扣护盾，护盾不够的部分溢出扣本体
+@export var energy: float = 1.0
+## 破甲：命中时优先削减护盾，不穿透本体
+@export var armor_break: float = 1.0
+## 剩余弹射次数，默认 0 表示命中即销毁
+@export var ricochet_left: int = 0
+## 发射时的弹丸数量，1 表示单发
+## 只影响「分成几份」，不影响总伤害：发射时总量固定为 energy × 1.5，
+## 分成 n 份就是每份 energy × 1.5 / n。所以堆弹丸数不会让总伤害翻倍
+@export var pellet_count: int = 1
+
+## 子弹类型，决定行为与外观；为空时子弹走内置直线移动
+@export var bullet_type: BulletType
+
+## 累积染色，仅用于表现，不参与任何伤害计算
+## **只在没有子弹类型时才有意义**：有类型就一律显示类型色，
+## 因为玩家判断「这颗是什么弹」靠的是颜色，颜色必须和行为一致。
+## 累积染色会把途经模块的颜色叠成第三种颜色，出现「看着红的实际是追踪弹」
+@export var tint: Color = Color.WHITE
+
+
+## 最终显示颜色
+## 有类型时直接返回类型色——颜色是玩家判断弹药种类的唯一线索，
+## 必须和行为完全对应，不能被沿途染色污染
+## 无类型时才退回 tint（裸 new 出来的数据、或无类型的自定义弹药）
+func get_modulate() -> Color:
+	if bullet_type != null:
+		return Color(
+			bullet_type.modulate.r,
+			bullet_type.modulate.g,
+			bullet_type.modulate.b,
+			1.0,
+		)
+	return tint
+
+
+## 产出这次命中要结算的伤害包
+## 不做加算/乘算链：数值就在字段上，木筏直接改字段
+func make_damage() -> Damage:
+	var result := Damage.new()
+	result.armor_break = armor_break
+	result.energy = energy
+	return result

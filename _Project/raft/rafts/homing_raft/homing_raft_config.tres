@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://b0ybqjees8rlr"]
 
 [ext_resource type="Resource" uid="uid://dxilyeo4ka31i" path="res://_Project/raft/rafts/homing_raft/homing_type.tres" id="2_oecue"]
-[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/other_classes/raft_config.gd" id="2_wjx86"]
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="2_wjx86"]
 [ext_resource type="PackedScene" path="res://_Project/raft/prefabs/homing_raft.tscn" id="3_prefab"]
 
 [resource]
@@ -12,5 +12,5 @@ ports = {
 }
 display_name = "追踪"
 bullet_type = ExtResource("2_oecue")
-modulate = Color(1, 1, 0, 1)
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+price = 25

@@ -6,11 +6,11 @@ extends Entity
 
 const DEFAULT_BULLET_TYPE_PATH := "res://_Project/bullet/basic_buffs/basic_bullet_type.tres"
 ## 子弹类型没配状态机脚本时用的默认状态机
-const DEFAULT_STATE_MACHINE_PATH := "res://_Project/bullet/actual/bullet_state_machine.gd"
+const DEFAULT_STATE_MACHINE_PATH := "res://_Project/bullet/states/bullet_state_machine.gd"
 
 ## 弹射时对「反射后角度」的随机修正幅度（度），左右各取这么多
 ## 没有修正时，垂直打墙的子弹会原路弹回，连续弹射永远走同一条线
-const RICOCHET_JITTER_DEGREE: float = 5.0
+const RICOCHET_JITTER_DEGREE: float = 20.0
 
 var data: BulletData = BulletData.new()	# new 一个测试下
 ## 弧度制的飞行角度
@@ -22,6 +22,14 @@ var behavior: State
 var despawn_bounds: Rect2 = Rect2()
 ## 已经命中过的目标 RID，打穿型子弹不重复打同一个
 var _hit_rids: Array[RID] = []
+## 已存活秒数，超过 MAX_LIFETIME 就强制销毁
+var _age: float = 0.0
+
+## 扫掠查询参数与排除表，每颗子弹各持一份复用
+## 弹射子弹能在场上活好几秒，每帧新建参数与数组会持续产生堆分配，
+## 复用它把每帧的分配降到 0
+var _sweep_params := PhysicsShapeQueryParameters2D.new()
+var _sweep_exclude: Array[RID] = []
 
 ## 子弹的碰撞箱
 ## 虽然但是圆形的碰撞箱是不是应该叫碰撞桶
@@ -52,11 +60,14 @@ func _on_ready() -> void:
 		
 	# 伤害/破甲倍率同样在这里乘一次。放在 _on_ready 而不是发射时，
 	# 是因为它属于「这颗弹是什么类型」的固有属性：类型一旦换上，
-	# 数值就该跟着变，与沿途经过哪些模块无关
+	# 数值就该跟着变，与沿途经过哪些模块无关。
+	# 乘完兜一次下界：这是进入场上的最后一道数值关口，之后的弹不再修正
 	if not is_equal_approx(data.bullet_type.damage_ratio, 1.0):
 		data.energy *= data.bullet_type.damage_ratio
 	if not is_equal_approx(data.bullet_type.armor_break_ratio, 1.0):
 		data.armor_break *= data.bullet_type.armor_break_ratio
+	data.energy = maxf(data.energy, BulletData.MIN_VALUE)
+	data.armor_break = maxf(data.armor_break, BulletData.MIN_VALUE)
 		
 	behavior = _create_behavior()
 	
@@ -64,6 +75,11 @@ func _on_ready() -> void:
 func _physics_process(delta: float) -> void:
 	# 飞出屏幕直接销毁，避免在摄像机范围外继续参与判定
 	if despawn_bounds.has_area() and not despawn_bounds.has_point(global_position):
+		die()
+		return
+		
+	_age += delta
+	if _age >= MAX_LIFETIME:
 		die()
 		return
 		
@@ -95,13 +111,16 @@ func _sweep(p_displacement: Vector2) -> Dictionary:
 	var space_state := get_world_2d().direct_space_state
 	var start_transform := hit_shape.global_transform
 	
-	var params := PhysicsShapeQueryParameters2D.new()
+	var params := _sweep_params
 	params.shape = hit_shape.shape
 	params.collide_with_areas = true
 	params.collide_with_bodies = false
 	params.collision_mask = collision_mask
 	
-	var exclude_rids: Array[RID] = [get_rid()]
+	# 排除表复用同一个数组，只改内容不重新分配
+	var exclude_rids := _sweep_exclude
+	exclude_rids.clear()
+	exclude_rids.append(get_rid())
 	
 	while true:
 		params.transform = start_transform
@@ -129,6 +148,12 @@ func _sweep(p_displacement: Vector2) -> Dictionary:
 	return {}
 	
 	
+## 这颗子弹是否已经命中过 p_entity
+## 打穿型子弹不重复打同一个目标，追踪逻辑据此跳过已命中的目标
+func has_hit(p_entity: Entity) -> bool:
+	return p_entity != null and _hit_rids.has(p_entity.get_rid())
+	
+	
 ## 这颗子弹是否应该与目标实体发生交互
 ## 子类覆写它来支持特殊规则（子弹打子弹、穿过友军木筏等）
 func _can_interact_with(p_entity: Entity) -> bool:
@@ -143,7 +168,7 @@ func _can_interact_with(p_entity: Entity) -> bool:
 		
 	if p_entity is Ship:
 		# 打穿型子弹已经打过的目标不再交互，避免同一颗子弹反复扣血
-		if _hit_rids.has(p_entity.get_rid()):
+		if has_hit(p_entity):
 			return false
 		return (p_entity as Ship).faction != data.faction
 	return false
@@ -157,7 +182,10 @@ func _on_hit(p_entity: Entity) -> void:
 	
 	AudioManager.play_sfx(&"xmanbox2", -12.0)
 	
-	_handle_ricochet(normal)
+	# 只有打中船才重置索敌。撞墙不重置：墙只是弹射的跳板，
+	# 不构成「又打了一轮」，让它在墙上跳一次就忘掉打过的目标，
+	# 等于给弹射白送一次回头再打的资格
+	_handle_ricochet(normal, p_entity is Ship)
 	
 	
 ## 第一步：造伤。命中即发生，与弹射无关
@@ -176,7 +204,10 @@ func _apply_damage(p_entity: Entity) -> void:
 ## 先算镜面反射角，再在反射角上加减 RICOCHET_JITTER_DEGREE。
 ## 不修正入射角——入射方向是子弹真实飞过来的方向，改它等于凭空拐弯，
 ## 还会让贴近墙面飞行的子弹被抖进墙里
-func _handle_ricochet(p_normal: Vector2) -> void:
+##
+## p_clear_hits：这一撞算不算「打中了一个目标」。
+## 只有打中船才为真，撞墙为假——墙只是弹射的跳板，不该重置索敌
+func _handle_ricochet(p_normal: Vector2, p_clear_hits: bool) -> void:
 	if data.ricochet_left <= 0:
 		die()
 		return
@@ -191,19 +222,52 @@ func _handle_ricochet(p_normal: Vector2) -> void:
 	# 先镜面反射：这一步决定「往哪半边飞」
 	var bounced := Vector2.from_angle(angle).bounce(p_normal).angle()
 	
-	# 再在反射角上做修正
+	# 再在反射角上做修正：在 ±RICOCHET_JITTER_DEGREE 之间连续取值，
+	# 让连续弹射一路不断偏转，不会沿同一条直线来回弹
 	var jitter := deg_to_rad(randf_range(-RICOCHET_JITTER_DEGREE, RICOCHET_JITTER_DEGREE))
 	var corrected := bounced + jitter
 	
 	# 修正必须留在法线外侧：擦着墙飞进来的子弹反射后几乎与墙平行，
-	# ±5° 可能把它抖回墙里，下一帧立刻又撞一次同一面墙。
+	# 大角度修正可能把它抖回墙里，下一帧立刻又撞一次同一面墙。
 	# 这种情况下放弃修正，用纯反射角——宁可呆板也不能原地抖
 	if Vector2.from_angle(corrected).dot(p_normal) < 0.0:
 		corrected = bounced
 		
 	angle = corrected
+	
+	# 打到船就清空命中记录，让追踪重新索敌：
+	# 不清的话，唯一目标一旦被打过就永远选不中，弹射在单敌人场景下
+	# 等于白给（弹出去再也打不到东西）。清空之后追踪能重新锁定同一个敌人，
+	# 弹射模块就从「只能群攻」变成「单目标也能多打一次」。
+	#
+	# 不会退回「体内无限振荡」：每一次命中都要花掉一次 ricochet_left，
+	# 次数有限所以必然终止，最坏情况下打 ricochet_left + 1 次就销毁
+	if p_clear_hits:
+		_hit_rids.clear()
 		
 		
+## 飘字同时存在的上限，也是池的容量
+## 12 已经超过人眼在 0.5 秒淡出期内能分辨的数字个数，再多只会糊成一片
+const FLOAT_POOL_SIZE: int = 12
+## 飘字上飘的距离与时长
+const FLOAT_RISE: float = 24.0
+const FLOAT_DURATION: float = 0.5
+
+## 一颗子弹的最长存活秒数，到点无条件销毁
+## 兜底用：正常子弹要么命中要么飞出界，都远早于这个时长。
+## 但一旦出现「卡在某个碰撞体内部」这种几何死角，子弹会永远留下来，
+## 同屏累积几百颗之后每帧的扫掠开销就压不住了，所以给一条硬上限
+const MAX_LIFETIME: float = 15.0
+
+## 飘字节点池，所有子弹共用同一份
+## 伤害飘字是高频短命节点：弹幕最密时一帧能产生几十个，
+## 每个都要 Node2D 加 Label 加 Tween，0.5 秒内同时存活又同时析构。
+## 池化后节点数恒定，命中再密也不再增长
+static var _float_pool: Array[Node2D] = []
+## 池满后的复用游标，按先进先出循环
+static var _float_cursor: int = 0
+
+
 ## 在命中位置飘出一个伤害数字，0.5 秒内上飘并淡出
 ## 显示的是 take_damage 返回的实际伤害总和，护盾溢出打到本体时也只算一次
 func _show_damage_number(p_position: Vector2, p_amount: float) -> void:
@@ -214,23 +278,66 @@ func _show_damage_number(p_position: Vector2, p_amount: float) -> void:
 	if parent == null:
 		return
 		
-	var container := Node2D.new()
+	# 池里的节点挂在主场景下，切换阶段不会连带释放，所以正常情况下无需重建。
+	# 只在节点确实失效时重建，避免拿着 freed 引用去写字段
+	var container := _take_float_node(parent)
+	
+	# 复用同一个节点时上一轮的 tween 还在跑，必须先杀掉再建新的，
+	# 否则旧 tween 会改写刚设好的数值和透明度。
+	# 取之前必须 has_meta：刚造出来的节点还没存过 tween，
+	# get_meta 的默认值参数不吞错误，key 不存在时照样往错误流报一条
+	var previous: Tween = container.get_meta(&"tween") if container.has_meta(&"tween") else null
+	if previous != null and previous.is_valid():
+		previous.kill()
+		
 	container.position = p_position
+	container.modulate.a = 1.0
+	(container.get_child(0) as Label).text = "%.2f" % p_amount
+	container.show()
+	
+	var tween := container.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(container, "position:y", p_position.y - FLOAT_RISE, FLOAT_DURATION)
+	tween.tween_property(container, "modulate:a", 0.0, FLOAT_DURATION)
+	tween.chain().tween_callback(container.hide)
+	container.set_meta(&"tween", tween)
+	
+	
+## 取一个飘字节点：池没满就新建，满了就循环复用最老的那个
+## 被复用的数字本来就已经看不清了，直接覆盖不会损失信息
+func _take_float_node(p_parent: Node) -> Node2D:
+	if _float_pool.size() < FLOAT_POOL_SIZE:
+		var fresh := _make_float_node()
+		p_parent.add_child(fresh)
+		_float_pool.append(fresh)
+		return fresh
+		
+	var slot := _float_cursor
+	_float_cursor = (_float_cursor + 1) % FLOAT_POOL_SIZE
+	
+	var reused := _float_pool[slot]
+	
+	# 节点被外部释放过就换一个新的顶上，保持池容量与下标不变
+	if not is_instance_valid(reused):
+		var replacement := _make_float_node()
+		p_parent.add_child(replacement)
+		_float_pool[slot] = replacement
+		return replacement
+		
+	return reused
+	
+	
+## 造一个空的飘字节点：容器加一个还没填字的 Label
+func _make_float_node() -> Node2D:
+	var container := Node2D.new()
 	container.z_index = 4000
 	
 	var label := Label.new()
-	label.text = "%.2f" % p_amount
 	label.add_theme_font_size_override("font_size", 14)
 	label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.4))
 	container.add_child(label)
 	
-	parent.add_child(container)
-	
-	var tween := container.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(container, "position:y", p_position.y - 24.0, 0.5)
-	tween.tween_property(container, "modulate:a", 0.0, 0.5)
-	tween.chain().tween_callback(container.queue_free)
+	return container
 	
 	
 ## 初始化时用

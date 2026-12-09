@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" uid="uid://b0sxpltyoufaa" path="res://_Project/raft/states/small_thruster_state.gd" id="2_state"]
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="3_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/small_thruster_raft.tscn" id="3_prefab"]
+
+[resource]
+script = ExtResource("3_cfg")
+prefab_scene = ExtResource("3_prefab")
+size = Vector2i(1, 1)
+ports = {
+1: 1, 2: 1, 8: 1
+}
+display_name = "小推进器"
+behavior_script = ExtResource("2_state")
+metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+price = 20

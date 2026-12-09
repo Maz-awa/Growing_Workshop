@@ -1,15 +1,17 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3]
 
-[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/other_classes/raft_config.gd" id="3_cfg"]
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="3_cfg"]
 [ext_resource type="PackedScene" path="res://_Project/raft/prefabs/ricochet_raft.tscn" id="3_prefab"]
 
 [resource]
 script = ExtResource("3_cfg")
 prefab_scene = ExtResource("3_prefab")
 ports = {
-1: 2, 2: 1, 4: 1, 8: 1
+1: 2, 2: 0, 4: 1, 8: 0
 }
 display_name = "弹射"
-ricochet_delta = 2
-modulate = Color(0, 1, 1, 1)
+run_interval = 1.5
+auto_tick = true
+ricochet_delta = 1
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+price = 15

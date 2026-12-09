@@ -27,6 +27,7 @@ func _on_enter() -> void:
 	
 func _physics_update(_delta: float) -> void:
 	# 每帧把攒下的发数打出去，没目标就留着
+	# 打不出去有两类原因：没目标、或发射节拍还没到，两种都停下等下一帧
 	while _pending_shots > 0:
 		if not _fire_one():
 			break
@@ -46,7 +47,9 @@ func output(data: BulletData, _in_dir: int) -> void:
 		_pending_shots += 1
 		
 		
-## 朝最近的敌人打一发；没有目标时返回 false，剩下的发数留到下次
+## 朝最近的敌人打一发；打不出去时返回 false，剩下的发数留到下次
+## 打不出去的两类原因：没有目标、发射节拍还没到。都要把发数留着，
+## 否则弹药会因为「被节拍拦住」而凭空消失
 func _fire_one() -> bool:
 	var target := _find_nearest_enemy()
 	if target == null:
@@ -55,8 +58,7 @@ func _fire_one() -> bool:
 	var origin := raft.global_position
 	var data := CANNON_DATA.duplicate(true) as BulletData
 	# 重炮由木筏直接发射，不走连接；方向朝向目标，所以不用出口方向
-	raft.launch_at(data, (target.global_position - origin).angle())
-	return true
+	return raft.launch_at(data, (target.global_position - origin).angle())
 	
 	
 ## 找场上最近的敌人，没有就返回空

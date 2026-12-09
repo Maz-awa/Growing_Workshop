@@ -81,13 +81,23 @@ func _on_detect_area_exited(p_area: Area2D) -> void:
 		_targets.erase(ship)
 		
 		
-## 在范围内找最近一艘还活着的敌船
+## 在范围内找最近一艘还活着、且这颗弹还没打过的敌船
+## 排除已命中的目标，是为了防「同一段飞行里反复打同一个」：
+## 追踪每帧把朝向拉向目标中心，若刚打过的目标仍被选中，
+## 子弹会在它内部来回振荡出不来——命中了却不结算，也不改朝向，
+## 弹射次数耗尽后仍然卡在那里，同屏累积几十颗就把扫掠开销压垮。
+##
+## 弹射成功时 Bullet._handle_ricochet() 会清空命中记录，
+## 所以「弹出去之后再飞回来打同一个」是允许的（见那里的说明），
+## 这里的过滤只作用于「还没弹出去」的那一段飞行
 func _find_nearest() -> Ship:
 	var nearest: Ship = null
 	var nearest_distance := INF
 	
 	for ship in _targets:
 		if not is_instance_valid(ship) or not ship.stats.is_alive():
+			continue
+		if bullet.has_hit(ship):
 			continue
 			
 		var distance := bullet.global_position.distance_squared_to(ship.global_position)
