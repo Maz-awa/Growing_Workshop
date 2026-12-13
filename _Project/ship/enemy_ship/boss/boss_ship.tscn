@@ -1,0 +1,40 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://_Project/ship/enemy_ship/boss/boss_entity.gd" id="1_boss"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/pictures/Nyarlathotep.png" id="2_tex"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/boss/boss_config.tres" id="3_config"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_boss"]
+radius = 80.0
+
+[node name="BossShip" type="Area2D"]
+z_index = 10
+collision_layer = 1
+collision_mask = 1
+script = ExtResource("1_boss")
+config = ExtResource("3_config")
+faction = 2
+bar_width = 120.0
+
+[node name="Sprite2D" type="Sprite2D" parent="."]
+scale = Vector2(0.26, 0.26)
+texture = ExtResource("2_tex")
+
+[node name="HealthBar" type="Node2D" parent="."]
+position = Vector2(0, -90)
+
+[node name="ShieldBar" type="ColorRect" parent="HealthBar"]
+offset_left = -60.0
+offset_right = 60.0
+offset_bottom = 5.0
+color = Color(0.5, 0.8, 1, 1)
+
+[node name="BodyBar" type="ColorRect" parent="HealthBar"]
+offset_left = -60.0
+offset_top = 6.0
+offset_right = 60.0
+offset_bottom = 12.0
+color = Color(1, 0.9, 0.3, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_boss")

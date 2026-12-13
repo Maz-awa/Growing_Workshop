@@ -1,13 +1,11 @@
 extends StageScene
 ## 航行场景：自由世界，船有世界位置与旋转，相机跟随
 ##
-## **没有关卡制**：不刷怪、不计时、不发奖励、不切回组装。
-## 敌人代码全部还在，已移到工程内的 `停用文件/` 目录
-## （`ship/enemy_ship/`、`game/states/`、`game/waves/`、`game/data/`）。
-## ⚠️ **只是「没有场景挂载它」，不是「被引擎屏蔽」**：那些脚本照常编译、
-## `class_name` 已全局注册、`load()` 正常，接力时直接调即可，不必先挪文件。
-## 代价是本目录若出语法错，整个项目的脚本加载都会失败。
-## 接回来：在这里加一个 `EnemyManager` 节点 + `start_wave()`，其余不用动。
+## **没有关卡制**：不切场景、不计时、不发奖励。战斗节奏由预设波次驱动，
+## 清场自动进下一波（见 `_start_enemies()`），与「关卡」无关。
+## 敌人代码在 `_Project/ship/enemy_ship/`，波次配置在
+## `_Project/game/stages/waves/` —— 都已经从 `停用文件/` 搬回正式工程，
+## 不再是「保留但不挂载」的状态，改动按正式模块对待。
 ##
 ## **拼船不在这个场景里**：按 Tab / 点按钮 → 落盘 → 切到 `build.tscn`。
 ## 拆开的原因是坐标系统一 —— `grid` 的 key 是船体局部格坐标，
@@ -41,13 +39,63 @@ const LANDMARK_COLORS: Array[Color] = [
 	Color(0.95, 0.5, 0.85, 0.35),
 ]
 
+## 敌人：预设的「波次配置 → 波次状态」机制，本场景挂一个 EnemyManager 节点 +
+## 下面三个函数就能跑起来。路径写死在 const 里，与工程其它资源引用同一套约定
+const ENEMY_SCENE := preload("res://_Project/ship/enemy_ship/enemy_ship.tscn")
+const WAVE_CONFIG_DIR := "res://_Project/game/stages/waves"
+
+## 教程演示波。**不走 `_load_wave_configs()`**：那份扫描只收 `wave_数字.tres`，
+## 教程波是单独一条路径，免得混进正常轮次里被反复刷出来
+const TUTORIAL_WAVE_PATH := "res://_Project/game/stages/waves/tutorial_wave.tres"
+
+## 每波开刷前的倒计时秒数。**所有开波路径统一走它**：
+## 玩家总该有一声「要来了」，而不是清完上一波、下一波直接贴脸
+const WAVE_COUNTDOWN_SECONDS: int = 3
+## 倒计时每一拍的声音（key 是 sounds 目录下 .wav 的文件名，去扩展名）。
+## 三拍各用一个音、越往后越"近"；想换只改这一行，不用碰逻辑
+const WAVE_COUNTDOWN_SFX: Array[StringName] = [&"xomax", &"xashix", &"xhayax"]
+
+## BOSS 波与 BOSS 场景。**都不走常规通道**：
+## 波次不放进 `_load_wave_configs()`、场景不放进 EnemyManager 的通用敌人场景，
+## 打完最后一波正常波次后由 `_request_boss_wave()` 单独请求
+const BOSS_WAVE_PATH := "res://_Project/game/stages/waves/boss_wave.tres"
+const BOSS_SCENE_PATH := "res://_Project/ship/enemy_ship/boss/boss_ship.tscn"
+## BOSS 战 BGM。**用 override**：这段时间不该按玩家血量分档换歌
+const BOSS_BGM := "M-art 音乐 裏切りアリス 背叛的爱丽丝"
+## 胜利画面的 CanvasLayer 层级：压过场景 UI 与对话框，低于死亡画面
+const VICTORY_LAYER: int = 120
+
 var _started: bool = false
 ## 地图参照物，只为「只建一次」这个判据存在
 var _landmarks: Array[Sprite2D] = []
+## 扫出来的预设波次，清场后按顺序循环
+var wave_configs: Array[EnemyWaveConfig] = []
+## 当前波次下标。**在开波时推进**，沿用旧 BattleState 的约定
+var current_wave_index: int = 0
+## 当前跑的是不是教程演示波。打完一次就回 false，正常波次接着跑
+var _in_tutorial: bool = false
+
+## 倒计时剩余帧数。> 0 时这一波还没真正开刷
+var _countdown_frames: int = 0
+## 上一次显示过的秒数，用来判断「这一秒要不要换字 + 出音」
+var _countdown_shown: int = 0
+## 倒计时走完后要开的波
+var _pending_wave: EnemyWaveConfig
+## 倒计时 UI（懒建，一次就够）
+var _countdown_root: Control
+var _countdown_label: Label
+var _countdown_caption: Label
+
+## 当前请求的是不是 BOSS 波。清场时靠它决定「开下一波」还是「进胜利画面」
+var _is_boss_wave: bool = false
+## 是否已经进胜利画面：之后这一层什么都不做，只等按键退出
+var _is_victory: bool = false
 
 @onready var player_ship: PlayerShip = %PlayerShip
 @onready var camera: Camera2D = %Camera2D
 @onready var bounds: Bounds = %Bounds
+## 预设刷怪机制的宿主，挂在场景根下
+@onready var enemy_manager: EnemyManager = %EnemyManager
 ## 通用碰撞解算器。**必须比 PlayerShip / PhysBox 晚跑**，
 ## 顺序由场景里的 process_physics_priority = 100 保证，不是靠节点顺序
 @onready var physics_world: PhysicsWorld = %PhysicsWorld
@@ -57,13 +105,20 @@ var _landmarks: Array[Sprite2D] = []
 @onready var save_button: Button = %SaveButton
 @onready var status_label: Label = %StatusLabel
 @onready var gold_label: Label = %GoldLabel
+## 屏幕顶部居中的血量/护甲读数
+@onready var health_label: Label = %HealthLabel
+## 玩家血条下方的 BOSS 读数，没有 BOSS 时隐藏
+@onready var boss_label: Label = %BossHealthLabel
 
 
+## 只接 UI 按钮。真正的进场初始化在第一次 _physics_process 的 _start() 里，
+## 因为那时 PlayerShip 才把自己（含核心木筏）建好
 func _ready() -> void:
 	assemble_button.pressed.connect(_on_assemble_pressed)
 	save_button.pressed.connect(_on_save_pressed)
 
 
+## 给 UI（喷口按键面板）换算世界坐标用。取不到时返回空，由调用方自己降级
 func get_camera() -> Camera2D:
 	return camera if is_instance_valid(camera) else null
 
@@ -75,6 +130,14 @@ func _physics_process(delta: float) -> void:
 		_start()
 		return
 
+	# 倒计时要在读输入之前跑：它决定「这一波什么时候真的开刷」
+	_tick_countdown()
+
+	# 胜利画面铺满全屏、战场在后面继续跑也没人看见，
+	# 所以这一层直接停手：别让 Esc 还能切进组装
+	if _is_victory:
+		return
+
 	# Tab / Esc 都能进组装。航行没有侧栏按钮以外的键盘入口时，
 	# 鼠标在船区时够不着按钮
 	if Input.is_action_just_pressed(&"ui_cancel"):
@@ -83,6 +146,36 @@ func _physics_process(delta: float) -> void:
 
 	_follow_ship(delta)
 	_refresh_status_labels()
+	_refresh_boss_label()
+
+
+## 接血量/护甲读数。**只在进场这一拍接一次**：stats 是 PlayerShip 新建的，
+## 每次进场景都是新对象，所以既不需要（也不该）手动解绑旧的那份
+func _bind_health_hud() -> void:
+	if not is_instance_valid(player_ship) or player_ship.stats == null:
+		return
+	player_ship.stats.hp_changed.connect(_on_health_changed)
+	player_ship.stats.shield_changed.connect(_on_health_changed)
+	_refresh_health_label()
+
+
+## 两个信号共用一个回调：读数是一次性拼全的，分开刷只会多写一遍
+func _on_health_changed(_current: float, _maximum: float) -> void:
+	_refresh_health_label()
+
+
+## 刷新顶部读数。**取整显示**：血量是 float，带小数既占地方又让人误以为精度有用
+func _refresh_health_label() -> void:
+	if not is_instance_valid(health_label):
+		return
+	if not is_instance_valid(player_ship) or player_ship.stats == null:
+		return
+
+	var stats := player_ship.stats
+	health_label.text = "生命 %d / %d　　护盾 %d / %d" % [
+		roundi(stats.hp), roundi(stats.max_hp),
+		roundi(stats.shield), roundi(stats.max_shield),
+	]
 
 
 ## 左上角两行读数：世界坐标与金币
@@ -101,8 +194,32 @@ func _refresh_status_labels() -> void:
 		gold_label.text = "金币 %d" % int(RunData.gold)
 
 
+## 玩家血条下方的 BOSS 读数。**每帧找一次组**：BOSS 的生死由波次状态管，
+## 这里只负责显示、不持有引用（持有的话 BOSS 被 free 之后就是悬空引用）
+func _refresh_boss_label() -> void:
+	if not is_instance_valid(boss_label):
+		return
+
+	var boss := get_tree().get_first_node_in_group(&"entity_boss") as EnemyShip
+	if boss == null or not is_instance_valid(boss) or boss.stats == null:
+		boss_label.visible = false
+		return
+
+	boss_label.visible = true
+	boss_label.text = "BOSS　生命 %d / %d　　护甲 %d / %d" % [
+		roundi(boss.stats.hp), roundi(boss.stats.max_hp),
+		roundi(boss.stats.shield), roundi(boss.stats.max_shield),
+	]
+
+
+## 进场初始化，顺序不能乱：
+## 恢复布局 → 灌键位 → 建连接图 → 算几何中心 → 摆回存档位置 → 纠出生点
+## → 建边界与物理 → 接敌人 → 开核心 → 相机 → 参照物 → 落盘
+## **落盘必须最后**：前面任何一个字段没就位，存下去的就是半成品
 func _start() -> void:
 	player_ship.clear_all_bullets()
+	# 血量/护甲读数要在这里接：_ready 时 PlayerShip 的 stats 还没建
+	_bind_health_hud()
 	player_ship.is_movement_enabled = true
 	player_ship.move_bounds = get_play_bounds()
 	# 本场景船是自由的：位置与旋转都由物理积分决定。
@@ -169,6 +286,11 @@ func _start() -> void:
 	# Array[Node2D]」，且是运行时错误不是编译错误，很难定位
 	physics_world.bodies.assign([player_ship, phys_box])
 
+	# 敌人：预设波次从这里开始跑。**必须先于核心发射接上**：
+	# 发射侧现在有「场上没有敌人就不出弹」这一道门（Raft._has_enemy），
+	# 敌人生成器就绪之前，船体的弹只是空转
+	_start_enemies()
+
 	# 核心开局就发射。没有关卡也就没有「开战」这一刻，
 	# 玩家摆好船就该看到弹药在动
 	set_all_cores_firing(true)
@@ -187,6 +309,348 @@ func _start() -> void:
 	save_now()
 
 	print("[航行] 进入自由航行，地图 %d×%d 格" % [WORLD_CELLS.x, WORLD_CELLS.y])
+
+
+## 接上预设刷怪机制：灌参数 → 扫波次 → 开第一波
+##
+## 三个注入缺一不可，少任何一个都「不报错、只是行为不对」：
+##   `target_entity`   敌人靠它瞄准（`EnemyShip.get_target_position`），
+##                     空指针时敌人会对自己的位置开枪
+##   `play_bounds`     小型敌人靠它判「飞出作战区」，不给就永远不消失
+##   `despawn_bounds`  敌人子弹的出界矩形，不给就在场外越积越多
+func _start_enemies() -> void:
+	if not is_instance_valid(enemy_manager):
+		return
+
+	enemy_manager.enemy_scene = ENEMY_SCENE
+	enemy_manager.boss_scene = load(BOSS_SCENE_PATH) as PackedScene
+	enemy_manager.target_entity = player_ship
+	enemy_manager.play_bounds = get_play_bounds()
+	enemy_manager.despawn_bounds = get_bullet_despawn_bounds(Bounds.THICKNESS * 2.0)
+
+	wave_configs = _load_wave_configs()
+
+	# 信号先接上：教程波与正常波都要靠它推进
+	enemy_manager.wave_cleared.connect(_on_wave_cleared)
+	current_wave_index = 0
+
+	# 教程期间**只有讲到「开打」那一步才刷演示靶**：
+	# 提前放出来，玩家刚装上武器就把它打掉了，而「绑键 / 把船开动」还没讲完。
+	# 对话句号由教程自己维护（见 Sandbox.TUTORIAL_LINES），这里只读进度
+	if run_data != null and not run_data.tutorial_done:
+		if run_data.tutorial_step >= Sandbox.TUTORIAL_FIGHT_STEP:
+			_start_tutorial()
+		return
+
+	if wave_configs.is_empty():
+		push_warning("航行：%s 下没有波次配置，场上不会有敌人" % WAVE_CONFIG_DIR)
+		return
+
+	_request_wave(wave_configs[0])
+
+
+## 教程读完：把正常波次接上，不用等玩家再切一次场景
+func begin_normal_waves() -> void:
+	_in_tutorial = false
+	if wave_configs.is_empty():
+		return
+	current_wave_index = 0
+	_request_wave(wave_configs[0])
+
+
+## 教程走到「开打」这一步：现在才放演示靶
+## **由 Sandbox 调**，而不是场景自己在 `_start_enemies()` 里刷：
+## 提前放出来，玩家刚装上武器就把靶子打没了，后面「绑键 / 挪船」两步还没讲完
+func begin_tutorial_fight() -> void:
+	if _in_tutorial:
+		return
+	_start_tutorial()
+
+
+## 开教程演示波，返回是否真的开起来了（配置缺失时返回 false）
+##
+## **素材缺失不该把新档卡死**：直接记成「已看完教程」并退回正常波次，
+## 玩家照样能玩，只是少了引导
+func _start_tutorial() -> bool:
+	var wave := load(TUTORIAL_WAVE_PATH) as EnemyWaveConfig
+	if wave == null:
+		push_warning("航行：缺少教程波配置 %s，跳过教程" % TUTORIAL_WAVE_PATH)
+		run_data.tutorial_done = true
+		return false
+
+	_request_wave(wave, true)
+	return true
+
+
+## 清场 → 开下一波；打完最后一波正常波次就进 BOSS 关
+##
+## **波次进度不存档**：它是「这一局的战斗节奏」，不是玩家的资产。
+## 存了反而会出现「读档进 5 波、而船还是空壳」这种错位，所以每次进场景都从第一波开始
+func _on_wave_cleared() -> void:
+	# 教程波打完：通知教程中枢、然后按对话进度决定要不要接正常波次
+	if _in_tutorial:
+		_in_tutorial = false
+		# 告诉教程中枢「演示靶清完了」，对话据此自动翻到下一句
+		if sandbox != null and sandbox.has_method("notify_tutorial_wave_cleared"):
+			sandbox.notify_tutorial_wave_cleared()
+		# **不在这里置 tutorial_done**：教程进度由对话决定。
+		# 对话已经读完才轮到这里；没读完就先空场，读完时 Sandbox 会调 begin_normal_waves()
+		if run_data.tutorial_done:
+			begin_normal_waves()
+		return
+
+	# BOSS 倒下 = 通关。**不再开下一波**，直接进胜利画面
+	if _is_boss_wave:
+		_is_boss_wave = false
+		_show_victory()
+		return
+
+	if wave_configs.is_empty():
+		return
+
+	# 打完最后一波正常波次 → 进 BOSS 关（不再回绕到第 1 波）
+	if current_wave_index >= wave_configs.size() - 1:
+		_request_boss_wave()
+		return
+
+	current_wave_index += 1
+	_request_wave(wave_configs[current_wave_index])
+
+
+## 请求开一波：**先倒计时，不立刻刷**。所有开波路径都走这里，
+## 保证「首波 / 清场后 / 教程 / 教程结束」的节奏一致
+func _request_wave(p_wave: EnemyWaveConfig, p_is_tutorial: bool = false) -> void:
+	if p_wave == null or not is_instance_valid(enemy_manager):
+		return
+
+	_pending_wave = p_wave
+	_in_tutorial = p_is_tutorial
+	# 非 BOSS 波且教程已结束：把上一次 BOSS 战残留的曲目收掉
+	# （BOSS 战中途切场景回来时靠这条复位；教程期间不能动，那是教程曲）
+	if not _is_boss_wave and run_data != null and run_data.tutorial_done:
+		AudioManager.clear_bgm_override()
+	_countdown_frames = WAVE_COUNTDOWN_SECONDS * Engine.physics_ticks_per_second
+	# 置成比最长倒计时还大，第一帧就会因「数字变了」而显示并出音
+	_countdown_shown = WAVE_COUNTDOWN_SECONDS + 1
+	_show_countdown(WAVE_COUNTDOWN_SECONDS)
+
+
+## 请求 BOSS 波：换曲 + 标记 + 走统一的倒计时流程
+##
+## **必须先把 `_is_boss_wave` 置真再调 `_request_wave`**：
+## 那个函数会用「不是 BOSS 波」来判断要不要清掉 BOSS 曲
+func _request_boss_wave() -> void:
+	var wave := load(BOSS_WAVE_PATH) as EnemyWaveConfig
+	if wave == null:
+		push_warning("航行：缺少 BOSS 波配置 %s" % BOSS_WAVE_PATH)
+		return
+
+	_is_boss_wave = true
+	AudioManager.set_bgm_override(BOSS_BGM)
+	_request_wave(wave)
+
+
+## 倒计时推进。减到 0 才真的 `start_wave`
+func _tick_countdown() -> void:
+	if _countdown_frames <= 0:
+		return
+
+	_countdown_frames -= 1
+	var seconds_left := int(ceil(float(_countdown_frames) / float(Engine.physics_ticks_per_second)))
+	if seconds_left != _countdown_shown:
+		_countdown_shown = seconds_left
+		if seconds_left > 0:
+			_show_countdown(seconds_left)
+		else:
+			_hide_countdown()
+
+	if _countdown_frames <= 0:
+		_start_pending_wave()
+
+
+## 显示倒计时：大号数字 + 一行说明，每换一次数字出一次音
+func _show_countdown(p_seconds: int) -> void:
+	_build_countdown_ui()
+	if _countdown_root == null:
+		return
+
+	_countdown_label.text = str(p_seconds)
+	_countdown_caption.text = "演示靶即将出现" if _in_tutorial \
+		else "第 %d 波敌人来袭" % (current_wave_index + 1)
+	_countdown_root.visible = true
+
+	# 序号越往后越"近"：第一拍最轻，最后一拍最重
+	var index := clampi(WAVE_COUNTDOWN_SECONDS - p_seconds, 0, WAVE_COUNTDOWN_SFX.size() - 1)
+	AudioManager.play_sfx(WAVE_COUNTDOWN_SFX[index], -6.0)
+
+
+func _hide_countdown() -> void:
+	if _countdown_root != null and is_instance_valid(_countdown_root):
+		_countdown_root.visible = false
+
+
+## 倒计时结束：真正开波
+func _start_pending_wave() -> void:
+	_hide_countdown()
+	if _pending_wave == null:
+		return
+	enemy_manager.start_wave(_pending_wave)
+	_pending_wave = null
+
+
+## 搭倒计时 UI。**放在上半屏**：屏幕正中间是玩家的船，挡住会看不见自己在干嘛
+func _build_countdown_ui() -> void:
+	if _countdown_root != null and is_instance_valid(_countdown_root):
+		return
+
+	var ui := get_node_or_null(^"UILayer") as CanvasLayer
+	if ui == null:
+		return
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# 整体上移 180px，避开船体
+	center.offset_top = -180.0
+	center.offset_bottom = -180.0
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(center)
+
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(box)
+
+	_countdown_label = Label.new()
+	_countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_countdown_label.add_theme_font_size_override("font_size", 72)
+	_countdown_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
+	_countdown_label.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.08, 0.95))
+	_countdown_label.add_theme_constant_override("outline_size", 8)
+	_countdown_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_countdown_label)
+
+	_countdown_caption = Label.new()
+	_countdown_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_countdown_caption.add_theme_font_size_override("font_size", 20)
+	_countdown_caption.add_theme_color_override("font_color", Color(0.95, 0.96, 1.0))
+	_countdown_caption.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.08, 0.9))
+	_countdown_caption.add_theme_constant_override("outline_size", 5)
+	_countdown_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(_countdown_caption)
+
+	_countdown_root = center
+	_countdown_root.visible = false
+
+
+## 通关：铺一层胜利画面，等玩家按任意键退出
+##
+## **不暂停整棵树**：背景是不透明的，战场在后面继续跑也看不见；
+## 暂停反而要额外给本节点开 PROCESS_MODE_ALWAYS 才收得到按键，
+## 而那样 `_physics_process` 也会跟着跑，还得再加一道 `_is_victory` 判断——
+## 现在这道判断在 `_physics_process` 开头已经有了
+func _show_victory() -> void:
+	if _is_victory:
+		return
+	_is_victory = true
+
+	player_ship.is_movement_enabled = false
+	player_ship.velocity = Vector2.ZERO
+	set_all_cores_firing(false)
+
+	_build_victory_ui()
+
+
+func _build_victory_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "VictoryLayer"
+	layer.layer = VICTORY_LAYER
+	add_child(layer)
+
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.04, 0.05, 0.08, 0.92)
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(backdrop)
+
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 18)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(box)
+
+	var title := Label.new()
+	title.text = "VICTORY"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 72)
+	title.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
+	title.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.08, 0.95))
+	title.add_theme_constant_override("outline_size", 8)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "你击败了奈亚拉托提普"
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 22)
+	subtitle.add_theme_color_override("font_color", Color(0.9, 0.92, 1.0))
+	subtitle.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.08, 0.9))
+	subtitle.add_theme_constant_override("outline_size", 5)
+	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(subtitle)
+
+	var hint := Label.new()
+	hint.text = "按任意键退出游戏"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_color_override("font_color", Color(0.75, 0.78, 0.88))
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(hint)
+
+
+## 胜利后按任意键退出，与死亡画面同一套口径
+func _input(p_event: InputEvent) -> void:
+	if not _is_victory:
+		return
+
+	var key := p_event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+
+	get_viewport().set_input_as_handled()
+	print("[胜利] 玩家确认，退出游戏")
+	get_tree().quit()
+
+
+## 扫 WAVE_CONFIG_DIR，只收 `wave_数字.tres`，按数字升序
+##
+## 命名规则沿用旧 Sandbox 那一套：名字不对的文件**不会被扫到，也不会报错**。
+## 排序要按数字而不是按文件名字符串，否则将来加 `wave_10` 会排在 `wave_2` 前面
+func _load_wave_configs() -> Array[EnemyWaveConfig]:
+	var result: Array[EnemyWaveConfig] = []
+	var dir := DirAccess.open(WAVE_CONFIG_DIR)
+	if dir == null:
+		return result
+
+	dir.list_dir_begin()
+	var file_name := dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir() \
+				and file_name.begins_with("wave_") and file_name.ends_with(".tres"):
+			var config := load(WAVE_CONFIG_DIR.path_join(file_name)) as EnemyWaveConfig
+			if config != null:
+				result.append(config)
+		file_name = dir.get_next()
+	dir.list_dir_end()
+
+	result.sort_custom(func(a: EnemyWaveConfig, b: EnemyWaveConfig) -> bool:
+		return _wave_number_of(a) < _wave_number_of(b))
+	return result
+
+
+## 从 `wave_3.tres` 里取出 3。取不到就返回 0，排在自然顺序的最前面
+func _wave_number_of(p_config: EnemyWaveConfig) -> int:
+	var file_name := p_config.resource_path.get_file().get_basename()
+	return file_name.trim_prefix("wave_").to_int()
 
 
 ## 按固定格子网格摆一圈参照物贴图。空地上开船，没有参照物就感觉不到在动
@@ -270,6 +734,14 @@ func _on_save_pressed() -> void:
 func save_now() -> void:
 	if run_data == null or not is_instance_valid(player_ship):
 		return
+
+	# 已死就别再写回存档。死亡流程已经把档清掉了（这一局作废），
+	# 而这时候玩家还停在 YOU DIED 画面上 —— 顺手点窗口 × 就会走到
+	# `Sandbox._notification` 的「离开前落盘」，把刚清掉的档又写回去，
+	# 表现成「死了但重进游戏船还在」
+	if player_ship.stats != null and not player_ship.stats.is_alive():
+		return
+
 	_save_layout()
 
 	# 核心的世界位置 = 节点原点 + 核心局部位移（按当前朝向旋转）

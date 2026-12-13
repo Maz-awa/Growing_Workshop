@@ -19,6 +19,8 @@ func write(p_data: Dictionary) -> bool:
 		push_warning("SaveManager：无法写入存档，错误码 %d" % FileAccess.get_open_error())
 		return false
 		
+	# 第二个参数是缩进：写出来带换行和层级，方便人工查看/对比，不影响解析
+	# 注意 version 字段由调用方塞进 p_data，本层不代写
 	file.store_string(JSON.stringify(p_data, "\t"))
 	file.close()
 	return true
@@ -31,6 +33,7 @@ func read() -> Dictionary:
 		
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if file == null:
+		# 同上，错误码要立刻取
 		push_warning("SaveManager：无法读取存档，错误码 %d" % FileAccess.get_open_error())
 		return {}
 		

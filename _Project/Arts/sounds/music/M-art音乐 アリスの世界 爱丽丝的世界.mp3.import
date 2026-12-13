@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://cjj2fx4e38h8j"
+path="res://.godot/imported/M-art音乐 アリスの世界 爱丽丝的世界.mp3-2ccfa9da941cb88bd6cf2d070bf6be68.mp3str"
+
+[deps]
+
+source_file="res://_Project/Arts/sounds/music/M-art音乐 アリスの世界 爱丽丝的世界.mp3"
+dest_files=["res://.godot/imported/M-art音乐 アリスの世界 爱丽丝的世界.mp3-2ccfa9da941cb88bd6cf2d070bf6be68.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

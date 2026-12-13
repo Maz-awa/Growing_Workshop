@@ -13,6 +13,8 @@ enum DeathCause {
 	UNKNOWN = -1,
 	## 飞出战斗区域后自行消失
 	LEFT_SCREEN = 0,
+	## 被 BOSS 碾碎（碰到即毁）
+	CRUSHED = 1,
 }
 
 var max_hp: float = 10.0:

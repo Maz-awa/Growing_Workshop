@@ -100,7 +100,7 @@ func _update_idle() -> void:
 	# **调 scene 的对外方法，不能调 go_battle()**：那个方法在双场景方案里
 	# 已经没有对应物（关卡制删掉后没有战斗阶段可切）。
 	# 动态调用不存在的成员返回 null 而不是报错，表现为「按空格没反应」
-	if Input.is_action_just_pressed(&"ui_accept"):
+	if Input.is_action_just_pressed(&"ui_accept") and not _is_tutorial_dialog_open():
 		scene.leave_building()
 		return
 		
@@ -288,7 +288,9 @@ func _create_preview() -> void:
 		return
 		
 	# 预览只用来摆样子：不跑行为、不参与任何碰撞查询
+	# 与背包槽同理，逻辑总闸也要关：它没有所属的船，取不到 BulletManager
 	drag_preview.set_physics_process(false)
+	drag_preview.logic_enabled = false
 	drag_preview.collision_layer = 0
 	drag_preview.collision_mask = 0
 	add_child(drag_preview)
@@ -596,5 +598,15 @@ func _draw() -> void:
 		draw_rect(target, BAD_LINE, false, 1.5)
 		
 		
+## 教程对话框是否开着
+## **动态问协调器**：这份状态属于教程（Sandbox），拼船这边不该自己维护一份
+## 只在对话框开着时挡住「空手 ui_accept 回航行」——否则翻页会顺手把场景退掉
+func _is_tutorial_dialog_open() -> bool:
+	var coordinator: Node = scene.sandbox
+	if coordinator == null or not coordinator.has_method("is_tutorial_dialog_open"):
+		return false
+	return bool(coordinator.is_tutorial_dialog_open())
+
+
 func _manager() -> RaftManager:
 	return scene.player_ship.raft_manager

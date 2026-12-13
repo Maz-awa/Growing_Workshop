@@ -29,6 +29,10 @@ const SCENES := {
 var run_data: RunData
 ## 当前挂在 SceneHost 下的场景
 var active_scene: StageScene
+## 当前场景的 key（`SCENES` 里的那个）。**由 `load_scene()` 唯一写入**：
+## 教程靠它判断「玩家现在在航行还是组装」，比读 `scene_file_path` 稳
+## （实例化出来的场景根不一定带文件路径）
+var active_scene_key: StringName = &""
 ## 从 RAFT_CONFIG_DIR 扫出来的全部模块配置，商店货架用
 var raft_configs: Array[RaftConfig] = []
 
@@ -43,8 +47,24 @@ func _ready() -> void:
 	# 会每帧刷警告，而且推进器表现为「按不动」，与「压根没配」一模一样
 	ThrusterKeyPanel.restore_actions(run_data.thruster_slots)
 
+	# 教程要跑就把 BGM 先锁成教程曲。**必须在载入场景之前**：
+	# 否则 PlayerShip 一建立，血量分档会先放出开局曲（白うさぎ）再被教程曲覆盖，
+	# 听感上是「开场闪了一下另一首」
+	_lock_tutorial_bgm_before_load()
+
 	# 开局进航行。组装不是入口——玩家第一件事应该是看见自己的船在海里
 	load_scene(&"voyage")
+
+	# 教程要在航行场景起来之后再拉：它要靠 active_scene 判断「玩家在哪个场景」
+	_maybe_start_tutorial()
+
+
+## 新档（教程还没看完）就把 BGM 锁成教程曲；老档什么都不做，
+## 让血量分档在 PlayerShip 建立时自己放开局曲
+func _lock_tutorial_bgm_before_load() -> void:
+	if run_data == null or run_data.tutorial_done:
+		return
+	AudioManager.set_bgm_override(TUTORIAL_BGM)
 
 
 ## 关窗口前落盘。**必须同步写完**：这个通知之后进程就退了，任何 await 都来不及
@@ -105,6 +125,7 @@ func load_scene(p_key: StringName) -> StageScene:
 
 	active_scene.setup(run_data, raft_configs, self)
 	scene_host.add_child(active_scene)
+	active_scene_key = p_key
 
 	return active_scene
 
@@ -165,3 +186,575 @@ func _scan_raft_configs(p_dir_path: String) -> void:
 		file_name = dir.get_next()
 
 	dir.list_dir_end()
+
+
+# ---- 新手教程 ----
+#
+# 教程状态放在 Sandbox：它是唯一跨场景存活的节点（切场景只换 SceneHost 的子节点），
+# 而教程本来就要横跨航行与组装两个场景。
+# 进度（讲到第几句）存在 RunData 里，所以退游戏再进也能接着讲。
+
+## 教程对话脚本。**一句一行**，玩家按 Enter 翻页。
+## **不写「爱丽丝：」前缀**：说话人由左侧立绘 + 下面的名字标识
+## `{player}` / `{ship}` 是起名之后才替换的占位符
+const TUTORIAL_LINES: Array[String] = [
+	"贵安，恭喜您，被选为这个故事的主人公。",
+	"我是爱丽丝。首先请告诉我您的名字。",
+	"{player}先生，和{ship}。真是个好名字。是呢，我觉得两个都是很好的名字",
+	"您眼前的模块是您的船的核心，它的四周在自动发射弹药。",
+	"请您点击 ESC，或者右上角的「组装」进入组装界面，完善您的船。",
+	"请你点击「商店」，从弹出的界面中购买一块「小推进器」和一块「普通」模块。",
+	"请您将模块放在核心旁边，确保连接的三角形方向一致。",
+	"请您点击「喷口按键」，点击「增加按键」设置按键。",
+	"之后，请您将推进器拖至任意一个按键。请注意，推进器的推进方向是与它没有三角形的口相对的方向。",
+	"请您点击 ESC，或者右上角的「返回航行」，试一试刚才装备的模块吧。",
+	"「普通」「破甲弹」「重炮」模块都会自动向周围的敌人发射弹药，去击败那两艘飞船吧。",
+	"……也差不多该开幕了呢。请不要气馁地跨越挫折，努力到最后吧。",
+	"那么，我也只能陪您到这里为止了。",
+]
+
+## 关键句的序号（0 基）。**改台词顺序时只改这一组**：
+## 判据与副作用都按名字取，不在正文里散落魔术数字
+const LINE_ASK_NAME: int = 1        # 「首先请告诉我您的名字」→ 亮出输入框
+const LINE_CONFIRM_NAME: int = 2    # 「XX先生，和XX」→ 显示真名、收起输入框
+const LINE_ENTER_BUILD: int = 4     # 「点击 ESC 或组装」
+const LINE_BUY: int = 5             # 「商店买推进器 + 普通」
+const LINE_PLACE: int = 6           # 「放在核心旁边」
+const LINE_BIND_KEY: int = 7        # 「喷口按键、增加按键」
+const LINE_BACK_VOYAGE: int = 9     # 「点击 ESC 回航行」
+const LINE_FIGHT: int = 10          # 「去击败那两艘飞船」→ 放演示靶
+
+## 到第几句才把说话人从「？？？」换成真名：
+## 只有第一句是「不知道谁在说话」，她自报家门那一句起就显示「爱丽丝」
+const TUTORIAL_NAME_REVEAL_LINE: int = LINE_ASK_NAME
+## 从第几句开始显示「按F1跳过新手教程」：
+## 开场 / 自我介绍 / 起名这三句不给跳过提示，那几句本来就不在正题里
+const TUTORIAL_SKIP_HINT_FROM_LINE: int = 3
+## 对话框右下角的操作提示。**固定文案**：它说明的是「怎么翻页」，不随台词变
+const TUTORIAL_HINT_TEXT := "按ENTER继续对话"
+## 对话框左下角的跳过提示。**F1**：Esc 在航行里是「组装」、在组装里是「返回航行」，
+## 空格/回车是翻页，这些都被占了，F1 才是空键
+const TUTORIAL_SKIP_HINT_TEXT := "按F1跳过新手教程"
+## 说话人的立绘。**写死在常量里**：教程是一段固定演出，不需要数据驱动
+const TUTORIAL_PORTRAIT_PATH := "res://_Project/Arts/pictures/Alice.PNG"
+## 立绘的显示边长（正方形框，等比缩放居中，不变形）
+const TUTORIAL_PORTRAIT_SIZE: float = 140.0
+## 立绘下方的角色名：前两句显示「？？？」，报了名字之后换成真名
+const TUTORIAL_SPEAKER_UNKNOWN := "？？？"
+const TUTORIAL_SPEAKER_NAME := "爱丽丝"
+## 玩家没填名字时的兜底称呼
+const TUTORIAL_DEFAULT_PLAYER_NAME := "旅人"
+const TUTORIAL_DEFAULT_SHIP_NAME := "小船"
+
+# ---- 彩蛋：玩家把名字填成「格林」 ----
+#
+## 触发用的名字。**逐字比较**，不做模糊匹配
+const EGG_PLAYER_NAME := "格林"
+## 彩蛋台词。第一句还是爱丽丝在说，第二句身份不明（立绘撤掉、名字变回？？？）
+const EGG_LINES: Array[String] = [
+	"啊啊……格林大人……你回想起来了啊…我是……",
+	"啊咧咧？我应该已经修改了他的记忆了啊。算了，再来一次吧。",
+]
+## 开始界面。彩蛋结束时靠它强制回到标题
+const TITLE_SCENE := "res://_Project/Scenes/main.tscn"
+## 教程专用 BGM。**盖掉按血量分档的那套**：教学途中掉血不该突然切歌
+const TUTORIAL_BGM := "M-art音乐 夢見る人形 梦中的人偶"
+## 「去击败那两艘飞船」那一句的序号：航行场景用它判断该不该刷演示靶
+const TUTORIAL_FIGHT_STEP: int = LINE_FIGHT
+## 对话框的 CanvasLayer 层级：压过场景 UI（10）与商店面板，低于淡入层（100）
+const TUTORIAL_LAYER: int = 60
+
+var _tutorial_active: bool = false
+var _tutorial_panel: PanelContainer
+var _tutorial_label: Label
+## 立绘本身：彩蛋第二句要把它撤掉
+var _tutorial_portrait: TextureRect
+## 立绘下方那行名字（？？？ / 爱丽丝）
+var _tutorial_speaker: Label
+## 左下角「按F1跳过新手教程」，前几句要藏起来
+var _tutorial_skip_hint: Label
+## 起名行（两个输入框 + 确定），只在「请告诉我您的名字」那一句显示
+var _tutorial_naming: HBoxContainer
+var _player_name_edit: LineEdit
+var _ship_name_edit: LineEdit
+## 演示靶是否已经被打光。**由航行场景通知**（on_wave_cleared 里调），
+## 对话讲到「去击败那两艘飞船」之后靠它自动翻页
+var _tutorial_fight_cleared: bool = false
+## 彩蛋进行到第几句。-1 = 没进彩蛋；0 / 1 = 正在播 EGG_LINES 的哪一句
+var _egg_step: int = -1
+
+
+## 新档开局把教程拉起来；已看完教程的档什么都不做
+func _maybe_start_tutorial() -> void:
+	if run_data == null or run_data.tutorial_done:
+		return
+
+	_tutorial_active = true
+	_egg_step = -1
+	# 教程曲在这里不再重复设置：`_lock_tutorial_bgm_before_load()` 已经在
+	# 载入场景之前锁好了，这里再设一次会把同一首从头重播一遍
+	# 存档里的进度可能越界（改过文案），夹一下再显示
+	run_data.tutorial_step = clampi(run_data.tutorial_step, 0, TUTORIAL_LINES.size() - 1)
+	_show_tutorial_line()
+
+
+## 玩家把这一句要求的事做完就自动翻页，不必再按 ENTER。
+## **只有需要动手的几句有判据**：开场、描述、结尾这类只认 ENTER
+func _process(_delta: float) -> void:
+	if not _tutorial_active or run_data == null:
+		return
+	# 彩蛋期间不自动翻页：那两句只认 Enter
+	if _egg_step >= 0:
+		return
+	if _tutorial_panel == null or not _tutorial_panel.visible:
+		return
+	if _tutorial_line_done(run_data.tutorial_step):
+		_advance_tutorial()
+
+
+## 第 p_line 句对应的动作做完没有。序号用上面那组命名常量，不写数字
+func _tutorial_line_done(p_line: int) -> bool:
+	match p_line:
+		LINE_ENTER_BUILD:
+			# 「点击 ESC 或右上角组装」→ 人已经站在组装界面里
+			return _is_in_scene(&"build")
+		LINE_BUY:
+			# 「买一块小推进器和一块普通」→ 手上合计两块（背包 + 船上）
+			return _tutorial_owned_count() >= 2
+		LINE_PLACE:
+			# 「把模块放在核心旁边」→ 场上非核心模块达到两块
+			return _tutorial_placed_count() >= 2
+		LINE_BIND_KEY:
+			# 「点喷口按键、增加按键」→ 键位已经写回存档
+			return not run_data.thruster_keys.is_empty()
+		LINE_BACK_VOYAGE:
+			# 「点 ESC 回航行」→ 人已经在航行界面
+			return _is_in_scene(&"voyage")
+		LINE_FIGHT:
+			# 「去击败那两艘飞船」→ 演示靶清空（航行场景会来通知）
+			return _tutorial_fight_cleared
+	return false
+
+
+## 玩家手上有几块模块（背包 + 船上，不含核心）
+func _tutorial_owned_count() -> int:
+	var total := _tutorial_placed_count()
+	if run_data != null:
+		total += run_data.bag.size()
+	return total
+
+
+## 场上非核心模块数量。**读场景里的实体而不是 `run_data.layout`**：
+## layout 只在存档那一拍刷新，刚摆上去的模块还没写进去，用它判断会慢半拍
+func _tutorial_placed_count() -> int:
+	var ship = _active_player_ship()
+	if ship == null:
+		return 0
+
+	var count := 0
+	for raft in ship.raft_manager.get_rafts():
+		if raft != null and raft.config != null and not raft.config.is_core:
+			count += 1
+	return count
+
+
+## 取当前场景的玩家船。两个场景的船都叫 `PlayerShip` 且带 unique_name_in_owner，
+## 按唯名取即可，不必为此再给 StageScene 加一层接口
+func _active_player_ship():
+	if active_scene == null or not is_instance_valid(active_scene):
+		return null
+	return active_scene.get_node_or_null("%PlayerShip")
+
+
+## 航行场景通知「演示靶打完了」，对话据此自动翻到下一句
+func notify_tutorial_wave_cleared() -> void:
+	_tutorial_fight_cleared = true
+
+
+## 对话翻页：**只认 Enter**，不走 `ui_accept`
+## （那个还包含空格，而空格在组装场景里是「旋转 / 回航行」，会和翻页抢）
+func _input(p_event: InputEvent) -> void:
+	if not _tutorial_active:
+		return
+
+	var key := p_event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+
+	# 彩蛋优先：这时候只认 Enter，连 F1 都吞掉——
+	# 这段是强制演出，跳掉就接不上「清档回标题」的结局了
+	if _egg_step >= 0:
+		if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+			get_viewport().set_input_as_handled()
+			_advance_egg()
+		return
+
+	# 跳过键优先：**F1 才是空键**，Esc/空格/回车都被场景或翻页占了
+	if key.keycode == KEY_F1:
+		get_viewport().set_input_as_handled()
+		_skip_tutorial()
+		return
+
+	# **先过 Enter 再分支**：起名框开着时，字母键必须让给输入框去打字。
+	# 之前把「起名框开着」判在 Enter 之前，结果随便按一个字母都会走到确认，
+	# 名字当场被填成默认值
+	if key.keycode != KEY_ENTER and key.keycode != KEY_KP_ENTER:
+		return
+
+	# 吃掉这次输入：同一帧里别的节点不该再把它当成 ui_accept
+	get_viewport().set_input_as_handled()
+
+	if _tutorial_naming != null and is_instance_valid(_tutorial_naming) \
+			and _tutorial_naming.visible:
+		_confirm_names()
+		return
+
+	_advance_tutorial()
+
+
+## 跳过教程：直接记成「已看完」并收尾。**不回溯已经讲过的内容**，
+## 教程是一次性引导，跳过只是不再显示
+func _skip_tutorial() -> void:
+	print("[教程] 玩家跳过了新手教程")
+	_finish_tutorial()
+
+
+## 翻到下一句；最后一句之后再按一次 Enter 就收尾
+func _advance_tutorial() -> void:
+	run_data.tutorial_step += 1
+	if run_data.tutorial_step >= TUTORIAL_LINES.size():
+		_finish_tutorial()
+		return
+
+	_run_tutorial_side_effect(run_data.tutorial_step)
+	_show_tutorial_line()
+
+
+## 讲到某一句时的副作用。目前只有一处：
+## 讲到「去击败那两艘飞船」才放演示靶，早了会被玩家提前打掉
+func _run_tutorial_side_effect(p_line: int) -> void:
+	if p_line == LINE_FIGHT:
+		_try_begin_fight()
+
+
+## 对话框是否正在显示。**组装场景要靠它让开 Enter**：
+## 那边空手按 ui_accept 会直接回航行，翻页时会误触
+func is_tutorial_dialog_open() -> bool:
+	return _tutorial_active and _tutorial_panel != null and _tutorial_panel.visible
+
+
+## 当前场景是不是 p_key 指向的那个（`SCENES` 里的 key）
+func _is_in_scene(p_key: StringName) -> bool:
+	return active_scene != null and is_instance_valid(active_scene) and active_scene_key == p_key
+
+
+## 让航行场景开始放演示靶。不在航行场景时什么都不会发生，
+## 进场时 `_start_enemies()` 会按 `tutorial_step` 自己补上
+func _try_begin_fight() -> void:
+	if active_scene != null and is_instance_valid(active_scene):
+		active_scene.begin_tutorial_fight()
+
+
+## 显示当前这句。**面板建一次就复用**：教程期间没必要反复 new 节点
+##
+## 四件事一起刷新：正文（含名字替换）、说话人、跳过提示的显隐、起名行的显隐
+func _show_tutorial_line() -> void:
+	_build_tutorial_ui()
+	if _tutorial_panel == null:
+		return
+
+	# **先让面板可见再动焦点**：隐藏的控件 grab_focus() 不生效，
+	# 起名那一句就点不到输入框了
+	_tutorial_panel.visible = true
+
+	var line := clampi(run_data.tutorial_step, 0, TUTORIAL_LINES.size() - 1)
+	var text := TUTORIAL_LINES[line]
+	# 起名之后那句带 {player} / {ship}，显示时替换成玩家填的名字
+	if text.contains("{player}") or text.contains("{ship}"):
+		text = text.format({
+			"player": _resolved_player_name(),
+			"ship": _resolved_ship_name(),
+		})
+	_tutorial_label.text = text
+
+	# 前两句是「谁在说话」的悬念，报了名字之后才换成真名
+	_tutorial_speaker.text = TUTORIAL_SPEAKER_NAME if line >= TUTORIAL_NAME_REVEAL_LINE \
+		else TUTORIAL_SPEAKER_UNKNOWN
+
+	# 跳过提示只从正题开始显示：开场 / 自我介绍 / 起名这三句不给
+	_tutorial_skip_hint.visible = line >= TUTORIAL_SKIP_HINT_FROM_LINE
+	# 正常台词一律带立绘（彩蛋第二句才撤掉它，而那条路径不会回到这里）
+	_tutorial_portrait.visible = true
+
+	# 讲「请告诉我您的名字」时才亮出输入框，其余时候收起来
+	var is_asking := line == LINE_ASK_NAME
+	_tutorial_naming.visible = is_asking
+	if is_asking:
+		_player_name_edit.text = run_data.player_name
+		_ship_name_edit.text = run_data.ship_name
+		_player_name_edit.grab_focus()
+
+
+## 起名确认：存进 RunData（要跨场景、跨重启），然后翻到「名字」那一句
+func _confirm_names() -> void:
+	if run_data == null:
+		return
+
+	var player_input := _player_name_edit.text.strip_edges()
+	var ship_input := _ship_name_edit.text.strip_edges()
+	# 空着就用兜底称呼：结果那句总得有个名字可念
+	run_data.player_name = player_input if not player_input.is_empty() \
+		else TUTORIAL_DEFAULT_PLAYER_NAME
+	run_data.ship_name = ship_input if not ship_input.is_empty() \
+		else TUTORIAL_DEFAULT_SHIP_NAME
+	SaveManager.write(run_data.to_dict())
+
+	_tutorial_naming.visible = false
+
+	# 彩蛋：名字填「格林」就不走正常台词，改播特殊对话。
+	# **立刻掐掉 BGM**：这段是「世界出了岔子」的演出，背景音乐留着会稀释气氛，
+	# 而且最后要回到标题，标题本来就不该有音乐
+	if run_data.player_name == EGG_PLAYER_NAME:
+		AudioManager.stop_bgm()
+		_show_egg_line(0)
+		return
+
+	_advance_tutorial()
+
+
+## 播彩蛋的某一句。第一句还是爱丽丝在说；第二句立绘撤掉、名字变回「？？？」
+func _show_egg_line(p_index: int) -> void:
+	_build_tutorial_ui()
+	if _tutorial_panel == null:
+		return
+
+	_egg_step = p_index
+	_tutorial_panel.visible = true
+	_tutorial_label.text = EGG_LINES[p_index]
+
+	var is_alice := p_index == 0
+	_tutorial_portrait.visible = is_alice
+	_tutorial_speaker.text = TUTORIAL_SPEAKER_NAME if is_alice else TUTORIAL_SPEAKER_UNKNOWN
+	# 强制演出不给跳过提示，也不留起名框
+	_tutorial_skip_hint.visible = false
+	_tutorial_naming.visible = false
+
+
+## 彩蛋推进：第一句 → 第二句；第二句 → 清档并强制回到开始界面
+func _advance_egg() -> void:
+	if _egg_step == 0:
+		_show_egg_line(1)
+		return
+
+	_egg_step = -1
+	_tutorial_active = false
+	# 本局作废：清档后回标题，等于让玩家从头再来一遍（正是那句台词的意思）
+	SaveManager.clear()
+	print("[教程] 格林线：清空存档并回到开始界面")
+
+	# 回标题前把教程 BGM 收掉：标题界面不放音乐
+	AudioManager.set_bgm_override("")
+	AudioManager.stop_bgm()
+
+	get_tree().change_scene_to_file(TITLE_SCENE)
+
+
+## 显示用的玩家名：没填过就退到兜底称呼
+func _resolved_player_name() -> String:
+	if run_data != null and not run_data.player_name.is_empty():
+		return run_data.player_name
+	return TUTORIAL_DEFAULT_PLAYER_NAME
+
+
+## 显示用的飞船名：同上
+func _resolved_ship_name() -> String:
+	if run_data != null and not run_data.ship_name.is_empty():
+		return run_data.ship_name
+	return TUTORIAL_DEFAULT_SHIP_NAME
+
+
+## 教程结束：收起对话框、解除临时曲目、把标记落盘
+func _finish_tutorial() -> void:
+	_tutorial_active = false
+
+	if run_data != null and not run_data.tutorial_done:
+		run_data.tutorial_done = true
+		SaveManager.write(run_data.to_dict())
+
+	if _tutorial_panel != null and is_instance_valid(_tutorial_panel):
+		_tutorial_panel.visible = false
+
+	# 解除教程曲，回到「按血量分档」那套
+	AudioManager.clear_bgm_override()
+
+	# 在航行里就把正常波次接上：不然玩家得再切一次场景才会开始刷怪
+	if _is_in_scene(&"voyage"):
+		active_scene.begin_normal_waves()
+
+
+## 搭对话框：左下角一块半透明面板
+## **布局**：左边一列是立绘（图 + 图下的角色名），右边一列放全部文字。
+## 两列在同一个 HBox 里，**文字天然在立绘右侧，不会压到图上**
+## **用代码搭而不是新建 .tscn**：与商店 / 按键面板同一套做法
+func _build_tutorial_ui() -> void:
+	if _tutorial_panel != null and is_instance_valid(_tutorial_panel):
+		return
+
+	var layer := CanvasLayer.new()
+	layer.name = "TutorialLayer"
+	layer.layer = TUTORIAL_LAYER
+	add_child(layer)
+
+	var panel := PanelContainer.new()
+	panel.name = "TutorialPanel"
+	# **左下角定宽，不铺满底部**：组装场景的右侧栏从 583px 起，
+	# 底部通栏会把背包槽压住，而教程正要说“从背包拖模块”
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	panel.offset_left = 20.0
+	# 右边界 570：给侧栏的 583 再让 13px，避免贴边
+	panel.offset_right = 570.0
+	# 高度要装得下「立绘 + 名字」这一列；起名行出现时还要再挤一点，留足余量
+	panel.offset_top = -252.0
+	panel.offset_bottom = -24.0
+	# **不吃鼠标**：对话框只负责显示，挡住下面的按钮就本末倒置了
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", _make_tutorial_style())
+	layer.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	# ⚠️ **容器也要设 IGNORE**：Control 的默认 mouse_filter 是 STOP，
+	# 只给 Label 设是不够的——Margin/VBox/HBox 会把整块对话框区域的
+	# 点击与滚轮全部吃掉，下面的商店就点不动了
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(margin)
+
+	# 横向两列：左立绘、右文字
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(row)
+
+	# ---- 左列：立绘 + 图下的角色名 ----
+	var portrait_box := VBoxContainer.new()
+	portrait_box.add_theme_constant_override("separation", 4)
+	portrait_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(portrait_box)
+
+	# 立绘要能单独撤掉（彩蛋第二句），所以留引用
+	_tutorial_portrait = TextureRect.new()
+	_tutorial_portrait.texture = _load_texture(TUTORIAL_PORTRAIT_PATH)
+	_tutorial_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	# 等比塞进正方框再居中：换一张比例不同的立绘也不会被拉扁
+	_tutorial_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_tutorial_portrait.custom_minimum_size = Vector2(TUTORIAL_PORTRAIT_SIZE, TUTORIAL_PORTRAIT_SIZE)
+	_tutorial_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_box.add_child(_tutorial_portrait)
+
+	# 名字随台词变（？？？ → 爱丽丝），所以要留引用
+	_tutorial_speaker = Label.new()
+	_tutorial_speaker.text = TUTORIAL_SPEAKER_UNKNOWN
+	_tutorial_speaker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tutorial_speaker.add_theme_font_size_override("font_size", 16)
+	_tutorial_speaker.add_theme_color_override("font_color", Color(0.92, 0.86, 1.0, 1.0))
+	_tutorial_speaker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_box.add_child(_tutorial_speaker)
+
+	# ---- 右列：正文 + 底部两个提示 ----
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(column)
+
+	_tutorial_label = Label.new()
+	_tutorial_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tutorial_label.add_theme_font_size_override("font_size", 18)
+	_tutorial_label.add_theme_color_override("font_color", Color(0.96, 0.96, 1.0))
+	_tutorial_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 撑满可用高度，把下面那行提示压到面板底部
+	_tutorial_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_tutorial_label)
+
+	# 起名行：两个输入框 + 确定。**默认隐藏**，讲到「请告诉我您的名字」才亮。
+	# 放在正文和底部提示之间，所以它出现时正文会往上让一点，不会盖住字
+	_tutorial_naming = HBoxContainer.new()
+	_tutorial_naming.add_theme_constant_override("separation", 8)
+	_tutorial_naming.visible = false
+	column.add_child(_tutorial_naming)
+
+	_player_name_edit = LineEdit.new()
+	_player_name_edit.placeholder_text = "你的名字"
+	_player_name_edit.max_length = 12
+	_player_name_edit.custom_minimum_size = Vector2(120.0, 30.0)
+	_tutorial_naming.add_child(_player_name_edit)
+
+	_ship_name_edit = LineEdit.new()
+	_ship_name_edit.placeholder_text = "飞船的名字"
+	_ship_name_edit.max_length = 12
+	_ship_name_edit.custom_minimum_size = Vector2(140.0, 30.0)
+	_tutorial_naming.add_child(_ship_name_edit)
+
+	var confirm := Button.new()
+	confirm.text = "确定"
+	confirm.custom_minimum_size = Vector2(64.0, 30.0)
+	confirm.pressed.connect(_confirm_names)
+	_tutorial_naming.add_child(confirm)
+
+	# 底部一行操作提示：左边跳过、右边翻页
+	# **字号小一档**：它们是操作说明，不该和台词抢注意力
+	var footer := HBoxContainer.new()
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(footer)
+
+	# 跳过提示要按台词显隐，留引用
+	_tutorial_skip_hint = Label.new()
+	_tutorial_skip_hint.text = TUTORIAL_SKIP_HINT_TEXT
+	_tutorial_skip_hint.add_theme_font_size_override("font_size", 13)
+	_tutorial_skip_hint.add_theme_color_override("font_color", Color(0.78, 0.7, 0.9, 1.0))
+	_tutorial_skip_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_child(_tutorial_skip_hint)
+
+	var hint := Label.new()
+	hint.text = TUTORIAL_HINT_TEXT
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# 撑满剩余宽度，把「继续」推到最右
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.72, 0.74, 0.82, 1.0))
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_child(hint)
+
+	_tutorial_panel = panel
+	_tutorial_panel.visible = false
+
+
+## 读一张贴图，**导入缺失时直接读文件兜底**
+##
+## 场景：`Alice.PNG` 是大写扩展名、又刚丢进工程，编辑器可能一直没生成 `.import`，
+## 此时 `load()` 拿到的是空。编辑器 / F5 运行时 `res://` 指向真实目录，直读能出图；
+## 导出包里 PNG 会被烘成 `.ctex`，走的是上面那条 `load()`
+func _load_texture(p_path: String) -> Texture2D:
+	# **先 exists 再 load**：直接 load 一个没导入的路径会往控制台抛错误，
+	# 而「还没导入」是允许的状态，不该因此刷红字
+	if ResourceLoader.exists(p_path):
+		var texture := load(p_path) as Texture2D
+		if texture != null:
+			return texture
+
+	var image := Image.load_from_file(p_path)
+	if image == null or image.is_empty():
+		return null
+	return ImageTexture.create_from_image(image)
+
+
+func _make_tutorial_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.08, 0.11, 0.92)
+	style.border_color = Color(0.85, 0.7, 1.0, 0.55)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	return style

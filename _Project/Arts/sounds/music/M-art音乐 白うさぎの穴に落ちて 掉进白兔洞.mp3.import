@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dvquamwq4fsm1"
+path="res://.godot/imported/M-art音乐 白うさぎの穴に落ちて 掉进白兔洞.mp3-2f5bb2371c3345bc7c56fd83f1c2c469.mp3str"
+
+[deps]
+
+source_file="res://_Project/Arts/sounds/music/M-art音乐 白うさぎの穴に落ちて 掉进白兔洞.mp3"
+dest_files=["res://.godot/imported/M-art音乐 白うさぎの穴に落ちて 掉进白兔洞.mp3-2f5bb2371c3345bc7c56fd83f1c2c469.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -419,7 +419,12 @@ func _rebuild_slots() -> void:
 		var raft := instantiate_prefab(config)
 		if raft != null:
 			# 背包里的模块只显示，不跑行为、不参与任何碰撞查询
+			# **两道闸都要关**：`set_physics_process` 挡的是帧回调，
+			# `logic_enabled` 挡的是模块逻辑本身。只关前者时，任何绕开来的一拍
+			# 都会走到 `_send()` → `_get_bullet_manager()`，而预览实例没有船、
+			# 也就没有 BulletManager，表现是一串「Node not found: %BulletManager」
 			raft.set_physics_process(false)
+			raft.logic_enabled = false
 			raft.collision_layer = 0
 			raft.collision_mask = 0
 			raft.z_index = 0

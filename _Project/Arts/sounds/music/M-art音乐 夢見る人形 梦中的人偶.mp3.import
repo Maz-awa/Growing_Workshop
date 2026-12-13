@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://chjxge5lta5xv"
+path="res://.godot/imported/M-art音乐 夢見る人形 梦中的人偶.mp3-10edaefb829514d2f953f216cc4c7451.mp3str"
+
+[deps]
+
+source_file="res://_Project/Arts/sounds/music/M-art音乐 夢見る人形 梦中的人偶.mp3"
+dest_files=["res://.godot/imported/M-art音乐 夢見る人形 梦中的人偶.mp3-10edaefb829514d2f953f216cc4c7451.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

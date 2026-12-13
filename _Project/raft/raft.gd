@@ -173,6 +173,10 @@ const MAX_INBOX: int = 3
 ## 所以限流不会让被动模块积压，只是把同一帧的爆发摊开
 const PASSIVE_INTERVAL: float = 0.1
 
+## 敌人的分组名，EnemyShip 在 `_on_ready` 里加的就是它
+## 场上有没有敌人全靠这个组判断：没有敌人就不发射真实子弹（见 `_launch_cooled`）
+const ENEMY_GROUP: StringName = &"entity_enemy"
+
 ## 世界方向出口 -> RaftLink，进入战斗时由 RaftManager.build_links() 建好
 var outputs: Dictionary = {}
 ## 哪些输入面段已经接上上游，key = Vector2i(世界方向, 面段)
@@ -229,6 +233,8 @@ var _fire_interval_frames: int = 1
 @onready var _center_sprite: Sprite2D = $Center
 
 
+## 建实例：按 cell 定位到矩形中心 → 算节拍 → 建表现与行为 → 按尺寸换命中面
+## **根节点 modulate 保持白色**：Area2D 的调制会向下乘给 Body/Center，颜色由各自管
 func _ready() -> void:
 	if config == null:
 		config = DEFAULT_CONFIG
@@ -257,6 +263,9 @@ func _ready() -> void:
 	super()
 	
 	
+## 每帧顺序固定，不能调换：
+## 喷口动画（纯表现，过闸之前）→ 逻辑总闸 → 行为/表现 → 出队 → 入队 → 节拍 → 冷却 → 子类钩子
+## **喷口动画故意放在总闸之前**：组装期整块停逻辑，但那正是玩家要看喷口朝向的时候
 func _physics_process(delta: float) -> void:
 	# 喷口动画**故意放在总闸之前**：它是纯表现，不属于「模块运行」。
 	# 放闸后就只有航行期才动，而组装期正是玩家要看清喷口朝哪边的时候
@@ -280,19 +289,14 @@ func _physics_process(delta: float) -> void:
 	# 发射冷却在这里递减，而不是在发射入口里靠时间戳算：
 	# 工程约定时间一律用整数帧，帧计数天然与物理帧同步，不会因掉帧漂移
 	# 按档位（方向+面段）分别计，所以每个出口各自倒计时，互不抢占
-	#
-	# 🔒 **当前恒为空字典，整段空转**：唯一写入点在 `_launch_cooled()` 的
-	# `_fire_left[p_slot] = _fire_interval_frames`，而那段已被整段注释
-	# （全体模块禁止发射）。保留它是为**恢复发射时一行都不用改**，
-	# 不要当成「冷却在生效」的依据——现在没有任何地方会往里写
+	# 唯一的写入点是 `_launch_cooled()` 的 `_fire_left[p_slot] = _fire_interval_frames`
 	_tick_fire_cooldowns()
 
 	_on_physics_update(delta)
 
 
-## 发射冷却倒计时。**恢复发射之前它恒为空转**，见上方调用点的说明。
-## 单独成函数而不是留在 `_physics_process` 里内联：那段主流程已经够长，
-## 而这一段的生命周期只到「恢复发射」为止，摘掉时只删一个调用
+## 发射冷却倒计时。按档位（世界方向+面段 / NONE）各自递减，互不抢占
+## 单独成函数而不是留在 `_physics_process` 里内联：那段主流程已经够长
 func _tick_fire_cooldowns() -> void:
 	for slot in _fire_left:
 		var left: int = _fire_left[slot]
@@ -674,7 +678,7 @@ func _tick_outbox() -> void:
 		_flush_output(entry)
 		
 		
-## 一条出队的数据：连接还在就交给下游，否则从这一格射出去
+## 一条出队的数据：武器类模块先朝最近敌人打一份，再决定「送下游」还是「从这一格射出」
 ## 链内传递不受发射节拍管——它走的是逻辑节拍，这里按帧准时交付；
 ## 只有真正射出船体那一关才由 launch_from() / launch_at() 限流
 func _flush_output(entry: Dictionary) -> void:
@@ -686,12 +690,30 @@ func _flush_output(entry: Dictionary) -> void:
 	if data == null:
 		return
 		
+	# 武器类模块（`RaftConfig.can_fire`）朝最近敌人打一份，
+	# 与「这条出口有没有接下游」无关 —— 接了链条的既送下游、也自己开火。
+	# **非武器模块连敌人表都不查**：一条链上大多数是纯中继，
+	# 每颗弹都扫一遍分组纯属浪费。
+	#
+	# 走 launch_at（冷却档位 NONE），所以一块模块的「朝敌开火」共用一份
+	# fire_interval：5 格宽的边有 5 个出口时也只打一发，不会一帧糊出 5 发
+	var enemy: Node2D = null
+	if config != null and config.can_fire:
+		enemy = _nearest_enemy()
+		if enemy != null:
+			launch_at(data, (enemy.global_position - global_position).angle())
+
 	# 连接可能因为下游被拆而失效，此时退回发射，数据不丢
 	if link != null and link.deliver(data, Direction.opposite(out_dir)):
 		return
 		
-	# 被发射节拍拦下时就地作废，不排队等：压着等会把「本该现在出去的弹」
-	# 推到后面，一旦积压，出手时机就与装载量脱钩了
+	# 死口：有敌人时上面已经朝目标打过一发，这里不再沿出口方向多打一次
+	if enemy != null:
+		return
+
+	# 没有敌人时退回沿出口方向发射。⚠️ 这一发会被 `_launch_cooled()` 的
+	# 两道门拦下（不是武器 / 场上没有敌人）—— 留着是给那两道门被放宽时的兜底，
+	# 不是死分支：删了它就等于把「端口方向发射」这套语义一起丢了
 	launch_from(data, out_dir, seg)
 	
 	
@@ -700,16 +722,12 @@ func _flush_output(entry: Dictionary) -> void:
 ## 冷却按面段分别计：5×5 模块有 20 个出口，共用一个冷却
 ## 等于只有第一个口能出弹，那不是限速，是只留一个口
 func launch_from(data: BulletData, world_out_dir: int, p_seg: int) -> bool:
-	# ===== 未完善战斗逻辑，暂不使用 =====
-	# 在入口就短路，省掉下面那次 get_segment_world_pos 的坐标换算
-	return false
-	# ==================================
-	# return _launch_cooled(
-	# 	data,
-	# 	Direction.dir_to_angle(world_out_dir),
-	# 	Vector2i(world_out_dir, p_seg),
-	# 	get_segment_world_pos(world_out_dir, p_seg),
-	# )
+	return _launch_cooled(
+		data,
+		Direction.dir_to_angle(world_out_dir),
+		Vector2i(world_out_dir, p_seg),
+		get_segment_world_pos(world_out_dir, p_seg),
+	)
 
 
 ## 按任意角度发射，用于「朝目标打」这类不走出入口的特例（重炮）
@@ -717,58 +735,86 @@ func launch_from(data: BulletData, world_out_dir: int, p_seg: int) -> bool:
 ## 没有出口面段可依，出生点只能取模块中心
 ## 返回这一发是否真的打出去了，炮台据此决定要不要消耗攒的发数
 func launch_at(data: BulletData, p_angle: float) -> bool:
-	# ===== 未完善战斗逻辑，暂不使用 =====
-	return false
-	# ==================================
-	# return _launch_cooled(data, p_angle, Direction.NONE, global_position)
+	return _launch_cooled(data, p_angle, Direction.NONE, global_position)
 	
 	
-## 发射的真正实现：先过发射节拍，再交给 BulletManager
-## 把冷却检查收在一处，两个入口都走它，
+## 发射的真正实现：先过「是不是武器」「场上有没有敌人」「冷却到没到」三道门，
+## 再交给 BulletManager。三道门都收在这一处，两个入口都走它，
 ## 否则各写一份判断，迟早有一边漏掉
 ## p_slot 是冷却档位：面段发射传 (方向, 面段)，launch_at 传 NONE
 ## p_position 是世界坐标，由调用方按自己的语义给出（端口位置 / 模块中心）
 ##
-## 🔒 **未完善战斗逻辑，暂不使用**：整个发射出口在此被关掉。
-## 这是**切断「真正射出船体」这一关的唯一一处**——`_send()` / `_flush_output()` /
-## `link.deliver()` 那条逻辑链路保持完整，弹药照常在船体内流通、
-## 照常进转化模块结算金币，只是不再变成飞出船体的真实子弹。
-##
-## 为什么关在这里而不是关在 `_flush_output()`：
-## 那里还要区分「有下游就送、没下游才发射」，一旦在那一层拦，
-## 很容易顺手把送给下游的也停掉（金币链路就断了，且不报错）。
-## 这里两个入口（`launch_from` / `launch_at`）都已经收口，堵一处等于全禁。
+## **没有敌人就在这一关拦下**（见 `_has_enemy()`）。拦在这里而不是
+## `_flush_output()`：那里还要区分「有下游就送、没下游才发射」，
+## 在那一层拦很容易顺手把送给下游的也停掉，金币链路就断了且不报错。
+## 两个入口（`launch_from` / `launch_at`）都已收口到本函数，堵一处等于全禁。
 func _launch_cooled(data: BulletData, p_angle: float, p_slot: Variant, p_position: Vector2) -> bool:
-	# ===== 未完善战斗逻辑，暂不使用 —— 全体模块禁止发射真实子弹 =====
-	# 下面整段发射实现在此被停用，**恢复时把注释去掉即可**，其余代码一行都不用动。
-	# 注意：不能写成「先 return false 再留活代码」——那会触发不可达代码警告
-	# if data == null:
-	# 	return false
-	#
-	# # 这个档位还在冷却就拒绝发射。拒绝时**不消耗**任何状态，
-	# # 累积型模块（炮台）下一帧会自己再试，弹药不会因被拦下而消失
-	# if int(_fire_left.get(p_slot, 0)) > 0:
-	# 	return false
-	#
-	# var bullet_manager := _get_bullet_manager()
-	# if bullet_manager == null:
-	# 	push_error("木筏 %s 找不到 BulletManager，无法发射" % name)
-	# 	return false
-	#
-	# # 真的打出去了才进入冷却。找不到 BulletManager 不算一次发射，
-	# # 否则配置一错就会静默地少打，还查不出原因
-	# _fire_left[p_slot] = _fire_interval_frames
-	#
-	# AudioManager.play_sfx(&"xjimix2", -26.0)
-	#
-	# bullet_manager.request_launch(
-	# 	data.duplicate(true) as BulletData,
-	# 	p_angle,
-	# 	p_position,
-	# )
-	# return true
-	# ==============================================================
-	return false
+	if data == null:
+		return false
+
+	# 只有武器类模块能射出真实子弹（见 RaftConfig.can_fire）。
+	# **拦在这个收口处**：核心虽然没有枪，它照样会造弹、弹药照样在链内流动，
+	# 只是永远走不到这里；以后新增发射路径也自动受这条约束
+	if config == null or not config.can_fire:
+		return false
+
+	# 场上没有敌人就不发射。**放在冷却判断之前**：被敌人缺席拦下不算一次发射，
+	# 敌人一出现就该立刻能打，而不是先白等一个 fire_interval
+	if not _has_enemy():
+		return false
+
+	# 这个档位还在冷却就拒绝发射。拒绝时**不消耗**任何状态，
+	# 累积型模块（炮台）下一帧会自己再试，弹药不会因被拦下而消失
+	if int(_fire_left.get(p_slot, 0)) > 0:
+		return false
+
+	var bullet_manager := _get_bullet_manager()
+	if bullet_manager == null:
+		# 预览实例（背包槽 / 拖拽预览）没有所属的船，本来就没有 BulletManager，
+		# 这是正常情况、不该报错；真船上的模块取不到才是接线或配置错了
+		if _find_ship() != null:
+			push_error("木筏 %s 找不到 BulletManager，无法发射" % name)
+		return false
+
+	# 真的打出去了才进入冷却。找不到 BulletManager 不算一次发射，
+	# 否则配置一错就会静默地少打，还查不出原因
+	_fire_left[p_slot] = _fire_interval_frames
+
+	AudioManager.play_sfx(&"xjimix2", -26.0)
+
+	bullet_manager.request_launch(
+		data.duplicate(true) as BulletData,
+		p_angle,
+		p_position,
+	)
+	return true
+
+
+## 场上最近的敌人（`entity_enemy` 分组），没有就返回空
+## 取「最近」而不是「随便一只」：多块模块各朝不同目标打，火力会散成一圈
+## 每次发射才查一次组表，不在热路径上：发射本身按 fire_interval 限流，
+## 频率远低于物理帧，没必要为它另做一份缓存去同步「敌人何时出现 / 消失」
+func _nearest_enemy() -> Node2D:
+	var tree := get_tree()
+	if tree == null:
+		return null
+
+	var nearest: Node2D = null
+	var nearest_distance := INF
+	for node in tree.get_nodes_in_group(ENEMY_GROUP):
+		var enemy := node as Node2D
+		if enemy == null or not is_instance_valid(enemy):
+			continue
+		var distance := global_position.distance_squared_to(enemy.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = enemy
+	return nearest
+
+
+## 场上有没有敌人。敌人的唯一登记处是 `entity_enemy` 分组（EnemyShip._on_ready）
+func _has_enemy() -> bool:
+	return _nearest_enemy() != null
 	
 	
 ## 面段位置的**世界坐标**版，给发射用
@@ -1139,7 +1185,20 @@ func _current_state() -> RaftState:
 	
 	
 ## 懒加载子弹管理器，避免在 _ready 阶段依赖节点顺序
+##
+## ⚠️ **不要用 `%BulletManager` 直接取**：unique name 是相对 **owner 场景**解析的，
+## 而背包槽 / 拖拽预览里的实例挂在 `UILayer` 下、owner 为空、根本不在船的场景树里。
+## `%` 查不到不是返回 null 而是抛一条引擎 ERROR（每帧一条，调试器瞬间刷满，
+## 开了「错误即中断」就直接把游戏打断）。
+## 所以这里先沿父链找所属的船，再在船下按节点名取；没有船就返回空，
+## 由调用方决定「没有管理器时该怎么办」
 func _get_bullet_manager() -> BulletManager:
-	if _bullet_manager == null:
-		_bullet_manager = %BulletManager as BulletManager
+	if _bullet_manager != null and is_instance_valid(_bullet_manager):
+		return _bullet_manager
+
+	var ship := _find_ship()
+	if ship == null:
+		return null
+
+	_bullet_manager = ship.get_node_or_null("BulletManager") as BulletManager
 	return _bullet_manager

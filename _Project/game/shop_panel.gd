@@ -31,6 +31,14 @@ var on_changed: Callable
 
 var _grid: GridContainer
 var _gold_label: Label
+## 商品区的滚动容器。翻页靠它：滚轮、右侧滚动条，**以及按住面板空白处上下拖**
+var _scroll: ScrollContainer
+## 面板框在本地坐标里的矩形：用来区分「点在框外 = 关闭」和「点在框内 = 拖拽滚动」
+var _frame_rect: Rect2 = Rect2()
+## 拖拽滚动的状态
+var _dragging: bool = false
+var _drag_origin: Vector2 = Vector2.ZERO
+var _drag_scroll_start: int = 0
 
 
 func _ready() -> void:
@@ -44,6 +52,7 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	_dragging = false
 	if on_changed.is_valid():
 		on_changed.call()
 
@@ -76,18 +85,24 @@ func _build_ui() -> void:
 	frame.custom_minimum_size = frame_size
 	frame.size = frame_size
 	frame.position = (viewport - frame_size) * 0.5
+	# **PASS 而不是 STOP**：框内空白处的点击要能冒泡到本节点，
+	# 用来做「按住拖动商品列表」；按钮自己仍是 STOP，优先吃掉自己的点击
+	frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	frame.add_theme_stylebox_override("panel", _make_frame_style())
 	add_child(frame)
+	_frame_rect = Rect2(frame.position, frame_size)
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 18)
 	margin.add_theme_constant_override("margin_right", 18)
 	margin.add_theme_constant_override("margin_top", 14)
 	margin.add_theme_constant_override("margin_bottom", 14)
+	margin.mouse_filter = Control.MOUSE_FILTER_PASS
 	frame.add_child(margin)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
+	column.mouse_filter = Control.MOUSE_FILTER_PASS
 	margin.add_child(column)
 
 	# ---- 标题行 ----
@@ -118,13 +133,19 @@ func _build_ui() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	# PASS：滚轮它自己处理，鼠标拖动则冒泡上去交给本节点做整面拖拽
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	column.add_child(scroll)
+	_scroll = scroll
 
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override("h_separation", int(SLOT_GAP))
 	_grid.add_theme_constant_override("v_separation", int(SLOT_GAP))
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# 空白（按钮之间的缝）也不吃点击，拖拽才有地方下手
+	_grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll.add_child(_grid)
 
 
@@ -205,10 +226,30 @@ func _buy(p_config: RaftConfig) -> void:
 		on_changed.call()
 
 
-## 点击遮罩外部关闭。只有暗罩区域收得到（框里由框自己 stop）
+## 面板级输入：**框外点一下 = 关闭**，**框内按住拖动 = 上下滚商品列表**
+##
+## 为什么要手搓拖拽：`ScrollContainer` 只认滚轮和滚动条，鼠标按住拖动它不认。
+## 而教程对话框压在商品区左下角时，滚轮够不着、滚动条又细，
+## 让玩家「抓着一处空白往上拖」是最直接的解法
 func _gui_input(p_event: InputEvent) -> void:
 	if p_event is InputEventMouseButton:
 		var mb := p_event as InputEventMouseButton
-		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			close()
-			accept_event()
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			if _frame_rect.has_point(mb.position):
+				# 框内：记下起点，拖动时按位移反推滚动位置
+				_dragging = true
+				_drag_origin = mb.position
+				_drag_scroll_start = _scroll.scroll_vertical if _scroll != null else 0
+			else:
+				close()
+		else:
+			_dragging = false
+		accept_event()
+	elif p_event is InputEventMouseMotion and _dragging:
+		if _scroll != null:
+			# 往上拖 = 内容往上走 = scroll_vertical 变大
+			var delta_y := (p_event as InputEventMouseMotion).position.y - _drag_origin.y
+			_scroll.scroll_vertical = int(_drag_scroll_start - delta_y)
+		accept_event()

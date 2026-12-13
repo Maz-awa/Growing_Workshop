@@ -16,10 +16,12 @@ func get_instance(p_scene: PackedScene) -> Node:
 	
 	if pool.is_empty():
 		var fresh := p_scene.instantiate()
+		# 新建的也打上来源标记，否则归还时认不出来、会直接被 queue_free
 		fresh.set_meta(POOL_SCENE_META, p_scene)
 		return fresh
 		
 	var node: Node = pool.pop_back()
+	# 从池取出时重新打标记，防御外部清过 meta 的情况
 	node.set_meta(POOL_SCENE_META, p_scene)
 	return node
 	
@@ -32,12 +34,14 @@ func return_instance(p_node: Node) -> void:
 		p_node.queue_free()
 		return
 		
+	# 必须脱离场景树：池里存的是游离节点，留着父节点会继续吃 _process 和信号
 	var parent := p_node.get_parent()
 	if parent != null:
 		parent.remove_child(p_node)
 		
 	var pool: Array = _pools.get(scene, [])
 	pool.append(p_node)
+	# key 首次出现时 get 返回的是临时空数组，必须写回；已存在时是引用、写回无害
 	_pools[scene] = pool
 	
 	
@@ -45,6 +49,7 @@ func return_instance(p_node: Node) -> void:
 func clear() -> void:
 	for scene in _pools:
 		for node in _pools[scene]:
+			# 使用方可能在别处提前释放了，池里会留失效引用，先校验再 free
 			if is_instance_valid(node):
 				node.queue_free()
 				

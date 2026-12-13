@@ -15,6 +15,25 @@ var move_bounds: Rect2 = Rect2(-151.0, -476.0, 643.0, 552.0)
 ## 是否允许移动，拼船阶段由阶段状态机关闭
 var is_movement_enabled: bool = true
 
+## ---- 死亡画面 ----
+## 图片素材的唯一来源。**只写路径不写尺寸**：拉伸方式由 TextureRect 按比例算，
+## 换图不用改代码
+const DEATH_IMAGE_PATH := "res://_Project/Arts/pictures/YOU DIED.png"
+## 死亡遮罩的 CanvasLayer 层级：要压过 UILayer(10)，也要压过商店/按键面板的 z_index 100
+const DEATH_LAYER: int = 128
+## 图占视口宽度的比例。素材只有 161×39，铺满全宽等于放大 7 倍、糊成一团；
+## 0.55 是「一眼能读、又不糊」的折中，换图后觉得大小不合适只改这一个数
+const DEATH_IMAGE_WIDTH_RATIO: float = 0.55
+## 死亡画面下方那行提示。**写死在常量里**：它是操作说明，不是可配置内容
+const DEATH_HINT_TEXT := "按任意键退出游戏"
+## 提示的字号，以及它与图片底边的间距
+const DEATH_HINT_FONT_SIZE: int = 24
+const DEATH_HINT_GAP: float = 24.0
+
+## 是否正处于「死亡画面等待任意键」的状态
+## **不要再加别的判据**（比如 hp <= 0）：这个标志就是那句「现在等按键」
+var _is_death_waiting: bool = false
+
 ## 线速度，像素/秒。**玩家船唯一的位移来源**（方案 23.3 P1）
 ## P5b 之后键盘直接改 global_position 的那一段已删，位移只有这一条通道：
 ## 推进器推力 → velocity → _integrate_velocity() 积分
@@ -79,6 +98,10 @@ const ANGULAR_EPSILON: float = 0.01
 func _on_ready() -> void:
 	# 供需要找玩家船的东西（比如能量盾木筏）使用
 	add_to_group(&"entity_player")
+
+	# 血量分档换曲：把 stats 交给 AudioManager 盯住。
+	# **只读不改**：它只听 hp_changed 决定放哪首，不碰任何数值
+	AudioManager.watch_health(stats)
 	
 	if raft_manager == null or bullet_manager == null:
 		push_error("PlayerShip 缺少 RaftManager 或 BulletManager")
@@ -346,14 +369,128 @@ func _integrate_rotation(delta: float, p_is_thrusting: bool = false) -> void:
 	rotation += angular_velocity * delta
 
 
-## 死亡：本局结束
+## 死亡：本局结束。**不再直接退出**，先出 YOU DIED 画面，等玩家按任意键
+##
+## **整棵场景树暂停**：死后不该出现「船还在漂、敌人还在开炮、按 Esc 还能进组装」。
+## 暂停用 `SceneTree.paused`，本节点设成 `PROCESS_MODE_ALWAYS` 才收得到按键
+## （暂停只停 process 回调，不停渲染，所以画面照常显示）
 func _on_death(_death_cause) -> void:
 	print("哎你怎么似了")
 	AudioManager.play_sfx(&"lives", -20.0)
-	# 玩家死亡 = 这一局结束：清空存档并退出
-	# 清档必须在 queue_free 之前做，这里还是活节点，不依赖任何场景状态
+	# 死了还放着 BGM 会盖住这句死亡音效，也会随血量门阀切成战斗曲
+	AudioManager.stop_bgm()
+
+	# 本局结束：清档放在这里。等玩家按键期间被强杀进程，也不会留下
+	# 「已经死了但存档还在」的局面
 	SaveManager.clear()
-	print("[失败] 存档已清空，退出游戏")
+
+	# 死后模块还在开炮、推进器还在烧燃料，既怪又费性能：总闸一次关掉
+	for raft in raft_manager.get_rafts():
+		raft.logic_enabled = false
+
+	is_movement_enabled = false
+	velocity = Vector2.ZERO
+	angular_velocity = 0.0
+
+	_show_death_screen()
+
+	# **先置标志再暂停**：顺序反了的话，pause 到本节点这一个 tick 之间
+	# 可能漏掉一次按键（虽然概率极低，但没必要留这种缝隙）
+	_is_death_waiting = true
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().paused = true
+
+
+## 搭死亡画面：图片直接盖在战场上，图下面一行退出提示
+##
+## **不铺黑底**（用户裁定）：死亡瞬间要看得见自己的船停在那儿，
+## 只把图与提示叠上去，不遮世界、不切场景
+## **用代码搭而不是新建 .tscn**：一个 TextureRect 加一个 Label，
+## 为它单开一个场景文件不值得（商店与按键面板也是代码搭的）
+func _show_death_screen() -> void:
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+
+	var layer := CanvasLayer.new()
+	layer.layer = DEATH_LAYER
+	scene.add_child(layer)
+
+	var texture := load(DEATH_IMAGE_PATH) as Texture2D
+	if texture == null:
+		# **素材还没被编辑器导入时 load() 会拿到空**（新加进工程的图就是这样）。
+		# 直接从文件读一次兜底：编辑器 / F5 运行时 res:// 指向真实工程目录，这条路能出图；
+		# 导出包里 PNG 会被烘成 .ctex，走的是上面那条 load()，这里不会命中
+		var image := Image.load_from_file(DEATH_IMAGE_PATH)
+		if image != null and not image.is_empty():
+			texture = ImageTexture.create_from_image(image)
+
+	var view := get_viewport().get_visible_rect().size
+	# 提示行的上边界由图片底边推出；图缺失时退化成屏幕中线，
+	# 至少还能告诉玩家怎么退出
+	var hint_top := view.y * 0.5
+
+	if texture != null:
+		var picture := TextureRect.new()
+		picture.texture = texture
+		# 宽高由素材比例算出来再居中放，**不用全屏锚点**：
+		# 让 TextureRect 自动铺满会把 4:1 的横条放大过头，红字边缘糊成一片
+		var width := view.x * DEATH_IMAGE_WIDTH_RATIO
+		var height := width * float(texture.get_height()) / float(texture.get_width())
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		# 宽高已经按原比例算好了，用 STRETCH_SCALE 直接铺满这块矩形即可，
+		# 再走 KEEP_ASPECT 反而会二次拟合、留出莫名其妙的边
+		picture.stretch_mode = TextureRect.STRETCH_SCALE
+		picture.size = Vector2(width, height)
+		picture.position = (view - picture.size) * 0.5
+		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		layer.add_child(picture)
+		hint_top = picture.position.y + picture.size.y
+	else:
+		# 两条路都失败时只剩提示行：告警，但不阻断退出
+		push_warning("死亡画面缺少图片：%s" % DEATH_IMAGE_PATH)
+
+	var hint := Label.new()
+	hint.text = DEATH_HINT_TEXT
+	hint.position = Vector2(0.0, hint_top + DEATH_HINT_GAP)
+	hint.size = Vector2(view.x, DEATH_HINT_FONT_SIZE * 1.6)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	hint.add_theme_font_size_override("font_size", DEATH_HINT_FONT_SIZE)
+	hint.add_theme_color_override("font_color", Color.WHITE)
+	# **必须有描边**：不铺黑底了，字是直接压在战场上的，
+	# 亮背景（海面、参照物贴图）上纯白字会糊得看不清
+	hint.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	hint.add_theme_constant_override("outline_size", 6)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(hint)
+
+
+## 死亡后按任意键退出
+##
+## **在 `_input` 里处理，不轮询 `is_anything_pressed()`**：轮询会把
+## 「死亡那一刻正按着的推进器键」也算成新按键，画面还没看清就退了。
+## 这里只认「新按下」且过滤长按重复（echo）
+func _input(p_event: InputEvent) -> void:
+	if not _is_death_waiting:
+		return
+
+	var key := p_event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+
+	_quit_after_death()
+
+
+## 玩家确认后真正退出。**先解除暂停**：退出流程里别的节点可能还会跑一帧，
+## 让它们看到的是「正常运行」而不是「停着」
+func _quit_after_death() -> void:
+	if not _is_death_waiting:
+		return
+
+	_is_death_waiting = false
+	get_tree().paused = false
+	print("[失败] 玩家确认，退出游戏")
 	get_tree().quit()
 	
 	

@@ -103,6 +103,19 @@ func get_camera() -> Camera2D:
 	return null
 
 
+## 教程讲到「去击败那两艘飞船」时由 Sandbox 调用；只有航行场景会真的刷演示靶
+## 基类不做事：组装场景里没有战斗
+func begin_tutorial_fight() -> void:
+	pass
+
+
+## 教程结束、正常波次接管。只有航行场景有波次可刷
+## **必须提供**：读完最后一句的那一刻玩家就在航行里，
+## 不主动接上就得等他下次切场景，中间会一直空场
+func begin_normal_waves() -> void:
+	pass
+
+
 ## 视口在世界坐标下的尺寸，已考虑指定缩放
 ## 视口尺寸取 project.godot 的配置值，headless 下 get_viewport_rect() 不可靠
 func get_viewport_size_for(p_zoom: float) -> Vector2:

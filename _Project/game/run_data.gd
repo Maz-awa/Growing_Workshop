@@ -14,8 +14,12 @@ extends Resource
 ##     不记的话开出去两千米再退出，下次进来回到出生点
 ## v7：位置锚点从「几何中心」改为**核心位置**（core_position），并加入朝向
 ##     （ship_rotation）。几何中心随布局漂移，读档会整条船跳一格
+## v8：加入新手教程标记（tutorial_done）。老档缺这个字段时按「已看完」处理
+## v9：加入新手教程进度（tutorial_step）
+## v10：教程从「按条件推进」改成「按对话推进」，旧进度号对不上，读档时归零
+## v11：加入玩家与飞船的名字（教程里让玩家自己起）
 ## 旧版存档没有背包概念，升级后按新档重开，起始候选由 Sandbox 发
-const CURRENT_VERSION: int = 7
+const CURRENT_VERSION: int = 11
 
 @export var version: int = CURRENT_VERSION
 ## 玩家放在船上的木筏，不含核心木筏（核心永远由 PlayerShip 的初始布局生成）
@@ -55,6 +59,22 @@ const CURRENT_VERSION: int = 7
 ## 木筏自己的 `raft_rot` 是格子朝向（`Direction` 的 4 档位），
 ## 与这里的连续角是两回事，前者已经在 `layout` 里逐块存了，不要混
 @export var ship_rotation: float = 0.0
+
+## 新手教程是否已经走完。**新档为 false**，教程波清完置 true 并落盘
+##
+## 存进档而不是只放内存：航行 ↔ 组装来回切时场景会重建，
+## 只放内存的话每次回航行都会把教程演示波重刷一遍
+@export var tutorial_done: bool = false
+
+## 教程对话进行到第几句（0 基）。**台词表在 Sandbox.TUTORIAL_LINES**，
+## 这里只存进度：VoyageScene 需要它判断「该不该刷教程演示波」——
+## 只有讲到「开打」那一步才放靶子，否则玩家刚装上武器就把靶子打没了
+@export var tutorial_step: int = 0
+
+## 玩家给**自己**起的名字（教程里填）。空串 = 还没起过，显示时用默认称呼
+@export var player_name: String = ""
+## 玩家给**飞船**起的名字。同上
+@export var ship_name: String = ""
 
 
 ## 当前难度倍率。**关卡制已删除 → 恒为 1.0**
@@ -147,6 +167,13 @@ func to_dict() -> Dictionary:
 		# 世界位置与朝向。**每次都必须写**：省掉的话新档存下的位置下次读不回来
 		"core_position": [core_position.x, core_position.y],
 		"ship_rotation": ship_rotation,
+		# 教程标记。**必须落盘**：否则重开游戏又得再教一遍
+		"tutorial_done": tutorial_done,
+		# 教程进度。场景来回切时靠它接着往下走
+		"tutorial_step": tutorial_step,
+		# 玩家起的名字。**空串也照写**：读回来时「空」就是还没起过
+		"player_name": player_name,
+		"ship_name": ship_name,
 	}
 
 
@@ -238,6 +265,18 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 		data.ship_rotation = float(raw_rot)
 	else:
 		data.ship_rotation = 0.0
+
+	# 教程标记（v8）。**缺字段的老档按「已经看完」处理**：
+	# 那些玩家的船早就拼好了，再拉去做一遍教程是打扰，而不是帮忙
+	data.tutorial_done = bool(p_dict.get("tutorial_done", true))
+	# 教程进度（v9 起）。**v10 换成了按对话推进，旧进度号与新文案对不上**：
+	# 低于 v10 的档一律从头开始，反正对话本来就是从第一句讲的
+	var save_version := int(p_dict.get("version", 0))
+	data.tutorial_step = int(p_dict.get("tutorial_step", 0)) if save_version >= 10 else 0
+
+	# 玩家与飞船的名字（v11）。缺字段就是空串，显示时由教程那边退到默认称呼
+	data.player_name = String(p_dict.get("player_name", ""))
+	data.ship_name = String(p_dict.get("ship_name", ""))
 
 	return data
 
