@@ -57,6 +57,21 @@ var _target_ok: bool = false
 var _prev_left_down: bool = false
 var _prev_right_down: bool = false
 
+# ---- 拉电线模式 ----
+
+## 拉线模式：左键从发电机格 / 已有电线格拖动布线，右键擦除
+## 与持物（is_holding）互斥：切进来时手里有模块会先退回背包
+var wire_mode: bool = false
+var _wire_dragging: bool = false
+## 本次拖动已经铺过的格子（可回走，不重复放；也标记了哪些线是这次新增的）
+var _wire_added: Dictionary = {}
+## 本次拖动上一次到达的格（贪心布线的起点）
+var _wire_prev_cell: Vector2i = Vector2i.ZERO
+## 拉线模式下目标格是否可落线（空地在或已有电线即可，模块格不可）
+var _wire_target_ok: bool = false
+const WIRE_OK_FILL := Color(1.0, 0.85, 0.3, 0.18)
+const WIRE_OK_LINE := Color(1.0, 0.85, 0.3, 1.0)
+
 ## 父节点是 BuildScene。这里刻意不写类型：
 ## BuildScene 会引用 BuildInteraction，两边都写 class_name 会形成循环类型依赖
 ## 动态访问的都是稳定的对外方法（candidates / bag_rots / is_in_bag_area 等）
@@ -67,13 +82,113 @@ func _physics_process(_delta: float) -> void:
 	if not _active:
 		return
 		
-	if is_holding:
+	if wire_mode:
+		_update_wire_mode()
+	elif is_holding:
 		_update_holding()
 	else:
 		_update_idle()
 		
 	_prev_left_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	_prev_right_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+
+
+## 拉线模式开关（由 BuildScene 的按钮 / W 键调用）
+func set_wire_mode(p_on: bool) -> void:
+	if wire_mode == p_on:
+		return
+	wire_mode = p_on
+	_wire_dragging = false
+	_wire_added.clear()
+	if wire_mode and is_holding:
+		# 拉线时手里不能攥着模块：直接退回背包
+		_return_to_bag()
+		_release_hold()
+	_prev_left_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	_prev_right_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	queue_redraw()
+
+
+func is_wire_mode() -> bool:
+	return wire_mode
+
+
+## 拉线模式每帧：左键起笔 + 拖动贪心布线，右键擦线
+func _update_wire_mode() -> void:
+	_target_cell = scene.world_to_cell(scene.get_global_mouse_position())
+	_wire_target_ok = _wire_can_place(_target_cell) or _manager().has_wire(_target_cell)
+	var left_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var right_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	
+	if left_down and not _prev_left_down:
+		_begin_wire_drag()
+	elif left_down and _wire_dragging:
+		_wire_grow_to(_target_cell)
+	if not left_down and _wire_dragging:
+		_wire_dragging = false
+		_wire_added.clear()
+	if right_down:
+		# 右键点/拖擦线：一格一格擦，按住可以连续擦
+		_manager().remove_wire(_target_cell)
+	queue_redraw()
+
+
+## 左键起笔：只能从「发电机格」或「已有电线格」出发，保证线是接在发电机上的
+func _begin_wire_drag() -> void:
+	var cell := _target_cell
+	var start_ok := _manager().has_wire(cell)
+	if not start_ok:
+		var r: Raft = _manager().get_raft(cell)
+		start_ok = r != null and r.config != null and r.config.is_generator
+	if not start_ok:
+		return
+	_wire_dragging = true
+	_wire_added.clear()
+	_wire_prev_cell = cell
+
+
+## 这一格能不能铺线：不能在模块上；已经存在的旧线也不允许被拖拽覆盖（避免误改原有线路）
+func _wire_can_place(p_cell: Vector2i) -> bool:
+	if _manager().grid.has(p_cell):
+		return false
+	if _manager().has_wire(p_cell) and not _wire_added.has(p_cell):
+		return false
+	return true
+
+
+## 从 _wire_prev_cell 向目标格贪心布线：
+## 优先走距离大的轴，被模块/旧线挡住就试另一轴，两轴都走不了就停（不能穿物）
+## 一次最多走 MAX_WIRE_STEPS 步，防止鼠标甩太远一次铺几百格
+func _wire_grow_to(p_target: Vector2i) -> void:
+	var manager := _manager()
+	var guard := 0
+	while _wire_prev_cell != p_target and guard < 128:
+		guard += 1
+		var cur := _wire_prev_cell
+		var dx := p_target.x - cur.x
+		var dy := p_target.y - cur.y
+		var candidates: Array[Vector2i] = []
+		if absi(dx) >= absi(dy):
+			if dx != 0:
+				candidates.append(cur + Vector2i(signi(dx), 0))
+			if dy != 0:
+				candidates.append(cur + Vector2i(0, signi(dy)))
+		else:
+			if dy != 0:
+				candidates.append(cur + Vector2i(0, signi(dy)))
+			if dx != 0:
+				candidates.append(cur + Vector2i(signi(dx), 0))
+		var moved := false
+		for n in candidates:
+			if _wire_can_place(n):
+				if not manager.has_wire(n):
+					manager.add_wire(n)
+				_wire_added[n] = true
+				_wire_prev_cell = n
+				moved = true
+				break
+		if not moved:
+			break
 		
 		
 ## 由 BuildScene 在恢复布局、算好相机之后调用
@@ -91,6 +206,8 @@ func set_active(p_active: bool) -> void:
 	if not p_active:
 		_prev_left_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		_prev_right_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		_wire_dragging = false
+		_wire_added.clear()
 	
 	
 # ---- 未持物：选候选、旋转、拿起、右键拆除 ----
@@ -356,6 +473,9 @@ func _can_attach(p_cell: Vector2i, p_config: RaftConfig, p_rot: int) -> bool:
 			return false
 	if not _manager().is_area_free(cells):
 		return false
+	# 电线占着的格不能放模块：线只能铺在空地上，模块只能放在空地上
+	if _manager().has_wire_in(cells):
+		return false
 		
 	# ② 物理连接：四连通区域里含核心即可
 	var connected := _is_physically_connected(cells)
@@ -546,6 +666,10 @@ func cleanup_orphans() -> void:
 func _remove_at(p_cell: Vector2i) -> void:
 	var raft: Raft = _manager().get_raft(p_cell)
 	if raft == null or not is_instance_valid(raft):
+		# 没有模块时，右键点电线 = 擦掉这一格线（拉线模式外也能擦）
+		if _manager().has_wire(p_cell):
+			_manager().remove_wire(p_cell)
+			AudioManager.play_sfx(&"oh_yeah", -12.0)
 		return
 	if raft.config != null and raft.config.is_core:
 		return
@@ -572,6 +696,9 @@ func _send_back(p_raft: Raft) -> void:
 # ---- 绘制 ----
 
 func _draw() -> void:
+	if wire_mode:
+		_draw_wire_target()
+		return
 	if not is_holding:
 		return
 		
@@ -598,6 +725,20 @@ func _draw() -> void:
 		draw_rect(target, BAD_LINE, false, 1.5)
 		
 		
+## 拉线模式下的目标格高亮：可落线黄框、不可落红框；正在拖动时把起点到当前格之间的
+## 走向用一小段虚线提示（实际落线以真实铺下的格子为准）
+func _draw_wire_target() -> void:
+	var center := Vector2(_target_cell) * Raft.CELL_SIZE
+	var half := Raft.CELL_SIZE * 0.5
+	var target := Rect2(center - Vector2(half, half), Vector2(Raft.CELL_SIZE, Raft.CELL_SIZE))
+	if _wire_target_ok:
+		draw_rect(target, WIRE_OK_FILL)
+		draw_rect(target, WIRE_OK_LINE, false, 1.5)
+	else:
+		draw_rect(target, BAD_FILL)
+		draw_rect(target, BAD_LINE, false, 1.5)
+
+
 ## 教程对话框是否开着
 ## **动态问协调器**：这份状态属于教程（Sandbox），拼船这边不该自己维护一份
 ## 只在对话框开着时挡住「空手 ui_accept 回航行」——否则翻页会顺手把场景退掉

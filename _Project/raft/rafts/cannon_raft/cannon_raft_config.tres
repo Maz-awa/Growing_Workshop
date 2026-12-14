@@ -14,4 +14,5 @@ display_name = "重炮"
 can_fire = true
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+power_draw = 4.0
 price = 30

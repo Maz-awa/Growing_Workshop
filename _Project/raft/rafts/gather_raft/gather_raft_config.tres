@@ -14,4 +14,5 @@ run_interval = 2.0
 auto_tick = true
 generates_ammo = true
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+power_draw = 2.0
 price = 25

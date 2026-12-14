@@ -13,4 +13,5 @@ ports = {
 display_name = "小型护盾"
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+power_draw = 2.0
 price = 15

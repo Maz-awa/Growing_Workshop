@@ -203,8 +203,9 @@ const TUTORIAL_LINES: Array[String] = [
 	"{player}先生，和{ship}。真是个好名字。是呢，我觉得两个都是很好的名字",
 	"您眼前的模块是您的船的核心，它的四周在自动发射弹药。",
 	"请您点击 ESC，或者右上角的「组装」进入组装界面，完善您的船。",
-	"请你点击「商店」，从弹出的界面中购买一块「小推进器」和一块「普通」模块。",
+	"请你点击「商店」，从弹出的界面中购买一块「小推进器」、一块「普通」模块和一块「发电机」。",
 	"请您将模块放在核心旁边，确保连接的三角形方向一致。",
+	"但它们还没有通电。请点击「拉电线」（或按 W），从发电机拖出电线，连到每一个模块上。",
 	"请您点击「喷口按键」，点击「增加按键」设置按键。",
 	"之后，请您将推进器拖至任意一个按键。请注意，推进器的推进方向是与它没有三角形的口相对的方向。",
 	"请您点击 ESC，或者右上角的「返回航行」，试一试刚才装备的模块吧。",
@@ -218,11 +219,12 @@ const TUTORIAL_LINES: Array[String] = [
 const LINE_ASK_NAME: int = 1        # 「首先请告诉我您的名字」→ 亮出输入框
 const LINE_CONFIRM_NAME: int = 2    # 「XX先生，和XX」→ 显示真名、收起输入框
 const LINE_ENTER_BUILD: int = 4     # 「点击 ESC 或组装」
-const LINE_BUY: int = 5             # 「商店买推进器 + 普通」
+const LINE_BUY: int = 5             # 「商店买推进器 + 普通 + 发电机」
 const LINE_PLACE: int = 6           # 「放在核心旁边」
-const LINE_BIND_KEY: int = 7        # 「喷口按键、增加按键」
-const LINE_BACK_VOYAGE: int = 9     # 「点击 ESC 回航行」
-const LINE_FIGHT: int = 10          # 「去击败那两艘飞船」→ 放演示靶
+const LINE_WIRE: int = 7            # 「拉电线」→ 拉好电线、全部模块通电
+const LINE_BIND_KEY: int = 8        # 「喷口按键、增加按键」
+const LINE_BACK_VOYAGE: int = 10    # 「点击 ESC 回航行」
+const LINE_FIGHT: int = 11          # 「去击败那两艘飞船」→ 放演示靶
 
 ## 到第几句才把说话人从「？？？」换成真名：
 ## 只有第一句是「不知道谁在说话」，她自报家门那一句起就显示「爱丽丝」
@@ -319,11 +321,14 @@ func _tutorial_line_done(p_line: int) -> bool:
 			# 「点击 ESC 或右上角组装」→ 人已经站在组装界面里
 			return _is_in_scene(&"build")
 		LINE_BUY:
-			# 「买一块小推进器和一块普通」→ 手上合计两块（背包 + 船上）
-			return _tutorial_owned_count() >= 2
+			# 「买小推进器 + 普通 + 发电机」→ 手上合计三块（背包 + 船上）
+			return _tutorial_owned_count() >= 3
 		LINE_PLACE:
-			# 「把模块放在核心旁边」→ 场上非核心模块达到两块
-			return _tutorial_placed_count() >= 2
+			# 「把模块放在核心旁边」→ 场上非核心模块（含发电机）达到三块
+			return _tutorial_placed_count() >= 3
+		LINE_WIRE:
+			# 「拉电线连到每一个模块」→ 场上的耗电模块全部通电
+			return _tutorial_all_powered()
 		LINE_BIND_KEY:
 			# 「点喷口按键、增加按键」→ 键位已经写回存档
 			return not run_data.thruster_keys.is_empty()
@@ -356,6 +361,25 @@ func _tutorial_placed_count() -> int:
 		if raft != null and raft.config != null and not raft.config.is_core:
 			count += 1
 	return count
+
+
+## 教程「拉电线」那句的判据：场上已有耗电模块，且它们全部通电
+## 发电机与核心不耗电、不算在内；一个耗电模块都没有时也不满足
+func _tutorial_all_powered() -> bool:
+	var ship = _active_player_ship()
+	if ship == null:
+		return false
+
+	var consumers := 0
+	for raft in ship.raft_manager.get_rafts():
+		if raft == null or raft.config == null:
+			continue
+		if raft.config.is_core or raft.config.is_generator:
+			continue
+		consumers += 1
+		if not raft.powered:
+			return false
+	return consumers > 0
 
 
 ## 取当前场景的玩家船。两个场景的船都叫 `PlayerShip` 且带 unique_name_in_owner，

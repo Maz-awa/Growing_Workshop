@@ -48,6 +48,12 @@ func absorb(p_data: BulletData) -> void:
 ## 每物理帧更新推力占比。**只在 is_alive 时被调**（State.physics_update 那道闸），
 ## 而 is_alive 由 on_enter() 置位、_create_behavior() 已调过，这里不用再管
 func _physics_update(delta: float) -> void:
+	# 断电同样立刻断推力：没通电的推进器既不能烧能量也不能出力。
+	# 放在这里而不是只靠 Raft 的总闸：总闸停跑后 _thrust_ratio 会停在旧值，
+	# 表现是「没电了喷口还在喷火、推力还在」
+	if raft != null and not raft.operates():
+		_thrust_ratio = 0.0
+		return
 	# 松键立刻断推力，不等任何节拍。推进器没有「产出一拍」这个概念
 	if not is_key_pressed() or energy <= 0.0:
 		_thrust_ratio = 0.0
@@ -62,7 +68,10 @@ func _physics_update(delta: float) -> void:
 
 
 ## 本帧是否真的在出力。语义是「现在这一帧」，不是「这一拍还剩多少秒」
+## 断电时直接算没出力：Raft 的总闸可能已经停跑，_thrust_ratio 还没来得及归零
 func is_burning() -> bool:
+	if raft != null and not raft.operates():
+		return false
 	return _thrust_ratio > 0.0
 
 
