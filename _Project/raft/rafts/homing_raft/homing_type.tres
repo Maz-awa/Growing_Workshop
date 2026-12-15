@@ -7,7 +7,7 @@
 script = ExtResource("2_juc3w")
 behavior_script = ExtResource("1_juc3w")
 modulate = Color(1, 1, 0, 1)
-speed_ratio = 0.5
+speed_ratio = 0.4
 trail_life = 0.55
 trail_width = 3.2
 trail_strength = 0.95

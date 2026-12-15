@@ -35,6 +35,10 @@ const MIN_VALUE: float = 0.5
 ## 只影响「分成几份」，不影响总伤害：发射时总量固定为 energy × 1.5，
 ## 分成 n 份就是每份 energy × 1.5 / n。所以堆弹丸数不会让总伤害翻倍
 @export var pellet_count: int = 1
+## 固定单颗弹丸能量，0 表示不启用（沿用上面的均分规则）
+## >0 时：弹数 = floor(输入端总能量 / 这里的值)，每颗能量固定为该值，
+## 余量向下取整丢弃；由霰弹模块填写
+@export var pellet_energy: float = 0.0
 
 ## 溅射半径（世界像素），0 表示没有溅射
 ## > 0 时命中后会以命中点为中心画一个扩张渐淡的爆炸圈（Bullet._explode），

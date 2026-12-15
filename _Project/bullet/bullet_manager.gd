@@ -190,6 +190,11 @@ func _launch_now(p_data: BulletData, p_angle: float, p_position: Vector2) -> voi
 	# 这样堆「弹丸数量 +1」的模块只会让弹幕变密，不会让总伤害失控
 	var total_energy := p_data.energy * SCATTER_DAMAGE_BONUS
 	var total_armor := p_data.armor_break * SCATTER_DAMAGE_BONUS
+	# 固定单颗能量模式（霰弹）：按输入端总能量分装，弹数向下取整，
+	# 每颗能量固定为 pellet_energy，余量丢弃
+	if p_data.pellet_energy > 0.0:
+		count = maxi(int(floor(p_data.energy / p_data.pellet_energy)), 1)
+		total_energy = p_data.pellet_energy * float(count)
 	
 	if count <= 1:
 		_spawn_one(p_data.duplicate(true) as BulletData, p_angle, p_position, parent, total_energy, total_armor)
@@ -215,6 +220,7 @@ func _spawn_one(p_data: BulletData, p_angle: float, p_position: Vector2,
 	p_data.armor_break = maxf(p_armor_break, BulletData.MIN_VALUE)
 	# 数据已经在这里切分完毕，落到子弹身上不该再被切一次
 	p_data.pellet_count = 1
+	p_data.pellet_energy = 0.0
 	
 	var bullet := BULLET_SCENE.instantiate() as Bullet
 	bullet.setup(p_data, p_angle, p_position)

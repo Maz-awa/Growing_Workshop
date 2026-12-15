@@ -94,6 +94,9 @@ extends Resource
 ## 经过这块木筏时给弹药加的弹丸数量，可负
 ## 发射时按这个数散射，并同步把伤害按比例切分（见 BulletManager.SCATTER_DAMAGE_BONUS）
 @export var pellet_count_delta: int = 0
+## 固定单颗弹丸能量，0 表示不启用
+## >0 时：弹数 = floor(输入端总能量 / 这个值)，每颗威力固定为该值，余量丢弃（霰弹用）
+@export var pellet_energy: float = 0.0
 ## 经过这块木筏时给弹药加的弹射次数，可负
 ## 弹射发生在命中之后，命中墙或敌船时按法线反射（见 Bullet._handle_ricochet）
 @export var ricochet_delta: int = 0

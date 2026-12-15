@@ -618,6 +618,8 @@ func _apply_bullet_config(data: BulletData) -> void:
 	data.move_speed *= config.speed_ratio
 	# 弹丸数量至少留 1：减到 0 或负数会让发射端无从下手
 	data.pellet_count = maxi(data.pellet_count + config.pellet_count_delta, 1)
+	if config.pellet_energy > 0.0:
+		data.pellet_energy = config.pellet_energy
 	# 弹射次数同样兜住下界：负数会让 Bullet 把它当成「还能弹很久」
 	data.ricochet_left = maxi(data.ricochet_left + config.ricochet_delta, 0)
 	
