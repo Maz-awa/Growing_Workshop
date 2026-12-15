@@ -25,7 +25,8 @@ const THROTTLE_FRAMES: Dictionary = {
 ## 放在同一个根下也不会被误收成音效 key
 const BGM_DIR := "res://_Project/Arts/sounds/music"
 ## 开局播放的曲目（**去扩展名的文件名**，与音效 key 同一套约定）
-const BGM_START := "M-art音乐 白うさぎの穴に落ちて 掉进白兔洞"
+## 第 5 棒更换：整首换成玩家桌面上的 Synthwave Battle Mixed New（wav 放同目录）
+const BGM_START := "Synthwave Battle Mixed New"
 ## 依次尝试的扩展名。写成列表是为了「换 ogg 不用改代码」
 const BGM_EXTENSIONS: Array[String] = [".mp3", ".ogg", ".wav"]
 ## 背景音乐默认音量。**比音效压低一档**：音乐全程存在，
@@ -34,13 +35,14 @@ const BGM_VOLUME_DB: float = -10.0
 
 ## 血量分段 → 曲目。**从低到高排**，取第一个 `ratio <= max_ratio` 的项；
 ## 最后一项的 1.0 是满血兜底，永远命中。
-## 改分段/改曲子只动这张表，不要改下面的判断逻辑
+## 改分段/改曲子只动这张表，不要改下面的判断逻辑。
+## 第 5 棒：整张表统一指向 BGM_START（Synthwave Battle Mixed New），所以掉血不再切歌
 const BGM_HP_TIERS: Array[Dictionary] = [
-	# 濒死（≤30%）：疾走感最强的一档
-	{ "max_ratio": 0.3, "file": "【免费BGM】不思議の国のアリス症候群【战斗・黑暗童话・疾走感】" },
-	# 带伤（≤60%）：战斗曲
-	{ "max_ratio": 0.6, "file": "【免费BGM】光剣とアリス【黑暗童话・战斗曲】" },
-	# 健康：开局曲，平静的日常
+	# 濒死（≤30%）
+	{ "max_ratio": 0.3, "file": BGM_START },
+	# 带伤（≤60%）
+	{ "max_ratio": 0.6, "file": BGM_START },
+	# 健康：满血兜底
 	{ "max_ratio": 1.0, "file": BGM_START },
 ]
 

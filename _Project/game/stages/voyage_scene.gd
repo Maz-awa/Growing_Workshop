@@ -61,7 +61,8 @@ const WAVE_COUNTDOWN_SFX: Array[StringName] = [&"xomax", &"xashix", &"xhayax"]
 const BOSS_WAVE_PATH := "res://_Project/game/stages/waves/boss_wave.tres"
 const BOSS_SCENE_PATH := "res://_Project/ship/enemy_ship/boss/boss_ship.tscn"
 ## BOSS 战 BGM。**用 override**：这段时间不该按玩家血量分档换歌
-const BOSS_BGM := "M-art 音乐 裏切りアリス 背叛的爱丽丝"
+## 第 5 棒更换：和全局 BGM 统一成 Synthwave Battle Mixed New
+const BOSS_BGM := "Synthwave Battle Mixed New"
 ## 胜利画面的 CanvasLayer 层级：压过场景 UI 与对话框，低于死亡画面
 const VICTORY_LAYER: int = 120
 

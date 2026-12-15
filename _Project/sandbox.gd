@@ -258,7 +258,8 @@ const EGG_LINES: Array[String] = [
 ## 开始界面。彩蛋结束时靠它强制回到标题
 const TITLE_SCENE := "res://_Project/Scenes/main.tscn"
 ## 教程专用 BGM。**盖掉按血量分档的那套**：教学途中掉血不该突然切歌
-const TUTORIAL_BGM := "M-art音乐 夢見る人形 梦中的人偶"
+## 第 5 棒更换：和全局 BGM 统一成 Synthwave Battle Mixed New
+const TUTORIAL_BGM := "Synthwave Battle Mixed New"
 ## 「去击败那两艘飞船」那一句的序号：航行场景用它判断该不该刷演示靶
 const TUTORIAL_FIGHT_STEP: int = LINE_FIGHT
 ## 对话框的 CanvasLayer 层级：压过场景 UI（10）与商店面板，低于淡入层（100）
