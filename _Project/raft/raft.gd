@@ -226,7 +226,7 @@ var _nozzle_time: float = 0.0
 var is_orphan: bool = false
 
 var _bullet_manager: BulletManager
-## 帧调度队列：{ data, link, out_dir, frames_left }，到 0 就交付或发射
+## 帧调度队列：{ data, link, out_dir, frames_left }，到 0 就交给下游
 var _outbox: Array[Dictionary] = []
 ## 到下一次自动产出还剩的帧数
 var _tick_left: int = 0
@@ -240,11 +240,10 @@ var _passive_left: int = 0
 ## 被动输出间隔的帧长，按 PASSIVE_INTERVAL 换算
 var _passive_interval_frames: int = 1
 
-## 到下一次允许发射还剩的帧数，**按出口面段分别计**
-## 核心四方向都能出弹、5×5 模块一条边最多 5 段，共用一个冷却的话，
-## 冷却期间其余出口的弹全被作废，实际只有顺序第一个口在打——
-## 那不是限速，是只留一个口。按档位分开计，每个口各自按 fire_interval 限流
-## key 是冷却档位：面段发射用 (世界方向, 面段)，launch_at 用 Direction.NONE
+## 到下一次允许发射还剩的帧数
+## 现在所有武器都从炮塔开火，一块模块共用 Direction.NONE 一个档位；
+## 字典仍按档位存，是为了将来若有模块要拆档位（多炮口）时判定逻辑不用重写
+## key 是冷却档位：武器开火 / launch_at 用 Direction.NONE
 var _fire_left: Dictionary = {}
 ## 发射节拍的帧长，按 config.fire_interval 换算，换配置时刷新
 var _fire_interval_frames: int = 1
@@ -318,14 +317,13 @@ func _physics_process(delta: float) -> void:
 	
 	# 发射冷却在这里递减，而不是在发射入口里靠时间戳算：
 	# 工程约定时间一律用整数帧，帧计数天然与物理帧同步，不会因掉帧漂移
-	# 按档位（方向+面段）分别计，所以每个出口各自倒计时，互不抢占
-	# 唯一的写入点是 `_launch_cooled()` 的 `_fire_left[p_slot] = _fire_interval_frames`
+	# 唯一的写入点是 `_begin_launch()` 的 `_fire_left[p_slot] = _fire_interval_frames`
 	_tick_fire_cooldowns()
 
 	_on_physics_update(delta)
 
 
-## 发射冷却倒计时。按档位（世界方向+面段 / NONE）各自递减，互不抢占
+## 发射冷却倒计时。按档位（现在只有 NONE）各自递减，互不抢占
 ## 单独成函数而不是留在 `_physics_process` 里内联：那段主流程已经够长
 func _tick_fire_cooldowns() -> void:
 	for slot in _fire_left:
@@ -586,18 +584,28 @@ func _drain_inbox() -> void:
 	_process_bullet(entry["data"] as BulletData, entry["in_dir"] as int)
 		
 		
-## 一块木筏对一颗数据的完整处理：先叠自身配置，再交行为状态决定去向
-## 状态不调用 _send() / launch_from() 即为吸收——这是唯一表达「吸收」的方式
+## 一块木筏对一颗数据的完整处理：先叠自身配置，再按模块类型决定去向
+## - 有行为脚本的：交给状态自己处理（攒发 / 装填 / 吸收……）
+## - 没有行为脚本的开火武器（普通 / 电磁炮 / 霰弹 / 弹射）：**在这里直接朝目标开火**
+##   （第十六次改动删掉了所有武器的输出端，以前它们靠出口→_flush_output 才有机会开火）
+## - 其余无行为模块（强化 / 致密化等）：走基类默认，所有出口各送一份
+## 状态不调 _send() 也不开火即为吸收——这是唯一表达「吸收」的方式
 func _process_bullet(data: BulletData, in_dir: int) -> void:
 	_apply_bullet_config(data)
 	
 	var current_state := _current_state()
 	if current_state != null:
 		current_state.output(data, in_dir)
-	else:
-		# 没配行为的模块（普通/强化/致密化等）走基类默认：所有出口各送一份
-		# 少了这条分支，数据进 inbox 后会凭空消失
-		_send_all(data)
+		return
+		
+	# 开火的三道门（有没有枪 / 有没有敌人 / 炮塔对准没 / 冷却到没）都在 fire_turret 里收口；
+	# 没打出去就是作废这一颗——武器已没有输出端，没有别的去向可转交
+	if config != null and config.can_fire:
+		fire_turret(data)
+		
+	# 没配行为、也不能开火的模块：所有出口各送一份（武器已无输出端，这里自然什么都不送）
+	# 少了这条分支，数据进 inbox 后会凭空消失
+	_send_all(data)
 		
 		
 ## 根据木筏的 config 数据配置子弹的 data 数据
@@ -622,8 +630,8 @@ func _apply_bullet_config(data: BulletData) -> void:
 	
 	
 ## 把一个数据往某个世界方向送
-## 有连接：n 帧后交给下游；无连接：n 帧后发射真实子弹
-## 两种去向共用同一个帧队列，不另设计时
+## 有连接：n 帧后交给下游；无连接：n 帧后作废（第十六次改动删光武器输出端后，
+## 出口只做链内传递，不再从出口发射真实子弹；发射统一走 fire_turret / fire_turret_volley）
 ##
 ## 一条边上可能有多个出口面段，这里**每个面段各发一份**：
 ## 5 格宽的边就有 5 发。这是现有 _send_all「每个出口各一份」语义的自然延伸，
@@ -689,7 +697,7 @@ func get_output_dirs() -> Array[int]:
 	return result
 	
 	
-## 推进帧队列，到 0 就执行交付或发射
+## 推进帧队列，到 0 就交付下游
 func _tick_outbox() -> void:
 	if _outbox.is_empty():
 		return
@@ -708,78 +716,37 @@ func _tick_outbox() -> void:
 		_flush_output(entry)
 		
 		
-## 一条出队的数据：武器类模块先朝最近敌人打一份，再决定「送下游」还是「从这一格射出」
-## 链内传递不受发射节拍管——它走的是逻辑节拍，这里按帧准时交付；
-## 只有真正射出船体那一关才由 launch_from() / launch_at() 限流
+## 一条出队的数据：只负责把它交给下游（链内传递不受发射节拍管，按帧准时交付）
+## 武器的开火已经前移到 `_process_bullet()`（第十六次改动删掉所有武器输出端），
+## 这里不再做「开火 / 死口发射」的判断——出口只做链内传递
 func _flush_output(entry: Dictionary) -> void:
 	var data := entry["data"] as BulletData
 	var link := entry["link"] as RaftLink
 	var out_dir := entry["out_dir"] as int
-	var seg := entry["seg"] as int
 	
 	if data == null:
 		return
 		
-	# 武器类模块（`RaftConfig.can_fire`）朝最近敌人打一份，
-	# 与「这条出口有没有接下游」无关 —— 接了链条的既送下游、也自己开火。
-	# **非武器模块连敌人表都不查**：一条链上大多数是纯中继，
-	# 每颗弹都扫一遍分组纯属浪费。
-	#
-	# 走 fire_turret（冷却档位 NONE）：沿炮塔当前朝向、从炮口射出；
-	# 炮塔还在转向时这一发不发射（数据仍照常送下游，弹药不丢）。
-	# 一块模块的「开火」共用一份 fire_interval：5 格宽的边有 5 个出口时
-	# 也只打一发，不会一帧糊出 5 发
-	var enemy: Node2D = null
-	if config != null and config.can_fire:
-		enemy = _nearest_enemy()
-		if enemy != null:
-			fire_turret(data)
-
-	# 连接可能因为下游被拆而失效，此时退回发射，数据不丢
-	if link != null and link.deliver(data, Direction.opposite(out_dir)):
-		return
-		
-	# 死口：有敌人时上面已经朝目标打过一发，这里不再沿出口方向多打一次
-	if enemy != null:
-		return
-
-	# 没有敌人时退回沿出口方向发射。⚠️ 这一发会被 `_launch_cooled()` 的
-	# 两道门拦下（不是武器 / 场上没有敌人）—— 留着是给那两道门被放宽时的兜底，
-	# 不是死分支：删了它就等于把「端口方向发射」这套语义一起丢了
-	launch_from(data, out_dir, seg)
+	# 连接可能因为下游被拆而失效：此时数据作废（只做链内传递，不从出口发射）
+	if link != null:
+		link.deliver(data, Direction.opposite(out_dir))
 	
 	
-## 从某个具体面段发射。出生点就在那个面段的格边中点，
-## 与动画起点用同一个 get_segment_pos，两者逐像素相同
-## 冷却按面段分别计：5×5 模块有 20 个出口，共用一个冷却
-## 等于只有第一个口能出弹，那不是限速，是只留一个口
-func launch_from(data: BulletData, world_out_dir: int, p_seg: int) -> bool:
-	return _launch_cooled(
-		data,
-		Direction.dir_to_angle(world_out_dir),
-		Vector2i(world_out_dir, p_seg),
-		get_segment_world_pos(world_out_dir, p_seg),
-	)
-
-
-## 按任意角度发射，用于「朝目标打」这类不走出入口的特例（重炮）
-## 重炮没有出口方向，所有重炮共用同一个冷却档位（Direction.NONE）
-## 没有出口面段可依，出生点只能取模块中心
+## 按任意角度发射，用于「朝目标打」这类不走出入口的特例（没有炮塔时的兜底）
+## 冷却档位用 Direction.NONE：一块模块的「开火」共用一份冷却
+## 出生点只能取模块中心
 ## 返回这一发是否真的打出去了，炮台据此决定要不要消耗攒的发数
 func launch_at(data: BulletData, p_angle: float) -> bool:
 	return _launch_cooled(data, p_angle, Direction.NONE, global_position)
 	
 	
 ## 发射的真正实现：先过「是不是武器」「场上有没有敌人」「冷却到没到」三道门，
-## 再交给 BulletManager。三道门都收在这一处，两个入口都走它，
-## 否则各写一份判断，迟早有一边漏掉
-## p_slot 是冷却档位：面段发射传 (方向, 面段)，launch_at 传 NONE
-## p_position 是世界坐标，由调用方按自己的语义给出（端口位置 / 模块中心）
+## 再交给 BulletManager。三道门都收在这一处，所有入口都走它（`launch_at` /
+## `fire_turret` / `fire_turret_volley`），否则各写一份判断，迟早有一边漏掉
+## p_slot 是冷却档位：武器开火传 Direction.NONE（一块模块共用一份冷却）
+## p_position 是世界坐标，由调用方按自己的语义给出（炮口 / 模块中心）
 ##
-## **没有敌人就在这一关拦下**（见 `_has_enemy()`）。拦在这里而不是
-## `_flush_output()`：那里还要区分「有下游就送、没下游才发射」，
-## 在那一层拦很容易顺手把送给下游的也停掉，金币链路就断了且不报错。
-## 两个入口（`launch_from` / `launch_at`）都已收口到本函数，堵一处等于全禁。
+## **没有敌人就在这一关拦下**（见 `_has_enemy()`）。
 func _launch_cooled(data: BulletData, p_angle: float, p_slot: Variant, p_position: Vector2) -> bool:
 	if data == null:
 		return false
@@ -941,10 +908,10 @@ func is_turret_aimed() -> bool:
 
 
 ## 炮塔开火：沿**炮塔当前朝向**、从**炮口**射出。
-## 炮塔还在转（没对准目标）时这一发不发射 → 返回 false，数据仍照常送下游不丢；
-## 攒着发数的模块（炮台）下一帧再试。
-## 没有炮塔的 can_fire 模块（理论上不存在，兜底）走原来的 `launch_at`（模块中心、朝敌人）
-## 冷却档位用 Direction.NONE：与原来的 launch_at 一致，一块模块的「开火」共用一份冷却
+## 炮塔还在转（没对准目标）时这一发不发射 → 返回 false；
+## 武器已没有输出端，这一颗就作废（攒着发数的模块如重炮/导弹下一帧再试）。
+## 没有炮塔的 can_fire 模块（理论上不存在，兜底）走 `launch_at`（模块中心、朝敌人）
+## 冷却档位用 Direction.NONE：一块模块的「开火」共用一份冷却
 func fire_turret(data: BulletData) -> bool:
 	if config == null or not config.can_fire:
 		return false

@@ -7,7 +7,7 @@
 script = ExtResource("2_ux7ra")
 prefab_scene = ExtResource("3_prefab")
 ports = {
-1: 2, 2: 1, 4: 1, 8: 1
+2: 1, 4: 1, 8: 1
 }
 display_name = "普通"
 category = "武器"

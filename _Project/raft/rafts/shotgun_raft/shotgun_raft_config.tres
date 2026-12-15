@@ -7,11 +7,12 @@
 script = ExtResource("3_cfg")
 prefab_scene = ExtResource("3_prefab")
 ports = {
-1: 2, 2: 0, 4: 1, 8: 0
+4: 1
 }
 display_name = "霰弹"
 category = "武器"
-description = "每次发射多散出 1 颗弹丸"
+description = "霰弹炮：每次发射散出 2 颗弹丸，单颗伤害较低"
+can_fire = true
 pellet_count_delta = 1
 has_turret = true
 turret_turn_speed = 5.5
