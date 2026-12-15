@@ -8,6 +8,21 @@ extends Node2D
 ##
 ## 占位色沿用喷口那套「一眼看出还缺美术」的灰：深色描边 + 亮钢色内条，
 ## 转动时能清楚看出炮管指哪边
+##
+## **正式美术**：在武器预制体的 `Turret` 节点上设 `turret_texture`（PNG，本地 +X 为炮口方向），
+## 贴图覆盖 `texture_span × texture_span` 世界像素、以轴心为中心（默认 32 = 2 格）；
+## 设了贴图就不再画占位炮管。电磁炮已换（`_Project/Arts/rafts/armor_pierce_turret.png`：
+## 八边形炮塔 + 两根平行加速线圈）。
+
+@export var turret_texture: Texture2D:
+	set(value):
+		turret_texture = value
+		queue_redraw()
+## 贴图覆盖的世界边长（像素）；贴图中心 = 轴心（本地原点）
+@export var texture_span: float = 32.0:
+	set(value):
+		texture_span = value
+		queue_redraw()
 
 ## 深色描边（炮管轮廓 / 轴心底）
 const DARK := Color(0.06, 0.08, 0.12, 0.95)
@@ -27,6 +42,10 @@ const HUB_RING_RADIUS: float = 2.0
 
 
 func _draw() -> void:
+	if turret_texture != null:
+		var half := texture_span * 0.5
+		draw_texture_rect(turret_texture, Rect2(-half, -half, texture_span, texture_span), false)
+		return
 	# 炮管：先画外扩一圈的深色描边，再画里面的亮钢色条
 	draw_rect(
 		Rect2(

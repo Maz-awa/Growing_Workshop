@@ -65,6 +65,10 @@ extends Resource
 ## 炮塔转速（弧度/秒）。越大转得越快；0 表示不转（朝向停在原处）
 ## 每个武器可在自己的 tres 里覆盖：重炮最慢、追踪/弹射最快
 @export var turret_turn_speed: float = 6.0
+## 炮口（子弹出生点）沿炮塔朝向、距模块中心多少格。默认 0.5 = 8 世界px（占位炮管长 8）。
+## 炮塔美术更长/更短时改这里：电磁炮的加速线圈伸到 ~12.8px，设 0.8。
+## 见 `Raft._turret_muzzle_world()`（`TURRET_MUZZLE_OFFSET_RATIO` 是兜底默认值）
+@export var turret_muzzle_ratio: float = 0.5
 
 ## 经过这块木筏时把弹药伤害**乘**上这个倍率，1.0 表示不变
 ## 用倍率而不是加算：加算在基础值低时会显得极强（+0.4 等于翻四成），

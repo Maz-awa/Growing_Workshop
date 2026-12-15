@@ -909,9 +909,13 @@ func _is_manual_aim() -> bool:
 	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 
-## 炮口的世界坐标：沿炮塔朝向、距模块中心 `TURRET_MUZZLE_OFFSET_RATIO` 格
+## 炮口的世界坐标：沿炮塔朝向、距模块中心 `config.turret_muzzle_ratio` 格
+## （没配则用 `TURRET_MUZZLE_OFFSET_RATIO` = 0.5；电磁炮线圈更长，配 0.8）
 func _turret_muzzle_world() -> Vector2:
-	return global_position + Vector2.from_angle(turret_angle) * CELL_SIZE * TURRET_MUZZLE_OFFSET_RATIO
+	var ratio := TURRET_MUZZLE_OFFSET_RATIO
+	if config != null:
+		ratio = config.turret_muzzle_ratio
+	return global_position + Vector2.from_angle(turret_angle) * CELL_SIZE * ratio
 
 
 ## 炮塔是否已经对准目标（误差在 `TURRET_AIM_TOLERANCE` 内）。
