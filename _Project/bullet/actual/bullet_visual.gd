@@ -117,7 +117,9 @@ func _homing_target() -> Node2D:
 	if behavior == null:
 		return null
 	var target: Variant = behavior.get(&"homing_target")
-	if target is Node2D and is_instance_valid(target):
+	# **必须先 is_instance_valid 再 is**：目标敌人可能已在飞行途中被击杀释放，
+	# 对 freed 实例做 `is` 会报「Left operand of 'is' is a previously freed instance.」
+	if is_instance_valid(target) and target is Node2D:
 		return target as Node2D
 	return null
 

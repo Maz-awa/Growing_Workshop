@@ -370,6 +370,12 @@ func _start_enemies() -> void:
 
 ## 教程读完：把正常波次接上，不用等玩家再切一次场景
 func begin_normal_waves() -> void:
+	# 教程期间可能还留着演示靶的倒计时或场上靶子（例如玩家中途跳过教程）：
+	# 必须先取消待刷波并清掉演示靶，否则残留的 _countdown_frames 归零后会在
+	# 波间准备面板上自己开一波（表现为「第一波没点开始就开打」）
+	if _in_tutorial and is_instance_valid(enemy_manager):
+		enemy_manager.clear_all()
+	_cancel_pending_wave()
 	_in_tutorial = false
 	if wave_configs.is_empty():
 		return
@@ -766,12 +772,21 @@ func _on_save_pressed() -> void:
 ## 进波间准备：停掉战斗标记、显示「开始下一波」面板。p_offer_buff 为 true 时先弹三选一
 func _begin_intermission(p_offer_buff: bool) -> void:
 	_battle_active = false
-	_hide_countdown()
+	_cancel_pending_wave()
 	_refresh_assemble_button()
 	if p_offer_buff:
 		_show_buff_choice()
 	else:
 		_show_intermission()
+
+
+## 取消尚未真正开打的波（倒计时中 / 待刷）：进波间准备时必须调，
+## 否则 _tick_countdown() 会继续走完残留帧数并自动 _start_pending_wave()
+func _cancel_pending_wave() -> void:
+	_countdown_frames = 0
+	_countdown_shown = 0
+	_pending_wave = null
+	_hide_countdown()
 
 
 ## 三选一增益面板。选项来自 RunBuffs.roll_choices()（已叠满 3 层的不会出现）
