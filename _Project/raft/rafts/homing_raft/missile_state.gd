@@ -10,10 +10,11 @@ extends RaftState
 const MAGAZINE_SIZE: int = 4
 ## 装一发要多少点能量（核心每秒供 1 点 → 4 秒装满一架）
 const CHARGE_PER_SHOT: float = 1.0
-## 相邻两发之间的间隔（秒）；满架后也先停这么久再打第一发（让「满架 → 少一发」看得清）
-## ⚠️ 与 `homing_raft_config.tres` 的 `fire_interval = 0.5` 对齐：
+## 相邻两发之间的间隔（秒）；满架后也先停这么久再打第一发、打空后也停这么久再装填
+## 0.15s（9 帧）≈ 4 发在 0.6 秒内连着打完，形成连贯的逐发爆发（之前 0.5s 太拖）
+## ⚠️ 与 `homing_raft_config.tres` 的 `fire_interval = 0.15` 对齐：
 ## `fire_interval` 是 `Raft._begin_launch()` 的冷却，改这里要同步改配置
-const SHOT_INTERVAL: float = 0.5
+const SHOT_INTERVAL: float = 0.15
 ## 导弹子弹模板（能量 / 破甲 / 小溅射 / 追踪弹种都在这里）
 const MISSILE_DATA: BulletData = preload("res://_Project/raft/rafts/homing_raft/missile_bullet_data.tres")
 
