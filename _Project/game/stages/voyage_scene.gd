@@ -20,6 +20,12 @@ const WORLD_CELLS: Vector2i = Vector2i(120, 80)
 
 ## 航行的相机缩放。1.6 时视野约 45×25 格，看得清单块模块又不会迷路
 const VOYAGE_ZOOM: float = 1.6
+## 视角缩放范围与步进（鼠标滚轮 / = - 键）
+const ZOOM_MIN: float = 0.8
+const ZOOM_MAX: float = 3.2
+const ZOOM_STEP: float = 1.12
+## 缩放平滑速度（每秒向目标靠拢的比例）
+const ZOOM_SMOOTH_SPEED: float = 12.0
 ## 相机跟随时每秒向目标位置靠拢的比例。1.0 = 硬跟（船永远在正中）
 ## 给一点缓动，船加速时画面不会硬拽，但也不能太小——
 ## 太小会让船甩出画面，而玩家会以为是自己操作失误
@@ -82,6 +88,8 @@ var _countdown_frames: int = 0
 var _countdown_shown: int = 0
 ## 倒计时走完后要开的波
 var _pending_wave: EnemyWaveConfig
+## 视角缩放目标值（平滑过渡）
+var _zoom_target: float = VOYAGE_ZOOM
 ## 倒计时 UI（懒建，一次就够）
 var _countdown_root: Control
 var _countdown_label: Label
@@ -312,6 +320,7 @@ func _start() -> void:
 	set_all_cores_firing(true)
 
 	camera.zoom = Vector2.ONE * VOYAGE_ZOOM
+	_zoom_target = VOYAGE_ZOOM
 	camera.global_position = player_ship.geometry_center.global_position
 
 	_build_landmarks()
@@ -414,6 +423,10 @@ func _start_tutorial() -> bool:
 ## **波次进度不存档**：它是「这一局的战斗节奏」，不是玩家的资产。
 ## 存了反而会出现「读档进 5 波、而船还是空壳」这种错位，所以每次进场景都从第一波开始
 func _on_wave_cleared() -> void:
+	# 敌人全灭：把场上所有子弹一起清掉（玩家弹、敌人弹、舱内动画弹）
+	if is_instance_valid(player_ship):
+		player_ship.clear_all_bullets()
+
 	# 教程波打完：通知教程中枢、然后按对话进度决定要不要接正常波次
 	if _in_tutorial:
 		_in_tutorial = false
@@ -653,6 +666,35 @@ func _input(p_event: InputEvent) -> void:
 	get_tree().quit()
 
 
+## 视角缩放：鼠标滚轮上下，或键盘 = / -（小键盘 + / - 也可）
+func _unhandled_input(p_event: InputEvent) -> void:
+	if _is_victory or not _started:
+		return
+
+	var button := p_event as InputEventMouseButton
+	if button != null and button.pressed:
+		if button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_set_zoom_target(_zoom_target * ZOOM_STEP)
+			get_viewport().set_input_as_handled()
+		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_set_zoom_target(_zoom_target / ZOOM_STEP)
+			get_viewport().set_input_as_handled()
+		return
+
+	var key := p_event as InputEventKey
+	if key != null and key.pressed and not key.echo:
+		if key.keycode == KEY_EQUAL or key.keycode == KEY_KP_ADD:
+			_set_zoom_target(_zoom_target * ZOOM_STEP)
+			get_viewport().set_input_as_handled()
+		elif key.keycode == KEY_MINUS or key.keycode == KEY_KP_SUBTRACT:
+			_set_zoom_target(_zoom_target / ZOOM_STEP)
+			get_viewport().set_input_as_handled()
+
+
+func _set_zoom_target(p_zoom: float) -> void:
+	_zoom_target = clampf(p_zoom, ZOOM_MIN, ZOOM_MAX)
+
+
 ## 扫 WAVE_CONFIG_DIR，只收 `wave_数字.tres`，按数字升序
 ##
 ## 命名规则沿用旧 Sandbox 那一套：名字不对的文件**不会被扫到，也不会报错**。
@@ -744,6 +786,8 @@ func _follow_ship(delta: float) -> void:
 	camera.global_position = camera.global_position.lerp(
 		target, clampf(CAMERA_FOLLOW_SPEED * delta, 0.0, 1.0)
 	)
+	var z := lerpf(camera.zoom.x, _zoom_target, clampf(ZOOM_SMOOTH_SPEED * delta, 0.0, 1.0))
+	camera.zoom = Vector2.ONE * z
 
 
 ## 进组装：**先落盘再切场景**。

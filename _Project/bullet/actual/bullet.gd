@@ -184,6 +184,11 @@ func _can_interact_with(p_entity: Entity) -> bool:
 	
 ## 命中结算：先造伤，再弹射。两步互不读对方的中间结果
 func _on_hit(p_entity: Entity) -> void:
+	# 定向护盾：敌方子弹打向玩家船/模块时，先看有没有能量盾墙挡在前面
+	if _try_energy_wall(p_entity):
+		die()
+		return
+
 	var normal := p_entity.get_hit_normal(global_position)
 	
 	_apply_damage(p_entity)
@@ -198,6 +203,32 @@ func _on_hit(p_entity: Entity) -> void:
 	# 不构成「又打了一轮」，让它在墙上跳一次就忘掉打过的目标，
 	# 等于给弹射白送一次回头再打的资格
 	_handle_ricochet(normal, p_entity is Ship)
+
+
+## 尝试用场景中的能量盾墙格挡这颗子弹
+## 只对「敌方子弹 → 玩家船 / 玩家模块」生效；被挡住后整颗子弹（含溅射）作废
+func _try_energy_wall(p_entity: Entity) -> bool:
+	if data == null or data.faction == BulletData.Factions.PLAYER:
+		return false
+	var target_is_player := false
+	if p_entity is Ship:
+		target_is_player = (p_entity as Ship).faction == BulletData.Factions.PLAYER
+	elif p_entity is Raft:
+		# 只有玩家有木筏，敌方子弹打到模块 = 打到玩家船
+		target_is_player = true
+	if not target_is_player:
+		return false
+	var tree := get_tree()
+	if tree == null:
+		return false
+	var travel_dir := Vector2.from_angle(angle)
+	for node in tree.get_nodes_in_group(&"energy_wall_panel"):
+		if not is_instance_valid(node):
+			continue
+		if node.call(&"blocks", global_position, travel_dir):
+			node.call(&"absorb", data.energy + data.armor_break)
+			return true
+	return false
 	
 	
 ## 第一步：造伤。命中即发生，与弹射无关
