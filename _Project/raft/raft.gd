@@ -19,12 +19,8 @@ const ARROW_COLOR := Color(1.0, 1.0, 1.0, 0.9)
 const ARROW_SIZE_RATIO: float = 0.3
 ## 中心盖板占格子的比例，比本体略小一圈
 const CENTER_SIZE_RATIO: float = 0.5
-## 推进器喷口占位色。**临时占位**：正式喷口贴图到位后删掉这段绘制，
-## 改成给喷口位置挂 Sprite2D。灰色是要一眼能看出「这里还缺美术」
-const NOZZLE_COLOR := Color(0.55, 0.55, 0.58, 0.85)
-## 喷口矩形沿边方向的长度占格子比例，垂直边方向的厚度占格子比例
-## 做成长条而不是方块：喷口是「一条出气缝」，方块会看起来像一个端口
-const NOZZLE_LENGTH_RATIO: float = 0.55
+## 推进器喷口：喷口形状（喷管 / 凹槽）现在画在贴图里（`_Project/Arts/rafts/*_thruster_raft.png`），
+## 这里只画喷焰。喷焰根部宽度与喷口厚度同比例；同时决定静止短焰的宽度
 const NOZZLE_THICK_RATIO: float = 0.2
 
 ## ---- 炮塔（底座之上可旋转的部件，见 RaftConfig.has_turret）----
@@ -37,10 +33,6 @@ const TURRET_MUZZLE_OFFSET_RATIO: float = 0.5
 const TURRET_AIM_TOLERANCE: float = 0.0524
 
 ## ---- 喷口动画（纯表现，不进物理）----
-## 喷口底板的呼吸：静止时也缓慢明暗起伏，读作「这是个会出气的口」而不是
-## 一块灰色贴纸。幅度必须小——太大就成了在出力，会误导玩家
-const NOZZLE_BREATH_HZ: float = 0.5
-const NOZZLE_BREATH_AMPLITUDE: float = 0.18
 ## 火焰长度占格子比例（推力满时）。**取 0.8 不是 1.1**：
 ## 超过 1 格会盖住相邻模块，1×1 推进器密集排布时糊成一片橙色
 const FLAME_LENGTH_RATIO: float = 0.8
@@ -53,8 +45,22 @@ const FLAME_SWAY_AMPLITUDE: float = 0.12
 ## 外焰偏红、内焰偏白黄，两层叠出温度梯度
 const FLAME_COLOR_OUTER := Color(1.0, 0.42, 0.10, 0.55)
 const FLAME_COLOR_INNER := Color(1.0, 0.86, 0.38, 0.90)
-## 静止态每隔几帧重绘一次。呼吸是 0.5Hz，60fps 采样属于 120 倍过采样，
-## 6 帧（10fps）下一个周期仍有 20 个采样点，看不出台阶，重绘量降到 1/6
+## 静止（不喷火）时也画一簇短焰：玩家反馈「图标要一眼看出是发动机喷口」，
+## 只靠贴图上的喷管不够。短、半透明、慢呼吸，读作待机而不是在出力
+const FLAME_IDLE_LENGTH_RATIO: float = 0.34
+const FLAME_IDLE_BREATH_HZ: float = 1.2
+const FLAME_IDLE_BREATH_AMPLITUDE: float = 0.16
+const FLAME_IDLE_SWAY_HZ: float = 1.6
+const FLAME_IDLE_SWAY_AMPLITUDE: float = 0.08
+const FLAME_COLOR_IDLE_OUTER := Color(1.0, 0.45, 0.14, 0.42)
+const FLAME_COLOR_IDLE_INNER := Color(1.0, 0.80, 0.36, 0.62)
+## 多格推进器（大推进器 2×2）贴图上画了 3 个喷口，喷焰也跟着分 3 簇：
+## 簇间距占格子比例、单簇底宽相对单喷口缩窄的比例
+const FLAME_COUNT_LARGE: int = 3
+const FLAME_SPACING_RATIO: float = 0.5
+const FLAME_LARGE_BASE_SCALE: float = 0.62
+## 静止态每隔几帧重绘一次。静止短焰的呼吸约 1.2Hz，60fps 采样属于 50 倍过采样，
+## 6 帧（10fps）下一个周期仍有 8 个采样点，看不出台阶，重绘量降到 1/6
 const NOZZLE_IDLE_REDRAW_EVERY: int = 6
 
 
@@ -340,9 +346,9 @@ func _on_physics_update(_delta: float) -> void:
 ## 整条船几十块每帧 `queue_redraw()` 等于每帧重算一遍所有几何。
 ## 非推进器一块都不重绘，开销为零
 ##
-## ⚠️ **静止态分频重绘**（方案「物理模拟性能方案」§4.2）：呼吸只有 0.5Hz，
-## 60fps 采样是 120 倍过采样，而每帧重绘付的是**全量端口三角**的重传代价
-## （为了一个 3px 宽的喷口）。10fps（每 6 帧一次）下一个呼吸周期仍有 20 个采样点，
+## ⚠️ **静止态分频重绘**（方案「物理模拟性能方案」§4.2）：静止短焰呼吸约 1.2Hz，
+## 60fps 采样是 50 倍过采样，而每帧重绘付的是**全量端口三角**的重传代价
+## （为了一小簇喷焰）。10fps（每 6 帧一次）下一个呼吸周期仍有 8 个采样点，
 ## 看不出台阶；出力态照旧每帧，火焰抖动不受影响。
 ## **时钟仍然每帧累加**：分的是重绘频率不是相位，否则动画会一顿一顿地走
 func _tick_nozzle_anim(delta: float) -> void:
@@ -1114,18 +1120,20 @@ func _draw() -> void:
 		)
 			
 			
-## 推进器喷口：底板 + 喷焰动画
+## 推进器喷口：只画喷焰（喷口形状 / 喷管画在贴图里，见 `_Project/Arts/rafts/*_thruster_raft.png`）
 ##
 ## ⚠️ **喷口不是端口，所以它原先完全不可见**：`nozzle_face` 不进 `ports`，
 ## `_draw()` 只遍历端口面段画三角，喷口一条线都没画。
 ## 玩家看不到喷口就不知道这块往哪边推，只能靠试。
 ##
 ## 动画分两态（纯表现，不读物理，也不改物理）：
-## - **静止**：底板缓慢呼吸，读作「这是个会出气的口」
-## - **出力**（`is_burning()`）：底板点亮 + 双层喷焰向外窜，长度随 `_thrust_ratio` 伸缩
+## - **静止**：一簇短的半透明焰在喷口处慢呼吸，读作「这是发动机喷口」
+## - **出力**（`is_burning()`）：双层喷焰向外窜，长度随 `_thrust_ratio` 伸缩
+##
+## 贴图上小推进器 1 个喷口、大推进器 3 个喷口 → 喷焰也按喷口个数分簇。
 ##
 ## ⚠️ **不在这里判 `logic_enabled`**：组装期它被关掉，`_physics_update` 不跑，
-## `_thrust_ratio` 天然恒 0，于是只呼吸不喷火——正是想要的。
+## `_thrust_ratio` 天然恒 0，于是只画静止短焰不喷长火——正是想要的。
 ## 反过来这里再加一道闸，航行期某块被单独停掉时喷口就完全不亮了
 func _draw_nozzle() -> void:
 	var state := _current_state()
@@ -1137,51 +1145,50 @@ func _draw_nozzle() -> void:
 	var dir_vec := Direction.dir_to_vec2(t.nozzle_face)
 	var perp := Vector2(-dir_vec.y, dir_vec.x)
 	var thick := CELL_SIZE * NOZZLE_THICK_RATIO
-	var along := CELL_SIZE * NOZZLE_LENGTH_RATIO
-	# 贴边内侧：矩形外沿正好落在模块边界上，看得出「气流从这条边出来」
-	# 用各轴分量而不是 half.length()：非正方形模块的 UP/DOWN 边比 LEFT/RIGHT 边短
-	var center := Vector2(
-		dir_vec.x * (half.x - thick * 0.5),
-		dir_vec.y * (half.y - thick * 0.5)
-	)
-	# 沿边那方向的长度用 along，垂直边那方向的厚度用 thick
-	var extents := Vector2(
-		maxf(absf(dir_vec.x) * thick, absf(dir_vec.y) * along),
-		maxf(absf(dir_vec.y) * thick, absf(dir_vec.x) * along)
-	)
-	
-	var ratio := t.get_thrust_ratio()
-	var burning := t.is_burning()
-	
-	# 底板：静止时呼吸，出力时按推力占比提亮
-	var breath := 1.0 + sin(_nozzle_time * TAU * NOZZLE_BREATH_HZ) * NOZZLE_BREATH_AMPLITUDE
-	var base_col := NOZZLE_COLOR
-	if burning:
-		# 出力时从灰变成暖色，并随 ratio 从暗到亮
-		base_col = NOZZLE_COLOR.lerp(FLAME_COLOR_INNER, 0.55 * ratio)
-		base_col.a = 0.95
-	else:
-		base_col.a = minf(NOZZLE_COLOR.a * breath, 1.0)
-	draw_rect(Rect2(center - extents * 0.5, extents), base_col)
-	
-	if not burning:
-		return
-	
-	# 喷焰：从模块边界（不是底板外沿）往外窜，底板本身的厚度不占长度
+	# 喷焰从模块边界往外窜
 	var edge := Vector2(dir_vec.x * half.x, dir_vec.y * half.y)
-	# 两个不同频率叠加，避免看出明显周期
-	var flicker := (
-		sin(_nozzle_time * TAU * FLAME_FLICKER_HZ) * 0.6
-		+ sin(_nozzle_time * TAU * FLAME_FLICKER_HZ * 2.7) * 0.4
-	)
-	var sway := sin(_nozzle_time * TAU * FLAME_FLICKER_HZ * 0.7) * FLAME_SWAY_AMPLITUDE
-	var full_len := CELL_SIZE * FLAME_LENGTH_RATIO * ratio
-	# 内焰短、外焰长；抖动只作用于长度，底宽不变，否则火苗会「一胖一瘦」
-	var outer_len := full_len * (1.0 + flicker * FLAME_FLICKER_AMPLITUDE)
-	var inner_len := outer_len * 0.58
+	# 多格推进器（大推进器 2×2）有多个喷口，喷焰分簇并缩窄单簇底宽
+	var flame_count := FLAME_COUNT_LARGE if get_size().x >= 2 or get_size().y >= 2 else 1
+	var spacing := CELL_SIZE * FLAME_SPACING_RATIO
 	var base_half := thick * 0.9
-	_draw_flame(edge, dir_vec, perp, base_half, outer_len, sway, FLAME_COLOR_OUTER)
-	_draw_flame(edge, dir_vec, perp, base_half * 0.62, inner_len, sway * 0.7, FLAME_COLOR_INNER)
+	if flame_count > 1:
+		base_half *= FLAME_LARGE_BASE_SCALE
+		
+	var ratio := t.get_thrust_ratio()
+	if t.is_burning():
+		# 输出态：两个不同频率叠加，避免看出明显周期
+		var flicker := (
+			sin(_nozzle_time * TAU * FLAME_FLICKER_HZ) * 0.6
+			+ sin(_nozzle_time * TAU * FLAME_FLICKER_HZ * 2.7) * 0.4
+		)
+		var sway := sin(_nozzle_time * TAU * FLAME_FLICKER_HZ * 0.7) * FLAME_SWAY_AMPLITUDE
+		var full_len := CELL_SIZE * FLAME_LENGTH_RATIO * ratio
+		# 内焰短、外焰长；抖动只作用于长度，底宽不变，否则火苗会「一胖一瘦」
+		var outer_len := full_len * (1.0 + flicker * FLAME_FLICKER_AMPLITUDE)
+		var inner_len := outer_len * 0.58
+		for i in flame_count:
+			_draw_flame_row(i, flame_count, edge, dir_vec, perp, spacing,
+					base_half, outer_len, inner_len, sway,
+					FLAME_COLOR_OUTER, FLAME_COLOR_INNER)
+	else:
+		# 静止态：短焰慢呼吸，让喷口一眼可辨
+		var breath := 1.0 + sin(_nozzle_time * TAU * FLAME_IDLE_BREATH_HZ) * FLAME_IDLE_BREATH_AMPLITUDE
+		var idle_sway := sin(_nozzle_time * TAU * FLAME_IDLE_SWAY_HZ) * FLAME_IDLE_SWAY_AMPLITUDE
+		var idle_len := CELL_SIZE * FLAME_IDLE_LENGTH_RATIO * breath
+		for i in flame_count:
+			_draw_flame_row(i, flame_count, edge, dir_vec, perp, spacing,
+					base_half, idle_len, idle_len * 0.6, idle_sway,
+					FLAME_COLOR_IDLE_OUTER, FLAME_COLOR_IDLE_INNER)
+		
+		
+## 一簇喷焰（外焰 + 内焰）：多喷口推进器时按 p_count 沿 p_perp 均分排布
+func _draw_flame_row(p_index: int, p_count: int, p_edge: Vector2, p_dir: Vector2,
+		p_perp: Vector2, p_spacing: float, p_base_half: float, p_outer_len: float,
+		p_inner_len: float, p_sway: float, p_outer_color: Color, p_inner_color: Color) -> void:
+	var offset := (float(p_index) - float(p_count - 1) * 0.5) * p_spacing
+	var base := p_edge + p_perp * offset
+	_draw_flame(base, p_dir, p_perp, p_base_half, p_outer_len, p_sway, p_outer_color)
+	_draw_flame(base, p_dir, p_perp, p_base_half * 0.62, p_inner_len, p_sway * 0.7, p_inner_color)
 
 
 ## 一枚喷焰：底边贴在喷口边界上，尖端沿 p_dir 外伸并带 p_sway 横摆
