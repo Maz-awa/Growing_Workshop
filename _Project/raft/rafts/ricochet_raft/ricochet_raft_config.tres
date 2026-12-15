@@ -11,7 +11,7 @@ ports = {
 }
 display_name = "弹射"
 category = "武器"
-description = "弹射炮：发射命中后会额外弹射 1 次的弹药"
+description = "弹射炮：自行开火（1 发/秒），炮弹命中后反弹 1 次，可再打中敌人（含同一目标），炮塔转向最快"
 can_fire = true
 fire_interval = 1.0
 ricochet_delta = 1
