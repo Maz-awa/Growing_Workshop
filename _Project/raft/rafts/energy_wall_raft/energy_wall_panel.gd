@@ -89,6 +89,38 @@ func blocks(p_hit_pos: Vector2, p_travel_dir: Vector2) -> bool:
 	return absf((p_hit_pos - global_position).dot(tangent)) <= _half_length + BLOCK_WIDTH_MARGIN
 
 
+## 所属阵营（能量盾墙属于玩家船；激光按阵营决定是否被挡住）
+func get_owner_faction() -> int:
+	if _raft != null and is_instance_valid(_raft):
+		var ship := _raft.get_owner_ship()
+		if ship != null:
+			return int(ship.faction)
+	return int(BulletData.Factions.PLAYER)
+
+
+## 线段（光束）是否被这面盾墙截断：返回沿光束方向到盾面的距离，没有命中/未阻挡返回 -1。
+## 只判断遮挡，不改盾量——激光「会被定向盾牌阻挡且不伤盾牌」由调用方保证。
+func blocks_segment(p_origin: Vector2, p_dir: Vector2, p_max_length: float) -> float:
+	if _hp <= 0.0 or p_raft_is_gone():
+		return -1.0
+	var dir := p_dir.normalized() if not p_dir.is_zero_approx() else Vector2.ZERO
+	if dir == Vector2.ZERO:
+		return -1.0
+	if dir.dot(_normal) > BLOCK_DOT_THRESHOLD:
+		return -1.0
+	var denominator := dir.dot(_normal)
+	if absf(denominator) < 0.0001:
+		return -1.0
+	var t := (global_position - p_origin).dot(_normal) / denominator
+	if t < 0.0 or t > p_max_length:
+		return -1.0
+	var hit_pos := p_origin + dir * t
+	var tangent := Vector2(-_normal.y, _normal.x)
+	if absf((hit_pos - global_position).dot(tangent)) > _half_length + BLOCK_WIDTH_MARGIN:
+		return -1.0
+	return t
+
+
 ## 承受一次格挡：扣盾量，归零即消失
 func absorb(p_damage: float) -> void:
 	_hp = maxf(_hp - maxf(p_damage, 0.0), 0.0)

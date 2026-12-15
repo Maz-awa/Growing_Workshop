@@ -97,6 +97,20 @@ func take_damage(damage: Damage) -> float:
 	return applied
 	
 	
+## 真实伤害：无视护盾（既不削盾也不按护盾减伤），直接扣本体
+## 返回实际扣掉的本体血量
+func take_true_damage(p_energy: float) -> float:
+	if not is_alive():
+		return 0.0
+	var dealt := maxf(p_energy, 0.0)
+	if dealt <= 0.0:
+		return 0.0
+	hp -= dealt
+	if is_zero_approx(hp):
+		die()
+	return dealt
+
+
 # 可能会有外部强制清除的情况出现
 # 因为我希望“清除”也走特殊攻击的路子传给stats，就把die提出来写成公共函数了
 func die(death_cause: DeathCause = DeathCause.UNKNOWN) -> void:

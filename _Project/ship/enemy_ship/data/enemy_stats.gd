@@ -38,6 +38,12 @@ func take_damage(damage: Damage) -> float:
 	return super(damage)
 	
 	
+## 覆写：真实伤害同样重置回盾延迟
+func take_true_damage(p_energy: float) -> float:
+	_regen_delay_left = _regen_delay
+	return super(p_energy)
+
+
 ## 每物理帧推进回盾，由 EnemyShip._physics_process 调用
 func tick_regen(delta: float) -> void:
 	if not is_alive() or _regen_per_second <= 0.0:

@@ -33,6 +33,13 @@ const HEALER_COUNT: int = 1
 const HEALER_FIRST_FRAME: int = 360
 const HEALER_SPAWN_Y_OFFSET: float = -300.0
 
+const SHIELD_KEY: StringName = &"shield"
+const SHIELD_COUNT: int = 2
+const SHIELD_FIRST_FRAME: int = 240
+const SHIELD_INTERVAL_FRAMES: int = 300
+const SHIELD_SPAWN_Y_OFFSET: float = -250.0
+const SHIELD_SPAWN_X_RANGE: float = 110.0
+
 var _elapsed_frames: int = 0
 var _basic_spawned: int = 0
 var _small_spawned: int = 0
@@ -40,9 +47,11 @@ var _big_left_spawned: bool = false
 var _big_right_spawned: bool = false
 var _splitter_spawned: int = 0
 var _healer_spawned: int = 0
+var _shield_spawned: int = 0
 var _next_basic_frame: int = 0
 var _next_small_frame: int = SMALL_START_FRAME
 var _next_splitter_frame: int = SPLITTER_FIRST_FRAME
+var _next_shield_frame: int = SHIELD_FIRST_FRAME
 var _is_cleared: bool = false
 
 
@@ -58,9 +67,11 @@ func _on_enter() -> void:
 	_big_right_spawned = false
 	_splitter_spawned = 0
 	_healer_spawned = 0
+	_shield_spawned = 0
 	_next_basic_frame = 0
 	_next_small_frame = SMALL_START_FRAME
 	_next_splitter_frame = SPLITTER_FIRST_FRAME
+	_next_shield_frame = SHIELD_FIRST_FRAME
 	_is_cleared = false
 
 
@@ -93,6 +104,11 @@ func _physics_update(_delta: float) -> void:
 		_spawn_healer()
 		_healer_spawned += 1
 
+	if _shield_spawned < SHIELD_COUNT and _elapsed_frames >= _next_shield_frame:
+		_spawn_shield()
+		_shield_spawned += 1
+		_next_shield_frame += SHIELD_INTERVAL_FRAMES
+
 	_elapsed_frames += 1
 
 	if _basic_spawned < BASIC_COUNT:
@@ -102,6 +118,8 @@ func _physics_update(_delta: float) -> void:
 	if _elapsed_frames < SMALL_END_FRAME:
 		return
 	if _splitter_spawned < SPLITTER_COUNT or _healer_spawned < HEALER_COUNT:
+		return
+	if _shield_spawned < SHIELD_COUNT:
 		return
 
 	if not _is_cleared and manager.get_alive_count() == 0:
@@ -163,4 +181,15 @@ func _spawn_healer() -> void:
 	enemy.position = Vector2(
 		randf_range(-120.0, 120.0),
 		bounds.get_center().y + HEALER_SPAWN_Y_OFFSET
+	)
+
+
+func _spawn_shield() -> void:
+	var enemy := manager.spawn_one(manager.get_wave_enemy_config(SHIELD_KEY))
+	if enemy == null:
+		return
+	var bounds := manager.play_bounds
+	enemy.position = Vector2(
+		randf_range(-SHIELD_SPAWN_X_RANGE, SHIELD_SPAWN_X_RANGE),
+		bounds.get_center().y + SHIELD_SPAWN_Y_OFFSET
 	)

@@ -205,18 +205,23 @@ func _on_hit(p_entity: Entity) -> void:
 	_handle_ricochet(normal, p_entity is Ship)
 
 
-## 尝试用场景中的能量盾墙格挡这颗子弹
-## 只对「敌方子弹 → 玩家船 / 玩家模块」生效；被挡住后整颗子弹（含溅射）作废
+## 尝试用场景中的定向盾墙格挡这颗子弹
+## 按目标阵营判定：命中敌船时看敌方盾牌（阵营 != 子弹阵营）……盾牌所属阵营等于被命中目标阵营才生效，
+## 即「玩家子弹打敌人 → 敌方定向盾牌挡住」「敌方子弹打玩家 → 玩家能量盾墙挡住」；
+## 被挡住后整颗子弹（含溅射）作废，并扣盾量
 func _try_energy_wall(p_entity: Entity) -> bool:
-	if data == null or data.faction == BulletData.Factions.PLAYER:
+	if data == null:
 		return false
-	var target_is_player := false
+	var target_faction: int = -1
 	if p_entity is Ship:
-		target_is_player = (p_entity as Ship).faction == BulletData.Factions.PLAYER
+		target_faction = int((p_entity as Ship).faction)
 	elif p_entity is Raft:
-		# 只有玩家有木筏，敌方子弹打到模块 = 打到玩家船
-		target_is_player = true
-	if not target_is_player:
+		var ship := (p_entity as Raft).get_owner_ship()
+		if ship != null:
+			target_faction = int(ship.faction)
+	else:
+		return false
+	if target_faction < 0 or target_faction == int(data.faction):
 		return false
 	var tree := get_tree()
 	if tree == null:
@@ -224,6 +229,10 @@ func _try_energy_wall(p_entity: Entity) -> bool:
 	var travel_dir := Vector2.from_angle(angle)
 	for node in tree.get_nodes_in_group(&"energy_wall_panel"):
 		if not is_instance_valid(node):
+			continue
+		if not node.has_method(&"get_owner_faction"):
+			continue
+		if int(node.call(&"get_owner_faction")) != target_faction:
 			continue
 		if node.call(&"blocks", global_position, travel_dir):
 			node.call(&"absorb", data.energy + data.armor_break)

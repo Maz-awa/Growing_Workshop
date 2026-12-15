@@ -39,6 +39,20 @@ extends Node2D
 	set(value):
 		texture_span = value
 		queue_redraw()
+## 炮口蓄能进度（0~1，激光炮发射前炮口逐渐变亮）；由 Raft.set_turret_charge() 写入
+@export var charge_ratio: float = 0.0:
+	set(value):
+		var clamped := clampf(value, 0.0, 1.0)
+		if is_equal_approx(charge_ratio, clamped):
+			return
+		charge_ratio = clamped
+		queue_redraw()
+## 炮口到轴心的距离（世界像素），由 Raft 在初始化时按 config.turret_muzzle_ratio 写入
+var _muzzle_offset: float = BARREL_TIP
+
+## 蓄能光晕颜色（紫，与激光炮贴图一致）
+const CHARGE_COLOR := Color(0.78, 0.55, 1.0)
+const CHARGE_CORE := Color(1.0, 0.94, 1.0)
 
 ## 深色描边（炮管轮廓 / 轴心底）
 const DARK := Color(0.06, 0.08, 0.12, 0.95)
@@ -63,10 +77,12 @@ func _draw() -> void:
 		if frame != null:
 			var half := texture_span * 0.5
 			draw_texture_rect(frame, Rect2(-half, -half, texture_span, texture_span), false)
+			_draw_charge_glow()
 			return
 	if turret_texture != null:
 		var half := texture_span * 0.5
 		draw_texture_rect(turret_texture, Rect2(-half, -half, texture_span, texture_span), false)
+		_draw_charge_glow()
 		return
 	# 炮管：先画外扩一圈的深色描边，再画里面的亮钢色条
 	draw_rect(
@@ -92,6 +108,28 @@ func _draw() -> void:
 	# 轴心：深色底圆 + 亮色环，压住中心图标的一部分，读作「炮塔转轴」
 	draw_circle(Vector2.ZERO, HUB_RADIUS, DARK)
 	draw_arc(Vector2.ZERO, HUB_RING_RADIUS, 0.0, TAU, 20, METAL, 1.2, true)
+	_draw_charge_glow()
+
+
+## 炮口蓄能光晕：charge_ratio 0→1 炮口逐渐变亮（激光炮发射前）
+func _draw_charge_glow() -> void:
+	if charge_ratio <= 0.01:
+		return
+	var muzzle := Vector2(_muzzle_offset, 0.0)
+	var r := 1.2 + charge_ratio * 3.2
+	draw_circle(muzzle, r * 2.4, Color(CHARGE_COLOR.r, CHARGE_COLOR.g, CHARGE_COLOR.b, 0.16 * charge_ratio))
+	draw_circle(muzzle, r * 1.5, Color(CHARGE_COLOR.r, CHARGE_COLOR.g, CHARGE_COLOR.b, 0.32 * charge_ratio))
+	draw_circle(muzzle, r * 0.8, Color(CHARGE_CORE.r, CHARGE_CORE.g, CHARGE_CORE.b, 0.85 * charge_ratio))
+
+
+## 供 `Raft.set_turret_charge()` 调用：设置炮口蓄能进度 0~1
+func set_charge_ratio(p_ratio: float) -> void:
+	charge_ratio = p_ratio
+
+
+## 供 `Raft._init_turret()` 调用：设置炮口距离（世界像素）
+func set_muzzle_offset(p_offset: float) -> void:
+	_muzzle_offset = p_offset
 
 
 ## 供 `Raft.set_turret_rack_remaining()` 调用：设置当前剩余装填数（只有多帧贴图才有意义）

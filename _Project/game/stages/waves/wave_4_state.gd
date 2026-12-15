@@ -23,11 +23,18 @@ const KITER_FIRST_FRAME: int = 180
 const KITER_SPAWN_Y_OFFSET: float = -230.0
 const KITER_SPAWN_X_RANGE: float = 140.0
 
+const SHIELD_KEY: StringName = &"shield"
+const SHIELD_COUNT: int = 1
+const SHIELD_FIRST_FRAME: int = 420
+const SHIELD_SPAWN_Y_OFFSET: float = -220.0
+const SHIELD_SPAWN_X_RANGE: float = 100.0
+
 var _elapsed_frames: int = 0
 var _basic_spawned: int = 0
 var _left_spawned: int = 0
 var _right_spawned: int = 0
 var _kiter_spawned: int = 0
+var _shield_spawned: int = 0
 var _next_basic_frame: int = 0
 var _next_left_frame: int = SMALL_LEFT_START_FRAME
 var _next_right_frame: int = SMALL_RIGHT_START_FRAME
@@ -45,6 +52,7 @@ func _on_enter() -> void:
 	_left_spawned = 0
 	_right_spawned = 0
 	_kiter_spawned = 0
+	_shield_spawned = 0
 	_next_basic_frame = 0
 	_next_left_frame = SMALL_LEFT_START_FRAME
 	_next_right_frame = SMALL_RIGHT_START_FRAME
@@ -73,6 +81,10 @@ func _physics_update(_delta: float) -> void:
 		_kiter_spawned += 1
 		_next_kiter_frame += KITER_INTERVAL_FRAMES
 
+	if _shield_spawned < SHIELD_COUNT and _elapsed_frames >= SHIELD_FIRST_FRAME:
+		_spawn_shield()
+		_shield_spawned += 1
+
 	_elapsed_frames += 1
 
 	if _basic_spawned < BASIC_COUNT:
@@ -80,6 +92,8 @@ func _physics_update(_delta: float) -> void:
 	if _left_spawned < SMALL_COUNT_PER_SIDE or _right_spawned < SMALL_COUNT_PER_SIDE:
 		return
 	if _kiter_spawned < KITER_COUNT:
+		return
+	if _shield_spawned < SHIELD_COUNT:
 		return
 
 	if not _is_cleared and manager.get_alive_count() == 0:
@@ -122,4 +136,15 @@ func _spawn_kiter() -> void:
 	enemy.position = Vector2(
 		randf_range(-KITER_SPAWN_X_RANGE, KITER_SPAWN_X_RANGE),
 		bounds.get_center().y + KITER_SPAWN_Y_OFFSET
+	)
+
+
+func _spawn_shield() -> void:
+	var enemy := manager.spawn_one(manager.get_wave_enemy_config(SHIELD_KEY))
+	if enemy == null:
+		return
+	var bounds := manager.play_bounds
+	enemy.position = Vector2(
+		randf_range(-SHIELD_SPAWN_X_RANGE, SHIELD_SPAWN_X_RANGE),
+		bounds.get_center().y + SHIELD_SPAWN_Y_OFFSET
 	)

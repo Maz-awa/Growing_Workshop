@@ -17,6 +17,11 @@ func _ready() -> void:
 ## 覆写 Entity.take_damage()
 func take_damage(damage: Damage) -> float:
 	return stats.take_damage(damage)
+
+
+## 真实伤害：无视护盾直接扣本体
+func take_true_damage(p_energy: float) -> float:
+	return stats.take_true_damage(p_energy)
 	
 	
 func _on_death(_death_cause) -> void:

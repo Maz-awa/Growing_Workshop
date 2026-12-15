@@ -31,6 +31,10 @@ const TURRET_MUZZLE_OFFSET_RATIO: float = 0.5
 ## 炮塔朝哪、子弹就往哪飞：还在转的时候不开火，等下一颗弹药 / 下一帧再试，
 ## 否则会出现「炮管还朝左、子弹已经朝右飞」的错位
 const TURRET_AIM_TOLERANCE: float = 0.0524
+## 激光炮：光束脚本与最大长度（世界像素）。激光不是 Bullet，不经过 BulletManager，
+## 也不吃弹药链的伤害倍数，伤害在发射瞬间由激光模块按「每 1 能量折算多少伤害」算好后传进来
+const LASER_BEAM_SCRIPT_PATH: String = "res://_Project/bullet/actual/laser_beam.gd"
+const LASER_BEAM_LENGTH: float = 1200.0
 
 ## ---- 喷口动画（纯表现，不进物理）----
 ## 火焰长度占格子比例（推力满时）。**取 0.8 不是 1.1**：
@@ -421,6 +425,11 @@ func _find_ship() -> Ship:
 			return node as Ship
 		node = node.get_parent()
 	return null
+
+
+## 公开版：给光束等外部系统判断这块模块属于哪个阵营（_find_ship 不对外）
+func get_owner_ship() -> Ship:
+	return _find_ship()
 	
 	
 ## 刷新自绘内容，四个方向的端口与箭头都在 _draw() 里画
@@ -843,6 +852,54 @@ func _init_turret() -> void:
 	turret_angle = global_rotation - PI * 0.5
 	if _turret_node != null:
 		_turret_node.global_rotation = turret_angle
+		if _turret_node.has_method(&"set_muzzle_offset"):
+			_turret_node.call(&"set_muzzle_offset", CELL_SIZE * config.turret_muzzle_ratio)
+
+
+## 炮口蓄能（激光炮发射前炮口逐渐变亮）：0~1，转发给 Turret 节点自绘
+func set_turret_charge(p_ratio: float) -> void:
+	if _turret_node != null and _turret_node.has_method(&"set_charge_ratio"):
+		_turret_node.call(&"set_charge_ratio", clampf(p_ratio, 0.0, 1.0))
+
+
+## 激光炮能否开火：有敌人、炮塔已对准目标（不消耗 BulletManager，不开炮弹）
+func can_fire_laser() -> bool:
+	if config == null or not config.can_fire:
+		return false
+	if not config.has_turret:
+		return false
+	if not _has_enemy():
+		return false
+	return is_turret_aimed()
+
+
+## 激光炮开火：立即沿炮塔朝向生成一束激光（穿过光束的敌人受真实伤害）。
+## p_damage 由激光模块按能量折算好；返回是否成功生成。
+func fire_laser(p_damage: float) -> bool:
+	if p_damage <= 0.0:
+		return false
+	if not can_fire_laser():
+		return false
+	var beam_script := load(LASER_BEAM_SCRIPT_PATH) as Script
+	if beam_script == null:
+		return false
+	var tree := get_tree()
+	var host: Node = null
+	if tree != null:
+		host = tree.current_scene
+	if host == null:
+		host = get_parent()
+	if host == null:
+		return false
+	var beam := beam_script.new() as Node2D
+	if beam == null:
+		return false
+	var ship := _find_ship()
+	var faction: int = int(ship.faction) if ship != null else int(BulletData.Factions.PLAYER)
+	host.add_child(beam)
+	beam.call(&"setup", _turret_muzzle_world(), turret_angle, LASER_BEAM_LENGTH, p_damage, faction)
+	AudioManager.play_sfx(&"xjimix2", -24.0)
+	return true
 
 
 ## 导弹发射巢这类「打一发少一发」的炮塔：把剩余装填数告诉 Turret 节点
