@@ -1,8 +1,8 @@
 [gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://b0ybqjees8rlr"]
 
-[ext_resource type="Resource" uid="uid://dxilyeo4ka31i" path="res://_Project/raft/rafts/homing_raft/homing_type.tres" id="2_oecue"]
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="2_wjx86"]
 [ext_resource type="PackedScene" path="res://_Project/raft/prefabs/homing_raft.tscn" id="3_prefab"]
+[ext_resource type="Script" uid="uid://b0bdaesb7u4w5" path="res://_Project/raft/rafts/homing_raft/missile_state.gd" id="4_state"]
 
 [resource]
 script = ExtResource("2_wjx86")
@@ -10,11 +10,13 @@ prefab_scene = ExtResource("3_prefab")
 ports = {
 1: 2, 2: 1, 4: 1, 8: 1
 }
-display_name = "追踪"
+display_name = "导弹"
 category = "武器"
-description = "弹药会追踪附近的敌人"
-bullet_type = ExtResource("2_oecue")
+description = "导弹发射巢：蓄力 4 秒齐射 4 枚追踪导弹，伤害与破甲中等，带小范围溅射"
+can_fire = true
+behavior_script = ExtResource("4_state")
 has_turret = true
-turret_turn_speed = 8.5
+turret_turn_speed = 2.0
+turret_muzzle_ratio = 0.9
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 25

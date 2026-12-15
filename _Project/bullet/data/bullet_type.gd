@@ -15,7 +15,7 @@ extends Resource
 ## 速度倍率，1.0 是基准速度，会乘到 BulletData.move_speed 上
 @export var speed_ratio: float = 1.0
 ## 伤害倍率，1.0 是原伤害，会乘到 BulletData.energy 上
-## **弹药类模块不填小于 1 的值**（追踪 / 弹射 / 破甲……）：
+## **弹药类模块不填小于 1 的值**（弹射 / 破甲……）：
 ## 「会拐弯」「能穿盾」这类形态优势不该用削伤害来换，
 ## 代价一律走 speed_ratio 或发射节拍这类玩家能直接看见的量
 @export var damage_ratio: float = 1.0

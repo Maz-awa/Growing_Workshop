@@ -784,33 +784,9 @@ func _launch_cooled(data: BulletData, p_angle: float, p_slot: Variant, p_positio
 	if data == null:
 		return false
 
-	# 只有武器类模块能射出真实子弹（见 RaftConfig.can_fire）。
-	# **拦在这个收口处**：核心虽然没有枪，它照样会造弹、弹药照样在链内流动，
-	# 只是永远走不到这里；以后新增发射路径也自动受这条约束
-	if config == null or not config.can_fire:
-		return false
-
-	# 场上没有敌人就不发射。**放在冷却判断之前**：被敌人缺席拦下不算一次发射，
-	# 敌人一出现就该立刻能打，而不是先白等一个 fire_interval
-	if not _has_enemy():
-		return false
-
-	# 这个档位还在冷却就拒绝发射。拒绝时**不消耗**任何状态，
-	# 累积型模块（炮台）下一帧会自己再试，弹药不会因被拦下而消失
-	if int(_fire_left.get(p_slot, 0)) > 0:
-		return false
-
-	var bullet_manager := _get_bullet_manager()
+	var bullet_manager := _begin_launch(p_slot)
 	if bullet_manager == null:
-		# 预览实例（背包槽 / 拖拽预览）没有所属的船，本来就没有 BulletManager，
-		# 这是正常情况、不该报错；真船上的模块取不到才是接线或配置错了
-		if _find_ship() != null:
-			push_error("木筏 %s 找不到 BulletManager，无法发射" % name)
 		return false
-
-	# 真的打出去了才进入冷却。找不到 BulletManager 不算一次发射，
-	# 否则配置一错就会静默地少打，还查不出原因
-	_fire_left[p_slot] = _fire_interval_frames
 
 	AudioManager.play_sfx(&"xjimix2", -26.0)
 
@@ -820,6 +796,36 @@ func _launch_cooled(data: BulletData, p_angle: float, p_slot: Variant, p_positio
 		p_position,
 	)
 	return true
+
+
+## 发射前的三道门 + BulletManager 检查，通过后**占用一次冷却**并返回 BulletManager；
+## 不通过返回 null 且**不消耗任何状态**（累积型模块下一帧会自己再试，弹药不会消失）。
+## 单发（`_launch_cooled`）与齐射（`fire_turret_volley`）都走这里，判断只写一份：
+##   1. 只有武器类模块能射出真实子弹（见 RaftConfig.can_fire）。核心虽然没有枪，
+##      它照样会造弹、弹药照样在链内流动，只是永远走不到这里
+##   2. 场上没有敌人就不发射。**放在冷却判断之前**：被敌人缺席拦下不算一次发射，
+##      敌人一出现就该立刻能打，而不是先白等一个 fire_interval
+##   3. 这个档位还在冷却就拒绝发射
+##   4. 找不到 BulletManager（预览实例没有所属的船）也不算一次发射
+func _begin_launch(p_slot: Variant) -> BulletManager:
+	if config == null or not config.can_fire:
+		return null
+	if not _has_enemy():
+		return null
+	if int(_fire_left.get(p_slot, 0)) > 0:
+		return null
+	var bullet_manager := _get_bullet_manager()
+	if bullet_manager == null:
+		# 预览实例（背包槽 / 拖拽预览）没有所属的船，本来就没有 BulletManager，
+		# 这是正常情况、不该报错；真船上的模块取不到才是接线或配置错了
+		if _find_ship() != null:
+			push_error("木筏 %s 找不到 BulletManager，无法发射" % name)
+		return null
+
+	# 真的打出去了才进入冷却。找不到 BulletManager 不算一次发射，
+	# 否则配置一错就会静默地少打，还查不出原因
+	_fire_left[p_slot] = _fire_interval_frames
+	return bullet_manager
 
 
 ## 场上最近的敌人（`entity_enemy` 分组），没有就返回空
@@ -943,6 +949,39 @@ func fire_turret(data: BulletData) -> bool:
 	if not is_turret_aimed():
 		return false
 	return _launch_cooled(data, turret_angle, Direction.NONE, _turret_muzzle_world())
+
+
+## 炮塔**齐射**（导弹发射巢）：一次打出多发，共用一次瞄准判定与一份冷却。
+## 每发沿炮塔朝向展开扇面（p_spread_deg = 总扩散角，度），并在垂直方向横向错开
+## （p_lateral = 相邻两发间距，世界像素）——对应发射巢里并排的几根管。
+## 打不出去（没对准 / 没敌人 / 冷却没到 / 没有 BulletManager）时返回 false，
+## 调用方把整轮留着下帧再试，发数不会凭空消失
+func fire_turret_volley(p_datas: Array[BulletData], p_spread_deg: float = 0.0, p_lateral: float = 0.0) -> bool:
+	if config == null or not config.can_fire or not config.has_turret:
+		return false
+	if p_datas.is_empty():
+		return false
+	if not is_turret_aimed():
+		return false
+	var bullet_manager := _begin_launch(Direction.NONE)
+	if bullet_manager == null:
+		return false
+
+	AudioManager.play_sfx(&"xjimix2", -26.0)
+
+	var count := p_datas.size()
+	var step_index := maxf(float(count - 1), 1.0)
+	var perp := Vector2.from_angle(turret_angle + PI * 0.5)
+	var origin := _turret_muzzle_world()
+	for i in count:
+		var entry := p_datas[i]
+		if entry == null:
+			continue
+		var k := float(i) - float(count - 1) * 0.5
+		var angle := turret_angle + deg_to_rad(p_spread_deg) * (k / step_index)
+		var pos := origin + perp * (p_lateral * k)
+		bullet_manager.request_launch(entry.duplicate(true) as BulletData, angle, pos)
+	return true
 
 
 ## 面段位置的**世界坐标**版，给发射用
