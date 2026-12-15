@@ -13,10 +13,26 @@ extends Node2D
 ## 贴图覆盖 `texture_span × texture_span` 世界像素、以轴心为中心（默认 32 = 2 格）；
 ## 设了贴图就不再画占位炮管。电磁炮已换（`_Project/Arts/rafts/armor_pierce_turret.png`：
 ## 八边形炮塔 + 两根平行加速线圈）。
+##
+## **多帧贴图**（导弹发射巢「打一发少一发」）：设 `turret_frames` 数组，下标 0 = 打空、最后一帧 = 装满，
+## 由 `rack_remaining` 选帧；导弹状态经 `Raft.set_turret_rack_remaining()` 写入。设了 `turret_frames`
+## 就优先按帧画，`turret_texture` 不再用。
 
 @export var turret_texture: Texture2D:
 	set(value):
 		turret_texture = value
+		queue_redraw()
+## 多帧贴图：下标 0 = 打空，依次到满（导弹发射巢：剩余 4/3/2/1/0 发）；优先级高于 `turret_texture`
+@export var turret_frames: Array[Texture2D] = []:
+	set(value):
+		turret_frames = value
+		queue_redraw()
+## 当前剩余装填数（0..turret_frames.size()-1），由导弹状态通过 `Raft.set_turret_rack_remaining()` 写入
+@export var rack_remaining: int = 0:
+	set(value):
+		if rack_remaining == value:
+			return
+		rack_remaining = value
 		queue_redraw()
 ## 贴图覆盖的世界边长（像素）；贴图中心 = 轴心（本地原点）
 @export var texture_span: float = 32.0:
@@ -42,6 +58,12 @@ const HUB_RING_RADIUS: float = 2.0
 
 
 func _draw() -> void:
+	if not turret_frames.is_empty():
+		var frame := turret_frames[clampi(rack_remaining, 0, turret_frames.size() - 1)]
+		if frame != null:
+			var half := texture_span * 0.5
+			draw_texture_rect(frame, Rect2(-half, -half, texture_span, texture_span), false)
+			return
 	if turret_texture != null:
 		var half := texture_span * 0.5
 		draw_texture_rect(turret_texture, Rect2(-half, -half, texture_span, texture_span), false)
@@ -70,3 +92,8 @@ func _draw() -> void:
 	# 轴心：深色底圆 + 亮色环，压住中心图标的一部分，读作「炮塔转轴」
 	draw_circle(Vector2.ZERO, HUB_RADIUS, DARK)
 	draw_arc(Vector2.ZERO, HUB_RING_RADIUS, 0.0, TAU, 20, METAL, 1.2, true)
+
+
+## 供 `Raft.set_turret_rack_remaining()` 调用：设置当前剩余装填数（只有多帧贴图才有意义）
+func set_rack_remaining(p_count: int) -> void:
+	rack_remaining = p_count

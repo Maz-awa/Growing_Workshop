@@ -3,7 +3,11 @@
 [ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/raft/raft.gd" id="1_raft"]
 [ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_tex"]
 [ext_resource type="Script" uid="uid://8cjkeb7j7e4l" path="res://_Project/raft/raft_turret.gd" id="4_turret"]
-[ext_resource type="Texture2D" uid="uid://cmcu5la4p0v7q" path="res://_Project/Arts/rafts/homing_turret.png" id="5_turret_tex"]
+[ext_resource type="Texture2D" uid="uid://bhrqrl2my60tt" path="res://_Project/Arts/rafts/homing_turret_0.png" id="5_t0"]
+[ext_resource type="Texture2D" uid="uid://brk87c50j7x7q" path="res://_Project/Arts/rafts/homing_turret_1.png" id="6_t1"]
+[ext_resource type="Texture2D" uid="uid://b8bafu0jlgjn0" path="res://_Project/Arts/rafts/homing_turret_2.png" id="7_t2"]
+[ext_resource type="Texture2D" uid="uid://brddclyvp0rvt" path="res://_Project/Arts/rafts/homing_turret_3.png" id="8_t3"]
+[ext_resource type="Texture2D" uid="uid://bes70sgmqhip3" path="res://_Project/Arts/rafts/homing_turret_4.png" id="9_t4"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_hit"]
 radius = 6.4
@@ -26,4 +30,5 @@ shape = SubResource("CircleShape2D_hit")
 [node name="Turret" type="Node2D" parent="."]
 z_index = 11
 script = ExtResource("4_turret")
-turret_texture = ExtResource("5_turret_tex")
+turret_frames = Array[Texture2D]([ExtResource("5_t0"), ExtResource("6_t1"), ExtResource("7_t2"), ExtResource("8_t3"), ExtResource("9_t4")])
+rack_remaining = 4

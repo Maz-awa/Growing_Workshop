@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cmcu5la4p0v7q"
-path="res://.godot/imported/homing_turret.png-b768d89f529e843b895aaebeed73fcc0.ctex"
+uid="uid://brddclyvp0rvt"
+path="res://.godot/imported/homing_turret_3.png-7a86a5b87102ae3162477c0148be557a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://_Project/Arts/rafts/homing_turret.png"
-dest_files=["res://.godot/imported/homing_turret.png-b768d89f529e843b895aaebeed73fcc0.ctex"]
+source_file="res://_Project/Arts/rafts/homing_turret_3.png"
+dest_files=["res://.godot/imported/homing_turret_3.png-7a86a5b87102ae3162477c0148be557a.ctex"]
 
 [params]
 

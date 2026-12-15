@@ -875,6 +875,13 @@ func _init_turret() -> void:
 		_turret_node.global_rotation = turret_angle
 
 
+## 导弹发射巢这类「打一发少一发」的炮塔：把剩余装填数告诉 Turret 节点
+## （Turret 有 `set_rack_remaining` 才会响应——靠 `turret_frames` 切帧显示要少的那一发）
+func set_turret_rack_remaining(p_count: int) -> void:
+	if _turret_node != null and _turret_node.has_method(&"set_rack_remaining"):
+		_turret_node.set_rack_remaining(p_count)
+
+
 ## 每物理帧：炮塔朝目标方向转，受 `turret_turn_speed` 限速。
 ## 放在 `_physics_process` 里各模块行为之前，保证同一帧里开的火用的是这一帧的炮塔朝向。
 ## 预览实例（背包槽 / 拖拽预览）不在船上：`_find_ship()` 为空，直接不转
