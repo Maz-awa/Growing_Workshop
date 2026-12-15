@@ -27,6 +27,15 @@ const NOZZLE_COLOR := Color(0.55, 0.55, 0.58, 0.85)
 const NOZZLE_LENGTH_RATIO: float = 0.55
 const NOZZLE_THICK_RATIO: float = 0.2
 
+## ---- 炮塔（底座之上可旋转的部件，见 RaftConfig.has_turret）----
+## 炮口到模块中心的距离占格子的比例（0.5 格 = 8 世界像素），
+## 与占位炮塔的炮口位置（raft_turret.gd 的 BARREL_TIP）对齐
+const TURRET_MUZZLE_OFFSET_RATIO: float = 0.5
+## 炮塔与目标方向夹角小于这个值才开火（弧度，约 3°）。
+## 炮塔朝哪、子弹就往哪飞：还在转的时候不开火，等下一颗弹药 / 下一帧再试，
+## 否则会出现「炮管还朝左、子弹已经朝右飞」的错位
+const TURRET_AIM_TOLERANCE: float = 0.0524
+
 ## ---- 喷口动画（纯表现，不进物理）----
 ## 喷口底板的呼吸：静止时也缓慢明暗起伏，读作「这是个会出气的口」而不是
 ## 一块灰色贴纸。幅度必须小——太大就成了在出力，会误导玩家
@@ -140,6 +149,11 @@ static func segment_world_cell(p_cell: Vector2i, p_size: Vector2i, p_rot: int,
 		# 端口三角按本地方向画，转向后要重画
 		if is_node_ready():
 			queue_redraw()
+		# 组装时转模块（Q/E）：炮塔默认「朝底座前方」（本地 UP 的世界方向），跟着回正；
+		# 航行中炮塔由 _tick_turret() 自己追目标，不经过这个 setter
+		if is_node_ready() and _turret_node != null and config != null and config.has_turret:
+			turret_angle = global_rotation - PI * 0.5
+			_turret_node.global_rotation = turret_angle
 			
 ## 是否允许发射，只对 auto_tick 的配置有效（核心与弹射模块都受它管）
 var is_firing: bool = true
@@ -232,6 +246,12 @@ var _fire_interval_frames: int = 1
 @onready var _body: Sprite2D = $Body
 @onready var _center_sprite: Sprite2D = $Center
 
+## 炮塔当前的世界朝向（弧度，0 = 朝右，+X）。只有 `config.has_turret` 的模块会
+## 转动它；**独立于底座朝向**——船体旋转时炮塔保持世界空间里的瞄准方向
+var turret_angle: float = 0.0
+## 预制体里的 `Turret` 子节点（炮塔的可旋转部件）；非武器模块没有这个节点，为 null
+var _turret_node: Node2D = null
+
 
 ## 建实例：按 cell 定位到矩形中心 → 算节拍 → 建表现与行为 → 按尺寸换命中面
 ## **根节点 modulate 保持白色**：Area2D 的调制会向下乘给 Body/Center，颜色由各自管
@@ -253,6 +273,7 @@ func _ready() -> void:
 	_refresh_interval_frames()
 	
 	_refresh_center_sprite()
+	_init_turret()
 	_create_visual_state()
 	
 	behavior = _create_behavior()
@@ -275,6 +296,9 @@ func _physics_process(delta: float) -> void:
 	# 少拦一处（比如只拦 _tick_interval）就会漏掉被动模块的结算与推力消费
 	if not logic_enabled:
 		return
+
+	# 炮塔转向放在各模块行为/开火之前：同一帧里开火用的就是这一帧最新的炮塔朝向
+	_tick_turret(delta)
 
 	if behavior != null:
 		behavior.physics_update(delta)
@@ -695,13 +719,15 @@ func _flush_output(entry: Dictionary) -> void:
 	# **非武器模块连敌人表都不查**：一条链上大多数是纯中继，
 	# 每颗弹都扫一遍分组纯属浪费。
 	#
-	# 走 launch_at（冷却档位 NONE），所以一块模块的「朝敌开火」共用一份
-	# fire_interval：5 格宽的边有 5 个出口时也只打一发，不会一帧糊出 5 发
+	# 走 fire_turret（冷却档位 NONE）：沿炮塔当前朝向、从炮口射出；
+	# 炮塔还在转向时这一发不发射（数据仍照常送下游，弹药不丢）。
+	# 一块模块的「开火」共用一份 fire_interval：5 格宽的边有 5 个出口时
+	# 也只打一发，不会一帧糊出 5 发
 	var enemy: Node2D = null
 	if config != null and config.can_fire:
 		enemy = _nearest_enemy()
 		if enemy != null:
-			launch_at(data, (enemy.global_position - global_position).angle())
+			fire_turret(data)
 
 	# 连接可能因为下游被拆而失效，此时退回发射，数据不丢
 	if link != null and link.deliver(data, Direction.opposite(out_dir)):
@@ -815,8 +841,100 @@ func _nearest_enemy() -> Node2D:
 ## 场上有没有敌人。敌人的唯一登记处是 `entity_enemy` 分组（EnemyShip._on_ready）
 func _has_enemy() -> bool:
 	return _nearest_enemy() != null
-	
-	
+
+
+# ======================== 炮塔（底座之上可旋转的部件） ========================
+# 武器模块 = 底座（本 Raft 节点：占格、端口、弹药链、外观）+ 炮塔（预制体里的 Turret 子节点）。
+# 炮塔朝向独立于底座朝向：船体怎么转、底座朝哪都不影响它，它只认世界空间里的目标。
+# 以上所有逻辑在 `Raft` 里，`cannon_state`（重炮）用 `fire_turret()` 走同一套。
+
+
+## 从预制体里找炮塔节点并初始化朝向。
+## 只有 `RaftConfig.has_turret` 的模块有这个节点；其余模块没有 → `_turret_node` 保持 null，
+## `_tick_turret()` / `fire_turret()` 靠它走旧逻辑（非武器模块本来也不开火）
+func _init_turret() -> void:
+	_turret_node = get_node_or_null(^"Turret") as Node2D
+	if config == null or not config.has_turret:
+		return
+	# 静置朝向 = 底座前方（本地 UP 的世界方向）。航行中马上会被 _tick_turret 取代，
+	# 组装场景里逻辑停掉，显示的就是这个朝向
+	turret_angle = global_rotation - PI * 0.5
+	if _turret_node != null:
+		_turret_node.global_rotation = turret_angle
+
+
+## 每物理帧：炮塔朝目标方向转，受 `turret_turn_speed` 限速。
+## 放在 `_physics_process` 里各模块行为之前，保证同一帧里开的火用的是这一帧的炮塔朝向。
+## 预览实例（背包槽 / 拖拽预览）不在船上：`_find_ship()` 为空，直接不转
+func _tick_turret(delta: float) -> void:
+	if _turret_node == null or config == null or not config.has_turret:
+		return
+	if _find_ship() == null:
+		return
+	var target := _turret_target_angle()
+	var diff := wrapf(target - turret_angle, -PI, PI)
+	var max_step := maxf(config.turret_turn_speed, 0.0) * delta
+	if absf(diff) <= max_step:
+		turret_angle = target
+	else:
+		turret_angle = wrapf(turret_angle + signf(diff) * max_step, -PI, PI)
+	_turret_node.global_rotation = turret_angle
+
+
+## 炮塔该朝哪（世界角度）：
+## 1) 按住鼠标左键 = 手动覆盖 → 朝鼠标位置；
+## 2) 否则有敌人 → 朝最近的敌人；
+## 3) 都没有 → 回正到底座前方（本地 UP 的世界方向），不留在上一次的方向
+func _turret_target_angle() -> float:
+	if _is_manual_aim():
+		var to_mouse := get_global_mouse_position() - global_position
+		if to_mouse.length_squared() > 0.0001:
+			return to_mouse.angle()
+	var enemy := _nearest_enemy()
+	if enemy != null:
+		return (enemy.global_position - global_position).angle()
+	return global_rotation - PI * 0.5
+
+
+## 手动瞄准：航行中按住鼠标左键。右键已被 `focus_mode`（显示判定点）占用，
+## 所以这里用左键；不能用 `InputEventMouseButton` 监听——按住是持续状态，
+## 每帧查 `Input.is_mouse_button_pressed` 最简单也最稳
+func _is_manual_aim() -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
+## 炮口的世界坐标：沿炮塔朝向、距模块中心 `TURRET_MUZZLE_OFFSET_RATIO` 格
+func _turret_muzzle_world() -> Vector2:
+	return global_position + Vector2.from_angle(turret_angle) * CELL_SIZE * TURRET_MUZZLE_OFFSET_RATIO
+
+
+## 炮塔是否已经对准目标（误差在 `TURRET_AIM_TOLERANCE` 内）。
+## 没有炮塔 / 非武器模块返回 true（不阻挡任何东西）
+func is_turret_aimed() -> bool:
+	if config == null or not config.has_turret:
+		return true
+	var diff := wrapf(_turret_target_angle() - turret_angle, -PI, PI)
+	return absf(diff) <= TURRET_AIM_TOLERANCE
+
+
+## 炮塔开火：沿**炮塔当前朝向**、从**炮口**射出。
+## 炮塔还在转（没对准目标）时这一发不发射 → 返回 false，数据仍照常送下游不丢；
+## 攒着发数的模块（炮台）下一帧再试。
+## 没有炮塔的 can_fire 模块（理论上不存在，兜底）走原来的 `launch_at`（模块中心、朝敌人）
+## 冷却档位用 Direction.NONE：与原来的 launch_at 一致，一块模块的「开火」共用一份冷却
+func fire_turret(data: BulletData) -> bool:
+	if config == null or not config.can_fire:
+		return false
+	if not config.has_turret:
+		var enemy := _nearest_enemy()
+		if enemy == null:
+			return false
+		return launch_at(data, (enemy.global_position - global_position).angle())
+	if not is_turret_aimed():
+		return false
+	return _launch_cooled(data, turret_angle, Direction.NONE, _turret_muzzle_world())
+
+
 ## 面段位置的**世界坐标**版，给发射用
 ## 船会移动，出生点必须在发射那一刻换算成世界坐标；
 ## 动画用的是局部版 get_segment_pos（transit_root 与 RaftManager 同坐标系）
