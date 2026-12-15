@@ -71,7 +71,6 @@ var _started: bool = false
 @onready var gold_label: Label = %GoldLabel
 @onready var shop_panel: ShopPanel = %ShopPanel
 @onready var thruster_key_panel: ThrusterKeyPanel = %ThrusterKeyPanel
-@onready var wire_button: Button = %WireButton
 
 
 func _ready() -> void:
@@ -81,7 +80,6 @@ func _ready() -> void:
 	clear_orphans_button.pressed.connect(_on_clear_orphans_pressed)
 	shop_button.pressed.connect(_on_shop_pressed)
 	voyage_button.pressed.connect(_on_voyage_pressed)
-	wire_button.toggled.connect(_on_wire_toggled)
 
 
 func get_camera() -> Camera2D:
@@ -93,11 +91,6 @@ func _physics_process(_delta: float) -> void:
 		_started = true
 		_start()
 		return
-
-	# W 切换拉线模式（面板打开时不抢键）
-	if Input.is_action_just_pressed(&"wire_mode") \
-			and not shop_panel.visible and not thruster_key_panel.visible:
-		toggle_wire_mode()
 
 	_refresh_status_labels()
 
@@ -226,7 +219,6 @@ func _save_layout() -> void:
 		placement.raft_rot = raft.raft_rot
 		placement.config = raft.config
 		run_data.layout.append(placement)
-	run_data.wires = player_ship.raft_manager.get_wire_cells()
 
 
 ## 按 run_data.layout 把玩家木筏摆回来，核心由 initial_layout 生成
@@ -241,32 +233,12 @@ func _restore_layout() -> void:
 		# 补上的模块也得是停的，否则「组装时模块不跑」只在切换那一刻成立
 		if raft != null:
 			raft.logic_enabled = false
-	# 模块摆完再铺电线：电网按模块+电线一起结算（进组装就断电的模块是正常的）
-	manager.set_wire_cells(run_data.wires)
 
 
 func _refresh_status_labels() -> void:
 	if not is_instance_valid(gold_label):
 		return
-	gold_label.text = "金币 %d    %s" % [int(RunData.gold), get_power_status_text()]
-
-
-## 拉线模式开关（按钮 / W 键共用）。状态同时写进 interaction
-func toggle_wire_mode() -> void:
-	var next := not wire_button.button_pressed
-	wire_button.set_pressed_no_signal(next)
-	interaction.set_wire_mode(next)
-
-
-func _on_wire_toggled(p_pressed: bool) -> void:
-	interaction.set_wire_mode(p_pressed)
-
-
-## 关闭拉线模式（打开商店 / 喷口按键面板前调，避免面板关掉后还停在拉线态）
-func _exit_wire_mode() -> void:
-	if wire_button.button_pressed:
-		wire_button.set_pressed_no_signal(false)
-	interaction.set_wire_mode(false)
+	gold_label.text = "金币 %d" % int(RunData.gold)
 
 
 ## 全体模块的逻辑总闸。与 set_all_cores_firing() **不是一回事**：
@@ -622,7 +594,6 @@ func _on_clear_orphans_pressed() -> void:
 func _on_shop_pressed() -> void:
 	if shop_panel.visible:
 		return
-	_exit_wire_mode()
 	shop_panel.run_data = run_data
 	shop_panel.configs = raft_configs
 	shop_panel.on_changed = _on_shop_changed
@@ -644,7 +615,6 @@ func _on_shop_changed() -> void:
 func _on_thruster_key_pressed() -> void:
 	if thruster_key_panel.visible:
 		return
-	_exit_wire_mode()
 	thruster_key_panel.run_data = run_data
 	thruster_key_panel.player_ship = player_ship
 	thruster_key_panel.camera = get_camera()
@@ -658,7 +628,7 @@ func _on_thruster_key_closed() -> void:
 	# 而界面明明显示已绑好，他下次进来会以为存档坏了。
 	# ⚠️ 必须走 save_now()（内部先 _save_layout() 再写盘）：
 	# 以前直接 Write(run_data.to_dict())，run_data.layout 还是旧的（空），
-	# 等于把拼好的船和电线一起从存档里抹掉，重开游戏就只剩核心
+	# 等于把拼好的船从存档里抹掉，重开游戏就只剩核心
 	save_now()
 	interaction.set_active(true)
 

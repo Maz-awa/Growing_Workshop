@@ -13,7 +13,7 @@ extends Control
 ## 摆放是玩家的动作。自动塞进 layout 还得算空位，算错了就是叠在一起的模块
 
 ## 分类栏的顺序；「全部」是筛选项，不是模块自己的分类
-const CATEGORIES: Array[String] = ["全部", "武器", "功能", "护盾", "推进", "能源"]
+const CATEGORIES: Array[String] = ["全部", "武器", "功能", "护盾", "推进"]
 ## 分类栏下方的一行提示
 const CATEGORY_HINTS := {
 	"全部": "所有模块 · 点分类栏筛选",
@@ -21,7 +21,6 @@ const CATEGORY_HINTS := {
 	"功能": "改变弹药的路径、数量，或把弹药换成金币",
 	"护盾": "把弹药变成护盾，替船体挡伤害",
 	"推进": "绑定按键后推进，消耗弹药充能",
-	"能源": "发电供电；耗电模块都要用电线连到它",
 }
 ## 模块没写分类（或写了未知分类）时归到这一类
 const FALLBACK_CATEGORY := "功能"
@@ -417,21 +416,9 @@ func _make_card(p_config: RaftConfig) -> Button:
 	return button
 
 
-## 卡片第二行：供电/耗电 + 尺寸
+## 卡片第二行：尺寸
 func _make_info_text(p_config: RaftConfig) -> String:
-	var power_text := ""
-	if p_config.is_generator:
-		power_text = "供电 %s" % _number_text(p_config.power_output)
-	else:
-		power_text = "耗电 %s" % _number_text(p_config.power_draw)
-	return "%s · 尺寸 %d×%d" % [power_text, p_config.size.x, p_config.size.y]
-
-
-## 整数就显示整数（8 而不是 8.0），否则保留一位小数
-func _number_text(p_value: float) -> String:
-	if is_equal_approx(p_value, roundf(p_value)):
-		return str(int(roundf(p_value)))
-	return "%.1f" % p_value
+	return "尺寸 %d×%d" % [p_config.size.x, p_config.size.y]
 
 
 func _make_label(p_text: String, p_font_size: int, p_color: Color) -> Label:

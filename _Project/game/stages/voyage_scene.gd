@@ -191,7 +191,7 @@ func _refresh_status_labels() -> void:
 			roundi(p.x), roundi(p.y), cell.x, cell.y
 		]
 	if is_instance_valid(gold_label):
-		gold_label.text = "金币 %d    %s" % [int(RunData.gold), get_power_status_text()]
+		gold_label.text = "金币 %d" % int(RunData.gold)
 
 
 ## 玩家血条下方的 BOSS 读数。**每帧找一次组**：BOSS 的生死由波次状态管，
@@ -698,8 +698,6 @@ func _restore_layout() -> void:
 			continue
 		# 航行场景里模块本来就在跑（默认 logic_enabled = true），不用额外覆盖
 		manager.spawn_raft(placement)
-	# 模块摆完再铺电线：电网按模块+电线一起结算
-	manager.set_wire_cells(run_data.wires)
 
 
 ## 相机向**船体几何中心**靠拢。用指数插值而不是直接赋值：
@@ -774,7 +772,6 @@ func _save_layout() -> void:
 		placement.raft_rot = raft.raft_rot
 		placement.config = raft.config
 		run_data.layout.append(placement)
-	run_data.wires = player_ship.raft_manager.get_wire_cells()
 
 
 ## 统一开关所有主动输出模块的产出（核心 + 聚能 + 弹射这类定时模块）

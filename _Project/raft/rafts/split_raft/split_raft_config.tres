@@ -17,5 +17,4 @@ auto_tick = true
 run_interval = 0.3
 behavior_script = ExtResource("1_vp7tp")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
-power_draw = 2.0
 price = 20

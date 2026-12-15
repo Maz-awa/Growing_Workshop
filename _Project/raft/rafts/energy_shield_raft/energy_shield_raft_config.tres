@@ -15,5 +15,4 @@ category = "护盾"
 description = "吸收整颗弹药，按能量的 20% 转为护盾"
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
-power_draw = 3.0
 price = 30

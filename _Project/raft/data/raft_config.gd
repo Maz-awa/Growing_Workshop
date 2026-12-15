@@ -5,10 +5,10 @@ extends Resource
 
 ## 显示名，拼船候选池里用
 @export var display_name: String = ""
-## 商店分类。取值见 ShopPanel.CATEGORIES（「武器」「功能」「护盾」「推进」「能源」）；
+## 商店分类。取值见 ShopPanel.CATEGORIES（「武器」「功能」「护盾」「推进」）；
 ## 留空或写错时商店统一归到「功能」
 @export var category: String = ""
-## 商店里的一行说明，写「这个东西做什么」，不写数值表（数值看 power_draw/price）
+## 商店里的一行说明，写「这个东西做什么」，不写数值表（数值看 price / 尺寸）
 @export var description: String = ""
 ## 尺寸，单边 1..5。锚点是旋转后包围盒的左上格（见 Raft.cell）
 ## 占多格不会放大产量：外圈面段数随尺寸反而摊薄（5×5 是 20 段 / 25 格 = 0.8 段每格，
@@ -47,16 +47,6 @@ extends Resource
 ## 但它们只是把上游给的弹药排出去，自己不造弹。合并字段会让它们凭空多出产量
 ## 也必须与 is_core 分开：聚能模块要造弹，但它是可拆可存的普通模块
 @export var generates_ammo: bool = false
-
-## ---- 能源系统 ----
-## 是否为发电机。发电机自己产电，**不需要接电线**，也不算耗电模块
-@export var is_generator: bool = false
-## 发电功率。只在 is_generator 为 true 时有意义，其余模块保持 0
-@export var power_output: float = 0.0
-## 工作时需要从电网里拉的电力。默认 1，按模块强弱在各自的 .tres 里覆盖
-## **核心与发电机不耗电**：核心永远是整条船的动力源根，不看这个字段；
-## 发电机自身也不吃电。这两个在 Raft.operates() 里直接放行
-@export var power_draw: float = 1.0
 
 ## 是否允许把弹药**射出船体**（变成真实子弹）。只有武器类模块为 true：
 ## 普通 / 破甲弹 / 重炮；其余模块一律只做链内传递
@@ -160,9 +150,6 @@ func get_dirs_of_kind(p_kind: int) -> Array[int]:
 ## （能不能从核心走到这块）由放置时的端口链校验负责
 func validate_ports() -> Array[String]:
 	var errors: Array[String] = []
-	# 发电机不参与弹药链路，没有端口是正常的（它靠物理相邻和电线供电）
-	if is_generator:
-		return errors
 	var ins := get_dirs_of_kind(PortKind.INPUT).size()
 	var outs := get_dirs_of_kind(PortKind.OUTPUT).size()
 	

@@ -98,21 +98,6 @@ func get_camera_position_for_center(p_zoom: float, p_world_point: Vector2) -> Ve
 	return p_world_point - (target - viewport_center) / maxf(p_zoom, 0.01)
 
 
-## 顶部状态栏的「电力 耗/发」文本，两个场景共用
-## 总耗电 > 总发电时标「过载！」；有耗电模块没接到电时标「断电！」
-func get_power_status_text() -> String:
-	var ship := get_node_or_null("%PlayerShip") as PlayerShip
-	if ship == null:
-		return ""
-	var s := ship.raft_manager.get_power_summary()
-	var text := "电力 %d/%d" % [int(round(float(s["demand"]))), int(round(float(s["supply"])))]
-	if int(s["overloaded"]) > 0:
-		text += " 过载！"
-	elif int(s["unpowered"]) > 0:
-		text += " 断电！"
-	return text
-
-
 ## 子类返回自己的相机，没有相机时返回空
 func get_camera() -> Camera2D:
 	return null

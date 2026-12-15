@@ -18,16 +18,16 @@ extends Resource
 ## v9：加入新手教程进度（tutorial_step）
 ## v10：教程从「按条件推进」改成「按对话推进」，旧进度号对不上，读档时归零
 ## v11：加入玩家与飞船的名字（教程里让玩家自己起）
-## v12：加入电线（wires）——能源系统，电线格与模块一样落盘
+## v12：曾加入电线（wires）与发电机——能源系统
+## v13：**移除能源系统**。发电机、电线、断电判定全部删除，回到「弹药端口链」玩法；
+##      wires 字段不再读写，v12 存档里的 wires 直接忽略；
+##      教程删掉「拉电线」一句，v12 存档的 tutorial_step ≥ 8 回退一位
 ## 旧版存档没有背包概念，升级后按新档重开，起始候选由 Sandbox 发
-const CURRENT_VERSION: int = 12
+const CURRENT_VERSION: int = 13
 
 @export var version: int = CURRENT_VERSION
 ## 玩家放在船上的木筏，不含核心木筏（核心永远由 PlayerShip 的初始布局生成）
 @export var layout: Array[RaftPlacement] = []
-## 船上的电线格（v12）。格心口径，与 layout 同一坐标系
-## 电线不占模块格，也不进 layout：拆装模块不影响电线，拆发电机线路就断电
-@export var wires: Array[Vector2i] = []
 ## 还在背包里的候选模块，顺序即背包显示顺序
 ## 这是唯一的背包真相：解锁新模块时塞进来并落盘，
 ## 组装面板只负责显示它，不再自己随机抽
@@ -144,10 +144,6 @@ func to_dict() -> Dictionary:
 			"rot": placement.raft_rot,
 		})
 		
-	var wires_list: Array = []
-	for c in wires:
-		wires_list.append([c.x, c.y])
-
 	var bag_list: Array[String] = []
 	for config in bag:
 		if config == null:
@@ -167,7 +163,6 @@ func to_dict() -> Dictionary:
 	return {
 		"version": version,
 		"layout": layout_list,
-		"wires": wires_list,
 		"bag": bag_list,
 		"thruster_slots": thruster_slots,
 		"thruster_keys": keys_list,
@@ -212,14 +207,7 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 			if placement != null:
 				data.layout.append(placement)
 				
-	# 电线（v12）。旧档没有这个字段：空数组 = 没拉过线
-	# 注意老档的电线全无 → 模块全断电，但旧档教程早已做完，不会卡教学
-	var raw_wires: Variant = p_dict.get("wires", [])
-	if raw_wires is Array:
-		for entry in raw_wires as Array:
-			if entry is Array and (entry as Array).size() >= 2:
-				var wa := entry as Array
-				data.wires.append(Vector2i(int(wa[0]), int(wa[1])))
+	# 电线（v12 的 wires 字段）在 v13 已废弃：存档里出现也只是忽略，不报错
 
 	var raw_bag: Variant = p_dict.get("bag", [])
 	if raw_bag is Array:
@@ -291,10 +279,10 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 	# 低于 v10 的档一律从头开始，反正对话本来就是从第一句讲的
 	var save_version := int(p_dict.get("version", 0))
 	data.tutorial_step = int(p_dict.get("tutorial_step", 0)) if save_version >= 10 else 0
-	# v12 在「放模块」与「配喷口按键」之间插入了「拉电线」一句：
-	# 老档已经过了这个位置的话，序号往后挪一位，才能对上同一句台词
-	if save_version >= 10 and save_version < 12 and data.tutorial_step >= 7:
-		data.tutorial_step += 1
+	# v12 在「放模块」与「配喷口按键」之间插过一句「拉电线」，v13 删掉了：
+	# v12 存档里已经过了那一句的（step ≥ 8）序号往回挪一位，对上旧台词表
+	if save_version == 12 and data.tutorial_step >= 8:
+		data.tutorial_step = mini(data.tutorial_step - 1, 12)
 
 	# 玩家与飞船的名字（v11）。缺字段就是空串，显示时由教程那边退到默认称呼
 	data.player_name = String(p_dict.get("player_name", ""))

@@ -13,25 +13,6 @@ extends Node2D
 ## 5×5 模块在 grid 里占 25 个条目，直接 values() 会把同一块数 25 次
 var grid: Dictionary[Vector2i, Raft] = {}
 
-## ---- 能源系统：电线与电网 ----
-## 电线占用的格子（格心口径，与木筏同一坐标系）。**一格只能有一根线**
-## 电线必须从发电机或已有电线上长出来、不能压在模块上，所以两条线不会交叉
-var wire_cells: Dictionary[Vector2i, bool] = {}
-## 每个电线格所属网络是否带电（给绘制用）。由 _update_power() 写入
-var wire_powered: Dictionary[Vector2i, bool] = {}
-
-## HUD 用的汇总（由 _update_power() 写入）：全船总发电 / 总耗电 / 断电模块数 / 过载网络数
-var _power_supply: float = 0.0
-var _power_demand: float = 0.0
-var _power_unpowered: int = 0
-var _power_overloaded: int = 0
-var _power_has_generator: bool = false
-
-## 电线绘制颜色：通电（青）/ 断电（暗红）
-const WIRE_ON_COLOR := Color(0.4, 0.85, 1.0, 0.95)
-const WIRE_OFF_COLOR := Color(0.85, 0.3, 0.3, 0.7)
-const WIRE_WIDTH: float = 3.0
-
 ## 连接图是否需要重建
 ## 每次摆放/拆除只置这个标记，不实际建图——
 ## 建图要遍历全船格子并做方向匹配，每放一块都跑一遍毫无意义。
@@ -113,9 +94,6 @@ func collect_thrust() -> Array:
 	var torque := 0.0
 
 	for raft in get_rafts():
-		# 没通电的推进器不出力（is_burning() 也判了供电，这里再挡一道省去取状态）
-		if not raft.operates():
-			continue
 		var state := raft._current_state()
 		if not (state is ThrusterState):
 			continue
@@ -239,9 +217,6 @@ func build_links() -> void:
 func _validate_ports() -> void:
 	for raft in get_rafts():
 		if raft.config == null:
-			continue
-		# 发电机不参与弹药链路，配置没有端口是正常的（validate_ports 内部也放行）
-		if raft.config.is_generator:
 			continue
 		for message in raft.config.validate_ports():
 			push_warning("木筏配置有问题 —— " + message)
@@ -500,8 +475,6 @@ func rebuild() -> void:
 	for raft in get_rafts():
 		_register_cells(raft)
 		
-	_update_power()
-		
 		
 ## 把一块木筏登记到它占的每一格上
 ## 多格模块的每一格都指向同一实例，这样玩家点模块的任意一格都能拿到它
@@ -552,8 +525,6 @@ func place_raft(raft: Raft, cell: Vector2i) -> void:
 	# 拼船阶段每放一块就全船重建一遍完全是浪费，等进战斗时统一建一次
 	_links_dirty = true
 	raft.outputs.clear()
-	# 布局变了，电网跟着重算（新模块接通电线就立刻有电 / 拆走模块线路就断）
-	_update_power()
 	
 	
 ## 注销并销毁木筏，返回被删的节点供调用方回收它的配置
@@ -567,7 +538,6 @@ func remove_raft(cell: Vector2i) -> Raft:
 	_drop_links_to(raft)
 	_links_dirty = true
 	raft.queue_free()
-	_update_power()
 	return raft
 	
 	
@@ -578,213 +548,3 @@ func _drop_links_to(p_target: Raft) -> void:
 			var link: RaftLink = raft.outputs[key]
 			if link != null and link.to == p_target:
 				raft.outputs.erase(key)
-
-
-# ---- 能源系统：电线操作 ----
-
-func has_wire(cell: Vector2i) -> bool:
-	return wire_cells.has(cell)
-
-
-## 这一片格子里是否有电线（放模块时不能压线）
-func has_wire_in(p_cells: Array[Vector2i]) -> bool:
-	for cell_pos in p_cells:
-		if wire_cells.has(cell_pos):
-			return true
-	return false
-
-
-func get_wire_cells() -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	for c in wire_cells:
-		result.append(c as Vector2i)
-	return result
-
-
-## 用一整份电线格表替换当前电线（读档时用）
-func set_wire_cells(p_cells: Array) -> void:
-	wire_cells.clear()
-	for raw in p_cells:
-		if raw is Vector2i:
-			var cell: Vector2i = raw
-			if not grid.has(cell):
-				wire_cells[cell] = true
-	_update_power()
-	queue_redraw()
-
-
-## 放一格电线。模块上 / 已有电线处不能放，返回是否放成
-func add_wire(cell: Vector2i) -> bool:
-	if wire_cells.has(cell) or grid.has(cell):
-		return false
-	wire_cells[cell] = true
-	_update_power()
-	queue_redraw()
-	return true
-
-
-func remove_wire(cell: Vector2i) -> bool:
-	if not wire_cells.has(cell):
-		return false
-	wire_cells.erase(cell)
-	_update_power()
-	queue_redraw()
-	return true
-
-
-func clear_wires() -> void:
-	if wire_cells.is_empty():
-		return
-	wire_cells.clear()
-	_update_power()
-	queue_redraw()
-
-
-## HUD 用的电力汇总
-func get_power_summary() -> Dictionary:
-	return {
-		"supply": _power_supply,
-		"demand": _power_demand,
-		"unpowered": _power_unpowered,
-		"overloaded": _power_overloaded,
-		"has_wire": not wire_cells.is_empty(),
-		"has_generator": _power_has_generator,
-	}
-
-
-## 重新结算整张电网：哪些线带电、哪些模块有电
-##
-## 规则（与交接文档一致）：
-## - 节点 = 全部电线格 + 发电机占的格；四向相邻才连通
-## - 每个连通分量 = 一张电网：发电量 supply = 网内所有发电机 power_output 之和
-## - 耗电 = 与网内任一电线格四向相邻的耗电模块的 power_draw 之和（多格模块只算一次）
-## - 供电条件：supply > 0 且 demand <= supply；不满足则整张网断电（过载）
-## - 耗电模块只要挨着任意一张带电的网就算有电
-## - 核心与发电机永远算有电；没有挨着电线的耗电模块一律断电
-func _update_power() -> void:
-	wire_powered.clear()
-	_power_overloaded = 0
-
-	# ① 收集当前登记的模块（从 grid 反查，queue_free 中的旧节点不算）
-	var rafts: Array[Raft] = []
-	var seen_ids: Dictionary = {}
-	for c in grid:
-		var r: Raft = grid[c]
-		if r == null or not is_instance_valid(r):
-			continue
-		var rid := r.get_instance_id()
-		if seen_ids.has(rid):
-			continue
-		seen_ids[rid] = true
-		rafts.append(r)
-
-	# ② 发电机的占格集合 + 全船总发电 / 总耗电
-	var gen_cells: Dictionary[Vector2i, bool] = {}
-	var supply_total := 0.0
-	var demand_total := 0.0
-	for r in rafts:
-		if r.config == null:
-			continue
-		if r.config.is_generator:
-			supply_total += r.config.power_output
-			for c in Raft.occupied_cells(r.cell, r.config.size, r.raft_rot):
-				gen_cells[c] = true
-		elif not r.config.is_core:
-			demand_total += r.config.power_draw
-
-	# ③ 网络节点 = 电线格 ∪ 发电机格
-	var net: Dictionary[Vector2i, bool] = {}
-	for c in wire_cells:
-		net[c] = true
-	for c in gen_cells:
-		net[c] = true
-
-	# ④ 逐张网 BFS。同一张网内每台发电机只计一次功率
-	var visited: Dictionary[Vector2i, bool] = {}
-	var powered_ids: Dictionary = {}     # 耗电模块 instance_id -> true（通电）
-	for start in net:
-		if visited.has(start):
-			continue
-		var queue: Array[Vector2i] = [start]
-		visited[start] = true
-		var comp_wire: Array[Vector2i] = []
-		var comp_consumers: Dictionary = {}  # id -> true（本网内的耗电模块）
-		var comp_gens: Dictionary = {}       # id -> true
-		var supply := 0.0
-		var demand := 0.0
-		var head := 0
-		while head < queue.size():
-			var cell: Vector2i = queue[head]
-			head += 1
-			if wire_cells.has(cell):
-				comp_wire.append(cell)
-			if gen_cells.has(cell):
-				var g: Raft = grid.get(cell)
-				if g != null and g.config != null and g.config.is_generator:
-					var gid := g.get_instance_id()
-					if not comp_gens.has(gid):
-						comp_gens[gid] = true
-						supply += g.config.power_output
-			# 四向邻居：网络格继续走，耗电模块记进本网
-			for dir in Direction.DIRECTIONS:
-				var n: Vector2i = cell + Vector2i(Direction.dir_to_vec2(dir))
-				if net.has(n) and not visited.has(n):
-					visited[n] = true
-					queue.append(n)
-				var nr: Raft = grid.get(n)
-				if nr == null or nr.config == null or nr.config.is_core or nr.config.is_generator:
-					continue
-				var nid := nr.get_instance_id()
-				if not comp_consumers.has(nid):
-					comp_consumers[nid] = true
-					demand += nr.config.power_draw
-		var alive := supply > 0.0 and demand <= supply + 0.0001
-		if supply > 0.0 and demand > supply + 0.0001:
-			_power_overloaded += 1
-		for cell in comp_wire:
-			wire_powered[cell] = alive
-		if alive:
-			for id in comp_consumers:
-				powered_ids[id] = true
-
-	# ⑤ 写回每块模块的供电状态
-	var unpowered := 0
-	for r in rafts:
-		if r.config == null:
-			continue
-		if r.config.is_core or r.config.is_generator:
-			r.set_powered(true)
-			continue
-		var on := powered_ids.has(r.get_instance_id())
-		r.set_powered(on)
-		if not on:
-			unpowered += 1
-
-	_power_supply = supply_total
-	_power_demand = demand_total
-	_power_unpowered = unpowered
-	_power_has_generator = supply_total > 0.0
-	queue_redraw()
-
-
-## 画电线：先于子节点（模块）绘制，所以线在模块下面
-## 通电的线青色、断电的线暗红；挨着模块的格画半截接头到模块边上
-func _draw() -> void:
-	if wire_cells.is_empty():
-		return
-	var half_cell := Raft.CELL_SIZE * 0.5
-	for c in wire_cells:
-		var cell: Vector2i = c
-		var center := Vector2(cell) * Raft.CELL_SIZE
-		var on: bool = wire_powered.get(cell, false)
-		var color := WIRE_ON_COLOR if on else WIRE_OFF_COLOR
-		for dir in Direction.DIRECTIONS:
-			var n: Vector2i = cell + Vector2i(Direction.dir_to_vec2(dir))
-			if wire_cells.has(n):
-				draw_line(center, Vector2(n) * Raft.CELL_SIZE, color, WIRE_WIDTH)
-			elif grid.has(n):
-				var r: Raft = grid[n]
-				if r != null and is_instance_valid(r):
-					var step := Vector2(Direction.dir_to_vec2(dir))
-					draw_line(center, center + step * half_cell, color, WIRE_WIDTH)
-		draw_circle(center, 2.2, color)

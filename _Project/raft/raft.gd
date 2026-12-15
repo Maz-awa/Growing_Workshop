@@ -154,12 +154,6 @@ var is_firing: bool = true
 ## 拼出来的东西跟放下去的瞬间对不上，而界面上看不出任何异常。
 ## 停在 `_physics_process` 入口而不是逐个模块加判断：漏一个模块就是它还在偷偷跑。
 var logic_enabled: bool = true
-
-## 供电状态：这块模块有没有接到一条「接得到发电机且不过载」的电线上
-## 由 RaftManager 的电网结算统一写入，**别手工改**
-## 默认 true：背包槽 / 拖拽预览这类不在船上、不进电网的实例不会被压暗
-var powered: bool = true
-
 ## 行为，State 子类（状态机或单个状态），config 没配时为空
 var behavior: State
 ## 表现状态，不经过状态机，直接持有
@@ -238,9 +232,6 @@ var _fire_interval_frames: int = 1
 @onready var _body: Sprite2D = $Body
 @onready var _center_sprite: Sprite2D = $Center
 
-## 供电指示层：画在模块最上层（无电压暗 + 右上角状态点）
-var _power_indicator: PowerIndicator
-
 
 ## 建实例：按 cell 定位到矩形中心 → 算节拍 → 建表现与行为 → 按尺寸换命中面
 ## **根节点 modulate 保持白色**：Area2D 的调制会向下乘给 Body/Center，颜色由各自管
@@ -267,11 +258,6 @@ func _ready() -> void:
 	behavior = _create_behavior()
 	
 	_refresh_hit_shape()
-	# 供电指示层建在 Center 之上（z_index 20 > 10），无电压暗才盖得住贴图
-	_power_indicator = PowerIndicator.new()
-	_power_indicator.raft = self
-	_power_indicator.z_index = 20
-	add_child(_power_indicator)
 	refresh_visuals()
 	
 	super()
@@ -287,8 +273,7 @@ func _physics_process(delta: float) -> void:
 
 	# ⚠️ **组装期总闸**，拦住下面全部逻辑。
 	# 少拦一处（比如只拦 _tick_interval）就会漏掉被动模块的结算与推力消费
-	# 能源系统：没通电的模块也整块停逻辑（没有电就不造弹、不转发、不烧燃料）
-	if not logic_enabled or not operates():
+	if not logic_enabled:
 		return
 
 	if behavior != null:
@@ -409,33 +394,9 @@ func _find_ship() -> Ship:
 	return null
 	
 	
-## 这块模块此刻是否有资格工作：核心与发电机永远算；其余看有没有通电
-func operates() -> bool:
-	if config == null:
-		return true
-	if config.is_core or config.is_generator:
-		return true
-	return powered
-
-
-## 电网结算结果写回（只由 RaftManager 调）。状态变了才重绘，避免每帧刷
-func set_powered(p_powered: bool) -> void:
-	if powered == p_powered:
-		return
-	powered = p_powered
-	_refresh_power_visual()
-
-
-## 刷新供电相关的自绘：本体端口由 queue_redraw 重画，指示层也一起刷
-func _refresh_power_visual() -> void:
-	queue_redraw()
-	if _power_indicator != null:
-		_power_indicator.queue_redraw()
-
-
 ## 刷新自绘内容，四个方向的端口与箭头都在 _draw() 里画
 func refresh_visuals() -> void:
-	_refresh_power_visual()
+	queue_redraw()
 	
 	
 ## 这块木筏的尺寸，配置缺失时按 1×1 兜底
@@ -545,9 +506,6 @@ func can_exit(world_dir: int) -> bool:
 ## 满了就丢最老的——宁可让这一拍少发，也不让延迟越拖越远
 func receive_bullet(data: BulletData, in_dir: int) -> void:
 	if data == null:
-		return
-	# 没通电的模块不收弹药：上游的弹会在它这里被丢掉（电线断了子弹就送不过来）
-	if not operates():
 		return
 		
 	# 入场方向必须真的是 INPUT，否则说明连接图建错了，直接丢弃并报出来
