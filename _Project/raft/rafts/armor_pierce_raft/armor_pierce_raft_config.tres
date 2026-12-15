@@ -16,6 +16,6 @@ can_fire = true
 armor_break_ratio = 1.5
 speed_ratio = 0.8
 has_turret = true
-turret_turn_speed = 5.0
+turret_turn_speed = 4.0
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 15

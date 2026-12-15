@@ -15,6 +15,6 @@ category = "武器"
 description = "弹药会追踪附近的敌人"
 bullet_type = ExtResource("2_oecue")
 has_turret = true
-turret_turn_speed = 8.0
+turret_turn_speed = 8.5
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 25

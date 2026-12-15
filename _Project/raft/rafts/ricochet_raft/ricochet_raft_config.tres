@@ -16,6 +16,6 @@ run_interval = 1.5
 auto_tick = true
 ricochet_delta = 1
 has_turret = true
-turret_turn_speed = 8.0
+turret_turn_speed = 10.0
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 15

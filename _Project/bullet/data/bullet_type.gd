@@ -21,3 +21,10 @@ extends Resource
 @export var damage_ratio: float = 1.0
 ## 破甲倍率，1.0 是原破甲，会乘到 BulletData.armor_break 上
 @export var armor_break_ratio: float = 1.0
+## 尾迹：一个尾迹采样点保留多久（秒）。越大拖得越长、消失越慢
+## 普通弹短而淡；追踪弹明显一些、消失慢些（改在各自的 .tres 里）
+@export var trail_life: float = 0.16
+## 尾迹线宽（像素）；0 表示不画尾迹
+@export var trail_width: float = 2.0
+## 尾迹强度 0~1：越大越亮、越明显
+@export var trail_strength: float = 0.5

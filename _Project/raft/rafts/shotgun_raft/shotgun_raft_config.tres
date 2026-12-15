@@ -14,6 +14,6 @@ category = "武器"
 description = "每次发射多散出 1 颗弹丸"
 pellet_count_delta = 1
 has_turret = true
-turret_turn_speed = 6.0
+turret_turn_speed = 5.5
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 18

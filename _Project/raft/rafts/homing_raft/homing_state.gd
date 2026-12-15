@@ -16,6 +16,9 @@ const DEFAULT_TURN_RATE: float = 30.0
 var _detect_area: Area2D
 ## 当前在范围内的敌方船
 var _targets: Array[Ship] = []
+## 当前锁定的追踪目标（没有就是 null）
+## 供子弹可视化层画「指向追踪目标的虚线」用，纯表现，不参与索敌逻辑
+var homing_target: Ship = null
 
 
 func _init() -> void:
@@ -24,6 +27,7 @@ func _init() -> void:
 	
 func _on_enter() -> void:
 	_targets.clear()
+	homing_target = null
 	
 	if bullet == null:
 		return
@@ -51,10 +55,12 @@ func _on_exit() -> void:
 		_detect_area = null
 		
 	_targets.clear()
+	homing_target = null
 	
 	
 func _physics_update(delta: float) -> void:
 	var target := _find_nearest()
+	homing_target = target
 	if target != null:
 		var desired := (target.global_position - bullet.global_position).angle()
 		bullet.angle = lerp_angle(bullet.angle, desired, DEFAULT_TURN_RATE * delta)

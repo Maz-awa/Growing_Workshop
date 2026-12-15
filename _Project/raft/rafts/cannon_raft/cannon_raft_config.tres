@@ -16,6 +16,6 @@ description = "吸收弹药充能，攒满 5 点朝最近的敌人打出重炮"
 can_fire = true
 behavior_script = ExtResource("2_state")
 has_turret = true
-turret_turn_speed = 3.0
+turret_turn_speed = 2.5
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 30

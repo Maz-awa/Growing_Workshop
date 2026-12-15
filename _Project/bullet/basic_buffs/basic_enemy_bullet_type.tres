@@ -6,3 +6,6 @@
 [resource]
 script = ExtResource("2_w0g1h")
 behavior_script = ExtResource("1_8epag")
+trail_life = 0.12
+trail_width = 1.6
+trail_strength = 0.35
