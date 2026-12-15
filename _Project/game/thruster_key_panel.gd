@@ -331,9 +331,12 @@ static func ensure_action(p_action: StringName, p_keycodes: Array) -> void:
 		if keycode <= 0:
 			continue
 		var ev := InputEventKey.new()
-		# **只用 physical_keycode**：认键的物理位置，换 AZERTY / Dvorak 后
-		# 玩家按的还是同一个位置。keycode 会把键盘布局焊进存档
+		# keycode 与 physical_keycode **都写**：正常键盘两者一致；
+		# 但某些运行环境（编辑器嵌入游戏视图转发、注入事件、IME 拦截）下
+		# 事件的 physical_keycode 会变成 0 或别的键（如 Pause），
+		# 只写 physical 会导致「绑了 W 却按不动」。两个字段都设，任一匹配即可触发
 		ev.physical_keycode = keycode
+		ev.keycode = keycode
 		InputMap.action_add_event(p_action, ev)
 
 
@@ -653,22 +656,39 @@ func _gui_input(p_event: InputEvent) -> void:
 
 ## 键盘事件单独走 _input：面板开着时改键要能吃到任意键
 func _input(p_event: InputEvent) -> void:
-	if not visible or _listening_slot < 0:
+	if not visible:
 		return
 	if not (p_event is InputEventKey):
 		return
 	var key := p_event as InputEventKey
-	if not key.pressed:
+	if not key.pressed or key.echo:
 		return
 
-	if key.physical_keycode == KEY_ESCAPE:
-		_listening_slot = -1
-	else:
-		var code := int(key.physical_keycode)
-		if code > 0:
-			slots[_listening_slot]["keys"] = [code]
-			_apply_slot_action(_listening_slot)
-		_listening_slot = -1
+	# 面板开着就自己处理 ESC：监听中 → 取消监听；未监听 → 关面板。
+	# 这里必须 set_input_as_handled，否则组装场景的 _unhandled_input 会把同一次
+	# ESC 当成「回航行」，面板里的改动来不及走 close() 写回
+	if key.physical_keycode == KEY_ESCAPE or key.keycode == KEY_ESCAPE:
+		if _listening_slot >= 0:
+			_listening_slot = -1
+			queue_redraw()
+		else:
+			close()
+		get_viewport().set_input_as_handled()
+		return
+	if _listening_slot < 0:
+		return
+
+	# 优先 physical_keycode（认键位、不随布局变）；但若 physical 缺失或与
+	# keycode 不一致（编辑器嵌入视图转发 / 注入事件 / IME 下出现过 Pause、
+	# KP_8 之类的错码），回退到 keycode，否则会绑上一颗玩家没按的键
+	var code := int(key.physical_keycode)
+	var logical := int(key.keycode)
+	if logical > 0 and (code <= 0 or logical != code):
+		code = logical
+	if code > 0:
+		slots[_listening_slot]["keys"] = [code]
+		_apply_slot_action(_listening_slot)
+	_listening_slot = -1
 	queue_redraw()
 	get_viewport().set_input_as_handled()
 
@@ -769,13 +789,29 @@ func _unbind(p_raft: Raft) -> bool:
 # ---- 编辑动作 ----
 
 func _add_slot() -> void:
-	# 动作名按槽位数生成，天然有限（每个都得是人手能按的键），
-	# 所以和「candidate_N 无界生成」那个坑不是一回事
-	var action := StringName("thrust_%d" % (slots.size() + 1))
+	# 动作名按槽位数生成，但**删过槽再加会重名**（旧 thrust_1 还在），
+	# ensure_action 会把重名旧槽的键一并清掉 → 表现为「之前绑好的推进器突然不响应」。
+	# 所以取下一个未被占用的编号
+	var idx := slots.size() + 1
+	var action := StringName("thrust_%d" % idx)
+	while _action_in_use(action):
+		idx += 1
+		action = StringName("thrust_%d" % idx)
 	slots.append({"action": action, "keys": [], "raft_ids": []})
 	ensure_action(action, [])
+	# 点「增加按键」后直接进入「按下任意键…」监听：
+	# 教程只说「点击增加按键设置按键」，不自动监听的话玩家按什么键都没反应
+	_listening_slot = slots.size() - 1
 	_refresh_layout()
 	queue_redraw()
+
+
+func _action_in_use(p_action: StringName) -> bool:
+	for entry in slots:
+		var e := entry as Dictionary
+		if StringName(e.get("action", "")) == p_action:
+			return true
+	return false
 
 
 ## 删槽**必须先解绑**：不解绑的话那些推进器的 key_action 指向一个不存在的动作，

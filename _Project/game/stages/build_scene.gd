@@ -94,18 +94,26 @@ func _physics_process(_delta: float) -> void:
 		_start()
 		return
 
-	# Esc 回航行。**这里是唯一的出路**：组装场景没有别的关闭方式，
-	# 关不掉就是死锁（旧单场景靠面板 visible 开关，现在没有面板了）
-	if Input.is_action_just_pressed(&"ui_cancel"):
-		_on_voyage_pressed()
-		return
-
 	# W 切换拉线模式（面板打开时不抢键）
 	if Input.is_action_just_pressed(&"wire_mode") \
 			and not shop_panel.visible and not thruster_key_panel.visible:
 		toggle_wire_mode()
 
 	_refresh_status_labels()
+
+
+## Esc 回航行。**这里是唯一的出路**：组装场景没有别的关闭方式，
+## 关不掉就是死锁（旧单场景靠面板 visible 开关，现在没有面板了）。
+## 走 _unhandled_input 而不是 _physics_process：喷口按键面板在自己的 _input 里
+## 先吃掉 ESC（取消监听/关面板并 set_input_as_handled），被吃掉的 ESC 不能再切场景
+func _unhandled_input(p_event: InputEvent) -> void:
+	if p_event.is_action_pressed(&"ui_cancel"):
+		# 先标记已处理：切场景会把本节点从树里摘掉，之后再 get_viewport() 就是 null
+		get_viewport().set_input_as_handled()
+		if shop_panel.visible:
+			shop_panel.close()
+		else:
+			_on_voyage_pressed()
 
 
 ## 进场：船归零、恢复布局、清浮空、建图、算相机，最后放开输入
@@ -647,9 +655,11 @@ func _on_thruster_key_pressed() -> void:
 
 func _on_thruster_key_closed() -> void:
 	# 关面板就落盘：玩家绑好键直接退出的话，不写就丢了，
-	# 而界面明明显示已绑好，他下次进来会以为存档坏了
-	if run_data != null:
-		SaveManager.write(run_data.to_dict())
+	# 而界面明明显示已绑好，他下次进来会以为存档坏了。
+	# ⚠️ 必须走 save_now()（内部先 _save_layout() 再写盘）：
+	# 以前直接 Write(run_data.to_dict())，run_data.layout 还是旧的（空），
+	# 等于把拼好的船和电线一起从存档里抹掉，重开游戏就只剩核心
+	save_now()
 	interaction.set_active(true)
 
 
