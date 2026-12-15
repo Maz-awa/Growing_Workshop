@@ -11,6 +11,8 @@ ports = {
 1: 2, 2: 2, 4: 1, 8: 2
 }
 display_name = "分流"
+category = "功能"
+description = "把弹药轮流分到三个出口"
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 15

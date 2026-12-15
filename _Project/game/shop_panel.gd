@@ -1,27 +1,57 @@
 class_name ShopPanel
 extends Control
-## 模块商店：全屏覆盖面板，列出所有 price > 0 的模块
+## 模块商店：全屏覆盖面板，按分类栏筛选所有 price > 0 的模块
 ##
 ## 与 ThrusterKeyPanel 同一个套路：全屏遮罩、外部注入数据、关闭时回调。
 ## **不做随机货架**：一次性列全列表更简单，随机货架要先定义「什么时候刷新」，
 ## 那是另一个设计问题
 ##
+## 分类来自各模块 .tres 的 `category`（见 CATEGORIES / CATEGORY_HINTS），
+## 分类栏只负责筛选，不改变商品本身；新加模块只要在 .tres 里写上分类和说明
+##
 ## **买来的模块只进 bag，不自动摆上船**：铺垫与「开局送 3 块」同一口径，
 ## 摆放是玩家的动作。自动塞进 layout 还得算空位，算错了就是叠在一起的模块
 
-## 每格按钮的尺寸与间距
-const SLOT_SIZE := Vector2(196.0, 108.0)
+## 分类栏的顺序；「全部」是筛选项，不是模块自己的分类
+const CATEGORIES: Array[String] = ["全部", "武器", "功能", "护盾", "推进", "能源"]
+## 分类栏下方的一行提示
+const CATEGORY_HINTS := {
+	"全部": "所有模块 · 点分类栏筛选",
+	"武器": "负责开火：发射、强化或改造弹药",
+	"功能": "改变弹药的路径、数量，或把弹药换成金币",
+	"护盾": "把弹药变成护盾，替船体挡伤害",
+	"推进": "绑定按键后推进，消耗弹药充能",
+	"能源": "发电供电；耗电模块都要用电线连到它",
+}
+## 模块没写分类（或写了未知分类）时归到这一类
+const FALLBACK_CATEGORY := "功能"
+
+## 每格卡片的尺寸与间距（宽度由 GridContainer 均分）
+const SLOT_SIZE := Vector2(180.0, 124.0)
 const SLOT_GAP: float = 10.0
 const COLUMNS: int = 4
 ## 面板框占屏幕的比例
-const FRAME_WIDTH_RATIO: float = 0.82
-const FRAME_HEIGHT_RATIO: float = 0.84
+const FRAME_WIDTH_RATIO: float = 0.86
+const FRAME_HEIGHT_RATIO: float = 0.86
 
 const COLOR_DIM := Color(0.0, 0.0, 0.0, 0.72)
 const COLOR_FRAME := Color(0.13, 0.14, 0.17, 0.98)
-const COLOR_AFFORD := Color(0.22, 0.32, 0.4, 1.0)
+const COLOR_CARD := Color(0.20, 0.24, 0.30, 1.0)
+const COLOR_CARD_HOVER := Color(0.26, 0.34, 0.44, 1.0)
+const COLOR_CARD_PRESSED := Color(0.17, 0.24, 0.32, 1.0)
+const COLOR_CARD_DISABLED := Color(0.15, 0.16, 0.19, 1.0)
+const COLOR_CARD_BORDER := Color(0.36, 0.42, 0.50, 1.0)
+const COLOR_CARD_BORDER_HOVER := Color(0.55, 0.78, 0.98, 1.0)
+const COLOR_CARD_BORDER_DISABLED := Color(0.24, 0.26, 0.30, 1.0)
 const COLOR_TEXT := Color(0.92, 0.94, 0.96, 1.0)
+const COLOR_MUTED := Color(0.62, 0.68, 0.78, 1.0)
+const COLOR_DESC := Color(0.72, 0.76, 0.84, 1.0)
 const COLOR_PRICE := Color(1.0, 0.9, 0.45, 1.0)
+const COLOR_TAB := Color(0.18, 0.20, 0.25, 1.0)
+const COLOR_TAB_HOVER := Color(0.24, 0.28, 0.35, 1.0)
+const COLOR_TAB_PRESSED := Color(0.22, 0.42, 0.56, 1.0)
+const COLOR_TAB_BORDER := Color(0.32, 0.36, 0.44, 1.0)
+const COLOR_TAB_BORDER_PRESSED := Color(0.55, 0.85, 1.0, 1.0)
 
 ## 由外部注入
 var run_data: RunData
@@ -29,8 +59,17 @@ var configs: Array[RaftConfig] = []
 ## 购买成功或关闭时通知外部（刷新金币标签、放开拼船输入）
 var on_changed: Callable
 
+## 当前选中的分类（「全部」或 CATEGORIES 里的一类）
+var _category: String = "全部"
+## 分类名 -> 分类按钮
+var _tab_buttons: Dictionary = {}
+## 程序里改按钮按下状态时也可能触发 toggled，用它避免递归刷新
+var _syncing_tabs: bool = false
+
 var _grid: GridContainer
 var _gold_label: Label
+var _hint_label: Label
+var _count_label: Label
 ## 商品区的滚动容器。翻页靠它：滚轮、右侧滚动条，**以及按住面板空白处上下拖**
 var _scroll: ScrollContainer
 ## 面板框在本地坐标里的矩形：用来区分「点在框外 = 关闭」和「点在框内 = 拖拽滚动」
@@ -47,7 +86,7 @@ func _ready() -> void:
 
 func open() -> void:
 	visible = true
-	_rebuild()
+	_rebuild(true)
 
 
 func close() -> void:
@@ -86,7 +125,7 @@ func _build_ui() -> void:
 	frame.size = frame_size
 	frame.position = (viewport - frame_size) * 0.5
 	# **PASS 而不是 STOP**：框内空白处的点击要能冒泡到本节点，
-	# 用来做「按住拖动商品列表」；按钮自己仍是 STOP，优先吃掉自己的点击
+	# 用来做「按住拖动商品列表」；按钮与分类栏自己仍是 STOP，优先吃掉自己的点击
 	frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	frame.add_theme_stylebox_override("panel", _make_frame_style())
 	add_child(frame)
@@ -101,7 +140,7 @@ func _build_ui() -> void:
 	frame.add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
+	column.add_theme_constant_override("separation", 8)
 	column.mouse_filter = Control.MOUSE_FILTER_PASS
 	margin.add_child(column)
 
@@ -126,8 +165,58 @@ func _build_ui() -> void:
 	var close_button := Button.new()
 	close_button.text = "关闭"
 	close_button.custom_minimum_size = Vector2(88.0, 32.0)
+	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.pressed.connect(close)
 	header.add_child(close_button)
+
+	# ---- 分类栏 ----
+	var tab_group := ButtonGroup.new()
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	tabs.mouse_filter = Control.MOUSE_FILTER_PASS
+	column.add_child(tabs)
+	for cat in CATEGORIES:
+		var tab := Button.new()
+		tab.text = cat
+		tab.toggle_mode = true
+		tab.button_group = tab_group
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size = Vector2(0.0, 34.0)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		tab.add_theme_font_size_override("font_size", 15)
+		tab.add_theme_color_override("font_color", COLOR_TEXT)
+		tab.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0, 1.0))
+		tab.add_theme_color_override("font_pressed_color", Color(1.0, 1.0, 1.0, 1.0))
+		tab.add_theme_color_override("font_hover_pressed_color", Color(1.0, 1.0, 1.0, 1.0))
+		tab.add_theme_stylebox_override("normal", _make_tab_style(COLOR_TAB, COLOR_TAB_BORDER))
+		tab.add_theme_stylebox_override("hover", _make_tab_style(COLOR_TAB_HOVER, COLOR_CARD_BORDER_HOVER))
+		tab.add_theme_stylebox_override("pressed", _make_tab_style(COLOR_TAB_PRESSED, COLOR_TAB_BORDER_PRESSED))
+		tab.add_theme_stylebox_override("hover_pressed", _make_tab_style(COLOR_TAB_PRESSED, COLOR_TAB_BORDER_PRESSED))
+		tab.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		tab.toggled.connect(_on_tab_toggled.bind(cat))
+		tabs.add_child(tab)
+		_tab_buttons[cat] = tab
+
+	# ---- 提示行：分类说明 + 件数 ----
+	var hint_row := HBoxContainer.new()
+	hint_row.add_theme_constant_override("separation", 12)
+	hint_row.mouse_filter = Control.MOUSE_FILTER_PASS
+	column.add_child(hint_row)
+
+	_hint_label = Label.new()
+	_hint_label.add_theme_font_size_override("font_size", 13)
+	_hint_label.add_theme_color_override("font_color", COLOR_MUTED)
+	_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_row.add_child(_hint_label)
+
+	_count_label = Label.new()
+	_count_label.add_theme_font_size_override("font_size", 13)
+	_count_label.add_theme_color_override("font_color", COLOR_MUTED)
+	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_row.add_child(_count_label)
 
 	# ---- 商品网格 ----
 	var scroll := ScrollContainer.new()
@@ -158,10 +247,49 @@ func _make_frame_style() -> StyleBoxFlat:
 	return style
 
 
-## 重建整个网格。**每次重建都按当前金币重算按钮可用状态**：
+func _make_tab_style(p_bg: Color, p_border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = p_bg
+	style.border_color = p_border
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 6.0
+	style.content_margin_right = 6.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 4.0
+	return style
+
+
+func _on_tab_toggled(p_pressed: bool, p_category: String) -> void:
+	if _syncing_tabs or not p_pressed:
+		return
+	if _category == p_category:
+		return
+	_category = p_category
+	_rebuild(true)
+
+
+## 把按钮按下状态同步到当前分类。用 set_pressed_no_signal 避免触发 toggled
+func _sync_tabs() -> void:
+	_syncing_tabs = true
+	for cat in _tab_buttons:
+		var tab: Button = _tab_buttons[cat]
+		tab.set_pressed_no_signal(cat == _category)
+	_syncing_tabs = false
+
+
+## 模块实际归到哪一类：没写或写错都落到 FALLBACK_CATEGORY
+func _category_of(p_config: RaftConfig) -> String:
+	var cat := p_config.category.strip_edges()
+	if cat == "" or cat == "全部" or not CATEGORIES.has(cat):
+		return FALLBACK_CATEGORY
+	return cat
+
+
+## 重建分类计数与当前分类的商品网格。**每次重建都按当前金币重算按钮可用状态**：
 ## 只在打开时算一次不够——面板开着的时候转化模块每物理帧都在结算金币，
 ## 玩家看到的按钮状态会和真实金币脱节
-func _rebuild() -> void:
+func _rebuild(p_reset_scroll: bool = false) -> void:
 	if _grid == null:
 		return
 
@@ -170,41 +298,157 @@ func _rebuild() -> void:
 		child.queue_free()
 
 	_gold_label.text = "金币 %d" % int(RunData.gold)
+	_sync_tabs()
 
+	var counts := {}
+	var total := 0
 	for config in configs:
 		if config == null or config.price <= 0.0:
 			continue
-		_grid.add_child(_make_slot(config))
+		total += 1
+		var cat := _category_of(config)
+		counts[cat] = int(counts.get(cat, 0)) + 1
+	for cat in CATEGORIES:
+		var tab: Button = _tab_buttons.get(cat)
+		if tab == null:
+			continue
+		var n := total if cat == "全部" else int(counts.get(cat, 0))
+		tab.text = "%s %d" % [cat, n]
+
+	var items: Array[RaftConfig] = []
+	for config in configs:
+		if config == null or config.price <= 0.0:
+			continue
+		if _category == "全部" or _category_of(config) == _category:
+			items.append(config)
+
+	_hint_label.text = str(CATEGORY_HINTS.get(_category, ""))
+	_count_label.text = "共 %d 件" % items.size()
+
+	for config in items:
+		_grid.add_child(_make_card(config))
+
+	if items.is_empty():
+		var empty := Label.new()
+		empty.text = "这个分类下暂时没有商品"
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty.add_theme_font_size_override("font_size", 15)
+		empty.add_theme_color_override("font_color", COLOR_MUTED)
+		empty.custom_minimum_size = Vector2(0.0, 64.0)
+		empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_grid.add_child(empty)
+
+	if p_reset_scroll and _scroll != null:
+		_scroll.scroll_vertical = 0
 
 
-func _make_slot(p_config: RaftConfig) -> Button:
+## 一张商品卡片：名称 + 价格 / 电力与尺寸 / 一行说明
+func _make_card(p_config: RaftConfig) -> Button:
 	var affordable := RunData.gold >= p_config.price
 
 	var button := Button.new()
 	button.custom_minimum_size = SLOT_SIZE
-	# 两行文字：名称 + 价格
-	button.text = "%s\n¥%d" % [p_config.display_name, int(p_config.price)]
-	button.add_theme_font_size_override("font_size", 15)
-	button.add_theme_color_override("font_color", COLOR_TEXT)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.focus_mode = Control.FOCUS_NONE
+	button.clip_contents = true
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if affordable \
+		else Control.CURSOR_ARROW
+	button.add_theme_stylebox_override("normal", _make_card_style(COLOR_CARD, COLOR_CARD_BORDER))
+	button.add_theme_stylebox_override("hover", _make_card_style(COLOR_CARD_HOVER, COLOR_CARD_BORDER_HOVER))
+	button.add_theme_stylebox_override("pressed", _make_card_style(COLOR_CARD_PRESSED, COLOR_CARD_BORDER_HOVER))
+	button.add_theme_stylebox_override("disabled", _make_card_style(COLOR_CARD_DISABLED, COLOR_CARD_BORDER_DISABLED))
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	# 买不起就禁用：灰掉比「点了没反应」清楚
 	button.disabled = not affordable
 	if affordable:
-		button.add_theme_stylebox_override("normal", _make_slot_style(COLOR_AFFORD))
 		button.pressed.connect(_buy.bind(p_config))
+
+	var pad := MarginContainer.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pad.add_theme_constant_override("margin_left", 10)
+	pad.add_theme_constant_override("margin_right", 10)
+	pad.add_theme_constant_override("margin_top", 8)
+	pad.add_theme_constant_override("margin_bottom", 8)
+	# 卡片内容不吃鼠标，点击要落到按钮上
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(pad)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 3)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pad.add_child(box)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(head)
+
+	var name_label := _make_label(
+		p_config.display_name,
+		16,
+		COLOR_TEXT if affordable else COLOR_MUTED
+	)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.add_child(name_label)
+
+	var price_label := _make_label(
+		"¥%d" % int(p_config.price),
+		15,
+		COLOR_PRICE if affordable else COLOR_MUTED
+	)
+	head.add_child(price_label)
+
+	var info := _make_label(_make_info_text(p_config), 12, COLOR_MUTED)
+	box.add_child(info)
+
+	var desc := _make_label(
+		p_config.description,
+		12,
+		COLOR_DESC if affordable else COLOR_MUTED
+	)
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	desc.max_lines_visible = 3
+	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	box.add_child(desc)
 
 	return button
 
 
-func _make_slot_style(p_bg: Color) -> StyleBoxFlat:
+## 卡片第二行：供电/耗电 + 尺寸
+func _make_info_text(p_config: RaftConfig) -> String:
+	var power_text := ""
+	if p_config.is_generator:
+		power_text = "供电 %s" % _number_text(p_config.power_output)
+	else:
+		power_text = "耗电 %s" % _number_text(p_config.power_draw)
+	return "%s · 尺寸 %d×%d" % [power_text, p_config.size.x, p_config.size.y]
+
+
+## 整数就显示整数（8 而不是 8.0），否则保留一位小数
+func _number_text(p_value: float) -> String:
+	if is_equal_approx(p_value, roundf(p_value)):
+		return str(int(roundf(p_value)))
+	return "%.1f" % p_value
+
+
+func _make_label(p_text: String, p_font_size: int, p_color: Color) -> Label:
+	var label := Label.new()
+	label.text = p_text
+	label.add_theme_font_size_override("font_size", p_font_size)
+	label.add_theme_color_override("font_color", p_color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _make_card_style(p_bg: Color, p_border: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = p_bg
-	style.border_color = Color(0.4, 0.46, 0.54, 1.0)
+	style.border_color = p_border
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 8.0
-	style.content_margin_right = 8.0
-	style.content_margin_top = 8.0
-	style.content_margin_bottom = 8.0
+	style.set_corner_radius_all(5)
 	return style
 
 

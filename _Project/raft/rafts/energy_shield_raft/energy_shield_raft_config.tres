@@ -11,6 +11,8 @@ ports = {
 1: 1, 2: 1, 4: 1, 8: 1
 }
 display_name = "能量盾"
+category = "护盾"
+description = "吸收整颗弹药，按能量的 20% 转为护盾"
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 power_draw = 3.0

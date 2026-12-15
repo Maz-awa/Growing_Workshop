@@ -11,6 +11,8 @@ ports = {
 1: 2, 2: 1, 4: 1, 8: 1
 }
 display_name = "小型护盾"
+category = "护盾"
+description = "每颗经过的弹药扣 2 点伤害转为护盾"
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 power_draw = 2.0

@@ -5,6 +5,11 @@ extends Resource
 
 ## 显示名，拼船候选池里用
 @export var display_name: String = ""
+## 商店分类。取值见 ShopPanel.CATEGORIES（「武器」「功能」「护盾」「推进」「能源」）；
+## 留空或写错时商店统一归到「功能」
+@export var category: String = ""
+## 商店里的一行说明，写「这个东西做什么」，不写数值表（数值看 power_draw/price）
+@export var description: String = ""
 ## 尺寸，单边 1..5。锚点是旋转后包围盒的左上格（见 Raft.cell）
 ## 占多格不会放大产量：外圈面段数随尺寸反而摊薄（5×5 是 20 段 / 25 格 = 0.8 段每格，
 ## 1×1 是 4 段 / 1 格 = 4 段每格），所以大模块换来的是「省掉内部咬合」和

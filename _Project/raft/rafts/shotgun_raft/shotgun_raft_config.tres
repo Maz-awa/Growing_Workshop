@@ -10,6 +10,8 @@ ports = {
 1: 2, 2: 0, 4: 1, 8: 0
 }
 display_name = "霰弹"
+category = "武器"
+description = "每次发射多散出 1 颗弹丸"
 pellet_count_delta = 1
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 power_draw = 2.0

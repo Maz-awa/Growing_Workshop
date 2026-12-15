@@ -11,6 +11,8 @@ ports = {
 1: 2, 2: 1, 4: 1, 8: 1
 }
 display_name = "追踪"
+category = "武器"
+description = "弹药会追踪附近的敌人"
 bullet_type = ExtResource("2_oecue")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 25

@@ -10,6 +10,8 @@ ports = {
 1: 2, 2: 1, 8: 1
 }
 display_name = "强化（乘算）"
+category = "功能"
+description = "经过的弹药能量与破甲 ×1.5"
 energy_ratio = 1.5
 armor_break_ratio = 1.5
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

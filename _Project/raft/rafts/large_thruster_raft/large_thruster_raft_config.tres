@@ -12,6 +12,8 @@ ports = {
 2: 1, 8: 1
 }
 display_name = "大推进器"
+category = "推进"
+description = "大型推进器：推力 360，占 2×2"
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 power_draw = 5.0

@@ -10,6 +10,8 @@ ports = {
 1: 2, 2: 2, 4: 2, 8: 2
 }
 display_name = "聚能"
+category = "功能"
+description = "每 2 秒自动生成一枚弹药"
 run_interval = 2.0
 auto_tick = true
 generates_ammo = true

@@ -11,5 +11,7 @@ ports = {
 1: 2, 4: 1, 8: 1
 }
 display_name = "加宽"
+category = "功能"
+description = "2 格宽的船身模块"
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 12

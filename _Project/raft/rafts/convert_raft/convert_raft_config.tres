@@ -11,6 +11,8 @@ ports = {
 1: 1, 2: 1, 4: 1, 8: 1
 }
 display_name = "转化"
+category = "功能"
+description = "把经过的弹药换成金币（四面皆入口）"
 auto_tick = false
 behavior_script = ExtResource("1_convert")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

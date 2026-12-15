@@ -12,6 +12,8 @@ ports = {
 1: 1, 2: 1, 8: 1
 }
 display_name = "小推进器"
+category = "推进"
+description = "绑定按键后向喷口方向推进（推力 120）"
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 power_draw = 3.0

@@ -11,6 +11,8 @@ ports = {
 2: 2, 4: 1, 8: 2
 }
 display_name = "分裂"
+category = "功能"
+description = "把一颗弹药复制成左右两份"
 auto_tick = true
 run_interval = 0.3
 behavior_script = ExtResource("1_vp7tp")

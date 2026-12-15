@@ -10,6 +10,8 @@ ports = {
 1: 2, 2: 0, 4: 1, 8: 0
 }
 display_name = "弹射"
+category = "武器"
+description = "让弹药在命中时额外弹射 1 次"
 run_interval = 1.5
 auto_tick = true
 ricochet_delta = 1
