@@ -36,6 +36,12 @@ const MIN_VALUE: float = 0.5
 ## 分成 n 份就是每份 energy × 1.5 / n。所以堆弹丸数不会让总伤害翻倍
 @export var pellet_count: int = 1
 
+## 溅射半径（世界像素），0 表示没有溅射
+## > 0 时命中后会以命中点为中心画一个扩张渐淡的爆炸圈（Bullet._explode），
+## 并对半径内的其他敌对目标结算溅射伤害（随距离衰减）。
+## 直接命中的目标仍吃全额直击伤害，不会被溅射重复计算
+@export var splash_radius: float = 0.0
+
 ## 子弹类型，决定行为与外观；为空时子弹走内置直线移动
 @export var bullet_type: BulletType
 

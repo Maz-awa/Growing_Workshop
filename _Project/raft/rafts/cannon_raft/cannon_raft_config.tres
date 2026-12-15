@@ -12,7 +12,7 @@ ports = {
 }
 display_name = "重炮"
 category = "武器"
-description = "吸收弹药充能，攒满 5 点朝最近的敌人打出重炮"
+description = "吸收弹药充能，攒满 5 点打出重炮；命中后爆炸，溅射周围敌人"
 can_fire = true
 behavior_script = ExtResource("2_state")
 has_turret = true

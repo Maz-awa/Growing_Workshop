@@ -12,6 +12,14 @@ const DEFAULT_STATE_MACHINE_PATH := "res://_Project/bullet/states/bullet_state_m
 ## 没有修正时，垂直打墙的子弹会原路弹回，连续弹射永远走同一条线
 const RICOCHET_JITTER_DEGREE: float = 20.0
 
+## 溅射伤害的衰减倍率：离爆心最近的其他目标吃直击伤害的 60%，
+## 到溅射半径边缘降为 25%（线性衰减）；直接命中的目标不在此列
+## 是否溅射由 BulletData.splash_radius 决定（> 0 才触发）
+const SPLASH_CENTER_RATIO: float = 0.6
+const SPLASH_EDGE_RATIO: float = 0.25
+## 爆炸圈表现脚本（纯表现，不参与伤害判定）
+const EXPLOSION_RING_PATH: String = "res://_Project/bullet/actual/explosion_ring.gd"
+
 var data: BulletData = BulletData.new()	# new 一个测试下
 ## 弧度制的飞行角度
 ## 虽然但是我是文盲搞不懂弧度，后面所有涉及到弧度的东西大概率都是 ai 帮忙搞的
@@ -180,6 +188,10 @@ func _on_hit(p_entity: Entity) -> void:
 	
 	_apply_damage(p_entity)
 	
+	# 溅射：命中点周围的其他敌对目标吃衰减伤害，并画一个扩张渐淡的爆炸圈
+	if data.splash_radius > 0.0:
+		_explode(p_entity)
+	
 	AudioManager.play_sfx(&"xmanbox2", -12.0)
 	
 	# 只有打中船才重置索敌。撞墙不重置：墙只是弹射的跳板，
@@ -197,6 +209,71 @@ func _apply_damage(p_entity: Entity) -> void:
 	if p_entity is Ship:
 		# 只记船本体，打穿型子弹不该因为换了个模块就重复扣血
 		_hit_rids.append(p_entity.get_rid())
+	
+	
+## 爆炸（溅射）：在命中点画一个扩张渐淡的圈，并对半径内的其他敌对目标结算衰减伤害
+## 判定走圆形形状查询（区域、与子弹同一 collision_mask），规则沿用 _can_interact_with；
+## 直接命中的 p_direct 已吃过全额直击伤害，这里排除它，避免双重结算
+func _explode(p_direct: Entity) -> void:
+	_spawn_explosion_ring()
+	
+	var shape := CircleShape2D.new()
+	shape.radius = data.splash_radius
+	var exclude_rids: Array[RID] = [get_rid()]
+	var params := PhysicsShapeQueryParameters2D.new()
+	params.shape = shape
+	params.transform = Transform2D(0.0, global_position)
+	params.collide_with_areas = true
+	params.collide_with_bodies = false
+	params.collision_mask = collision_mask
+	params.exclude = exclude_rids
+	
+	var hits := get_world_2d().direct_space_state.intersect_shape(params, 32)
+	if hits.is_empty():
+		return
+		
+	var direct_rid: RID = p_direct.get_rid() if p_direct != null else RID()
+	var base_damage := data.make_damage()
+	var seen: Array[RID] = []
+	for hit in hits:
+		var collider: Object = hit["collider"]
+		if not (collider is Entity):
+			continue
+		var entity := collider as Entity
+		var rid := entity.get_rid()
+		if rid == direct_rid or seen.has(rid):
+			continue
+		if not _can_interact_with(entity):
+			continue
+		seen.append(rid)
+		
+		# 线性衰减：爆心附近 60% → 边缘 25%
+		var distance := global_position.distance_to(entity.global_position)
+		var falloff := clampf(distance / data.splash_radius, 0.0, 1.0)
+		var ratio := lerpf(SPLASH_CENTER_RATIO, SPLASH_EDGE_RATIO, falloff)
+		var splash := Damage.new()
+		splash.energy = base_damage.energy * ratio
+		splash.armor_break = base_damage.armor_break * ratio
+		var applied := entity.take_damage(splash)
+		_show_damage_number(entity.global_position, applied)
+	
+	
+## 在命中点生成一个爆炸圈节点（沿用子弹颜色，随子弹销毁不受影响）
+func _spawn_explosion_ring() -> void:
+	var ring_script := load(EXPLOSION_RING_PATH) as Script
+	if ring_script == null:
+		return
+	var parent := get_tree().current_scene
+	if parent == null:
+		parent = get_parent()
+	if parent == null:
+		return
+	var ring := ring_script.new() as Node2D
+	if ring == null:
+		return
+	ring.call(&"setup", data.splash_radius, data.get_modulate())
+	parent.add_child(ring)
+	ring.global_position = global_position
 	
 	
 ## 第二步：弹射。只看剩余次数与命中法线，不看伤害结果

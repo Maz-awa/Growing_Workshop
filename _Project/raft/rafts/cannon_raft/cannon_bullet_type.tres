@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_type")
 behavior_script = ExtResource("2_sm")
-modulate = Color(0.3, 0.5, 1, 1)
+modulate = Color(1, 0.22, 0.16, 1)
 scale = 1.2
 speed_ratio = 0.8
 trail_life = 0.34
