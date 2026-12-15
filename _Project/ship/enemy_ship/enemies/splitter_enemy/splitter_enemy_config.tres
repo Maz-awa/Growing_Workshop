@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/ship/enemy_ship/data/enemy_config.gd" id="1_cfg"]
+[ext_resource type="Script" path="res://_Project/ship/enemy_ship/enemies/splitter_enemy/splitter_enemy_state.gd" id="2_state"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/enemies/splitter_enemy.png" id="3_tex"]
+
+[resource]
+script = ExtResource("1_cfg")
+max_hp = 10.0
+max_shield = 6.0
+key = &"splitter"
+behavior_script = ExtResource("2_state")
+sprite_texture = ExtResource("3_tex")
+gold_chance = 0.3
+gold_min = 1
+gold_max = 2
+split_key = &"shard"
+split_count = 3
+metadata/_custom_type_script = "uid://cele08cot6kyx"

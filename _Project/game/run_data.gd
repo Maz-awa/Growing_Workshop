@@ -22,8 +22,10 @@ extends Resource
 ## v13：**移除能源系统**。发电机、电线、断电判定全部删除，回到「弹药端口链」玩法；
 ##      wires 字段不再读写，v12 存档里的 wires 直接忽略；
 ##      教程删掉「拉电线」一句，v12 存档的 tutorial_step ≥ 8 回退一位
+## v14：波次进度（wave_index）与三选一增益（buffs）落盘。
+##      战斗途中不能再进组装，波次进度必须存下来，从组装回来才会接着打下一波
 ## 旧版存档没有背包概念，升级后按新档重开，起始候选由 Sandbox 发
-const CURRENT_VERSION: int = 13
+const CURRENT_VERSION: int = 14
 
 @export var version: int = CURRENT_VERSION
 ## 玩家放在船上的木筏，不含核心木筏（核心永远由 PlayerShip 的初始布局生成）
@@ -79,6 +81,14 @@ const CURRENT_VERSION: int = 13
 @export var player_name: String = ""
 ## 玩家给**飞船**起的名字。同上
 @export var ship_name: String = ""
+
+## 已经打完的普通波次数，也就是下一波要打的波次下标（0 = 还没打第 1 波）。
+## 达到 `wave_configs.size()` 表示普通波全清完，下一场是 BOSS 战
+@export var wave_index: int = 0
+
+## 三选一增益（见 RunBuffs）。**static 跟金币同理**：子弹管理器、木筏、玩家船
+## 都没有 RunData 实例引用，只有 static 才够得着
+static var buffs: Array[StringName] = []
 
 
 ## 当前难度倍率。**关卡制已删除 → 恒为 1.0**
@@ -178,7 +188,25 @@ func to_dict() -> Dictionary:
 		# 玩家起的名字。**空串也照写**：读回来时「空」就是还没起过
 		"player_name": player_name,
 		"ship_name": ship_name,
+		# 波次进度与增益（v14）
+		"wave_index": wave_index,
+		"buffs": _buffs_to_array(),
 	}
+
+
+## buffs 的 StringName 不能直接进 JSON，转成字符串数组
+func _buffs_to_array() -> Array[String]:
+	var result: Array[String] = []
+	for buff_id in RunData.buffs:
+		result.append(String(buff_id))
+	return result
+
+
+## 添加一项增益。唯一写入点，与 add_gold / spend_gold 同一口径
+static func add_buff(p_id: StringName) -> void:
+	if p_id == &"":
+		return
+	buffs.append(p_id)
 
 
 ## 从字典还原，字段缺失或路径失效时跳过该条，不让整档报废
@@ -287,6 +315,21 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 	# 玩家与飞船的名字（v11）。缺字段就是空串，显示时由教程那边退到默认称呼
 	data.player_name = String(p_dict.get("player_name", ""))
 	data.ship_name = String(p_dict.get("ship_name", ""))
+
+	# 波次进度与增益（v14）。缺字段 = 新流程开始：从第 1 波打、没有增益
+	var raw_wave: Variant = p_dict.get("wave_index", 0)
+	if raw_wave is float or raw_wave is int:
+		data.wave_index = maxi(int(raw_wave), 0)
+	else:
+		data.wave_index = 0
+
+	RunData.buffs.clear()
+	var raw_buffs: Variant = p_dict.get("buffs", [])
+	if raw_buffs is Array:
+		for entry in raw_buffs as Array:
+			var buff_id := StringName(String(entry))
+			if buff_id != &"":
+				RunData.buffs.append(buff_id)
 
 	return data
 

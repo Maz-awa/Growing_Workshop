@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/ship/enemy_ship/data/enemy_config.gd" id="1_cfg"]
+[ext_resource type="Script" path="res://_Project/ship/enemy_ship/enemies/splitter_enemy/shard_enemy_state.gd" id="2_state"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/enemies/shard_enemy.png" id="3_tex"]
+
+[resource]
+script = ExtResource("1_cfg")
+max_hp = 4.0
+max_shield = 2.0
+key = &"shard"
+scale = 0.6
+behavior_script = ExtResource("2_state")
+sprite_texture = ExtResource("3_tex")
+gold_chance = 0.15
+gold_min = 1
+gold_max = 1
+metadata/_custom_type_script = "uid://cele08cot6kyx"

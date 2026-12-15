@@ -463,7 +463,9 @@ func _layout_slot(p_side: float, p_raft: Raft, p_label: Label, p_badge: Label) -
 	var pad := p_side * 0.07
 
 	if is_instance_valid(p_raft):
-		p_raft.scale = Vector2.ONE * (art_height / Raft.CELL_SIZE) * SLOT_RAFT_RATIO
+		# 多格模块按最长边缩放（2×2 大推进器等），否则只按 1×1 算会超出槽外框
+		var max_side := float(maxi(p_raft.get_size().x, p_raft.get_size().y))
+		p_raft.scale = Vector2.ONE * (art_height / (Raft.CELL_SIZE * max_side)) * SLOT_RAFT_RATIO
 		p_raft.position = Vector2(p_side * 0.5, art_height * 0.5)
 
 	if is_instance_valid(p_label):
@@ -597,6 +599,7 @@ func _on_shop_pressed() -> void:
 	shop_panel.run_data = run_data
 	shop_panel.configs = raft_configs
 	shop_panel.on_changed = _on_shop_changed
+	shop_panel.preview_factory = instantiate_prefab
 	shop_panel.open()
 	interaction.set_active(false)
 

@@ -393,7 +393,8 @@ func _refresh_interval_frames() -> void:
 	)
 	_tick_left = _interval_frames
 	_fire_interval_frames = maxi(
-		int(round(config.fire_interval * Engine.physics_ticks_per_second)),
+		# 三选一增益「快速装填」：发射间隔缩短（仍受 0.1s 下限约束）
+		int(round(config.fire_interval * RunBuffs.fire_rate_multiplier() * Engine.physics_ticks_per_second)),
 		_passive_interval_frames
 	)
 	_fire_left.clear()
@@ -1025,6 +1026,8 @@ func _emit_output() -> void:
 		# 核心自己造的数据不经过 _process_bullet()，要在这里叠一次自身配置，
 		# 否则核心配置里的数值（若有）不会作用在这颗弹上
 		_apply_bullet_config(data)
+		# 三选一增益「能量涌动」：核心与聚能模块的产出能量 +20%
+		data.energy *= RunBuffs.energy_multiplier()
 		_send_all(data)
 		return
 		

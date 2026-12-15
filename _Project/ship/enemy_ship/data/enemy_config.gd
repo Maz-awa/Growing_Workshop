@@ -21,3 +21,16 @@ extends Resource
 @export var behavior_script: Script
 ## behavior_script 是状态机时，要注册的子状态脚本；为空则用状态机内部的默认
 @export var state_scripts: Array[Script] = []
+
+## 敌人外观贴图（为空时沿用场景里的占位 icon）
+@export var sprite_texture: Texture2D
+
+## 击杀掉金币：概率、数量范围（0 概率 = 不掉）
+@export var gold_chance: float = 0.25
+@export var gold_min: int = 1
+@export var gold_max: int = 2
+
+## 死亡分裂：死后在附近生成 split_count 只 split_key 对应的敌人
+## split_key 必须在当前波次的 enemy_configs 里（否则报错不分裂）
+@export var split_key: StringName = &""
+@export var split_count: int = 0

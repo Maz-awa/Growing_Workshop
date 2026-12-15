@@ -142,6 +142,8 @@ func _load_run_data() -> RunData:
 		# 它的默认值是 0，不在这里赋值就会存下 0 金币——
 		# 玩家进组装面板买不起任何东西，而界面上什么都不报错
 		RunData.gold = RunData.STARTER_GOLD
+		# 增益也是 static，新档必须清空，免得上一条命选的增益残留
+		RunData.buffs.clear()
 		SaveManager.write(fresh.to_dict())
 		return fresh
 
@@ -464,9 +466,12 @@ func _show_tutorial_line() -> void:
 	if _tutorial_panel == null:
 		return
 
+	var was_visible := _tutorial_panel.visible
 	# **先让面板可见再动焦点**：隐藏的控件 grab_focus() 不生效，
 	# 起名那一句就点不到输入框了
 	_tutorial_panel.visible = true
+	if not was_visible:
+		UiAnim.pop_in(_tutorial_panel)
 
 	var line := clampi(run_data.tutorial_step, 0, TUTORIAL_LINES.size() - 1)
 	var text := TUTORIAL_LINES[line]

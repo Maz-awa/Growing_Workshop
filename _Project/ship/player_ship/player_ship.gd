@@ -132,11 +132,29 @@ func _sync_geometry_center() -> void:
 ## 血量固定为基础值
 func _create_stats() -> ShipStats:
 	var ship_stats := ShipStats.new()
-	ship_stats.max_hp = max_hp
+	# 增益（RunBuffs）在进场景时叠加：选过的「船体加固 / 护盾扩容」重进也要生效
+	ship_stats.max_hp = max_hp + RunBuffs.hull_bonus()
 	ship_stats.hp = ship_stats.max_hp
-	ship_stats.max_shield = max_shield
-	ship_stats.shield = max_shield
+	ship_stats.max_shield = max_shield + RunBuffs.shield_bonus()
+	ship_stats.shield = ship_stats.max_shield
 	return ship_stats
+
+
+## 战斗中途选到「船体加固 / 护盾扩容」时立刻生效：
+## 把上限加到当前增益对应的数值，并把增加出来的那部分直接加进当前值（相当于回满新增部分）
+func apply_buff_stats() -> void:
+	if stats == null:
+		return
+	var target_hp := max_hp + RunBuffs.hull_bonus()
+	if target_hp > stats.max_hp:
+		var gained_hp := target_hp - stats.max_hp
+		stats.max_hp = target_hp
+		stats.hp = minf(stats.hp + gained_hp, stats.max_hp)
+	var target_shield := max_shield + RunBuffs.shield_bonus()
+	if target_shield > stats.max_shield:
+		var gained_shield := target_shield - stats.max_shield
+		stats.max_shield = target_shield
+		stats.shield = minf(stats.shield + gained_shield, stats.max_shield)
 	
 	
 func _physics_process(delta: float) -> void:

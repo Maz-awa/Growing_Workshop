@@ -216,8 +216,15 @@ func _spawn_one(p_data: BulletData, p_angle: float, p_position: Vector2,
 		p_parent: Node, p_energy: float, p_armor_break: float) -> void:
 	# 切分后仍要兜住下界：弹丸数量叠得多时单颗会被除到低于下限，
 	# 这种弹打不动护盾也扣不掉血，飞出去只是白占一趟
-	p_data.energy = maxf(p_energy, BulletData.MIN_VALUE)
-	p_data.armor_break = maxf(p_armor_break, BulletData.MIN_VALUE)
+	var energy := p_energy
+	var armor_break := p_armor_break
+	# 三选一增益只作用于玩家阵营的弹药：敌人的子弹不能被玩家增益
+	if p_data.faction == BulletData.Factions.PLAYER:
+		energy *= RunBuffs.damage_multiplier()
+		armor_break *= RunBuffs.armor_multiplier()
+		p_data.move_speed *= RunBuffs.speed_multiplier()
+	p_data.energy = maxf(energy, BulletData.MIN_VALUE)
+	p_data.armor_break = maxf(armor_break, BulletData.MIN_VALUE)
 	# 数据已经在这里切分完毕，落到子弹身上不该再被切一次
 	p_data.pellet_count = 1
 	p_data.pellet_energy = 0.0

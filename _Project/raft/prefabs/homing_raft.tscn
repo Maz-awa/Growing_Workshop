@@ -1,13 +1,14 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/raft/raft.gd" id="1_raft"]
-[ext_resource type="Texture2D" uid="uid://5511mpmpyora" path="res://_Project/Arts/icon.svg" id="2_tex"]
+[ext_resource type="Texture2D" uid="uid://campd4k53yiop" path="res://_Project/Arts/rafts/homing_raft.png" id="2_body"]
 [ext_resource type="Script" uid="uid://8cjkeb7j7e4l" path="res://_Project/raft/raft_turret.gd" id="4_turret"]
 [ext_resource type="Texture2D" uid="uid://bhrqrl2my60tt" path="res://_Project/Arts/rafts/homing_turret_0.png" id="5_t0"]
 [ext_resource type="Texture2D" uid="uid://brk87c50j7x7q" path="res://_Project/Arts/rafts/homing_turret_1.png" id="6_t1"]
 [ext_resource type="Texture2D" uid="uid://b8bafu0jlgjn0" path="res://_Project/Arts/rafts/homing_turret_2.png" id="7_t2"]
 [ext_resource type="Texture2D" uid="uid://brddclyvp0rvt" path="res://_Project/Arts/rafts/homing_turret_3.png" id="8_t3"]
 [ext_resource type="Texture2D" uid="uid://bes70sgmqhip3" path="res://_Project/Arts/rafts/homing_turret_4.png" id="9_t4"]
+[ext_resource type="Texture2D" uid="uid://bm0ilmjdgqwim" path="res://_Project/Arts/rafts/homing_raft_glow.png" id="10_glow"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_hit"]
 radius = 6.4
@@ -17,12 +18,11 @@ script = ExtResource("1_raft")
 
 [node name="Body" type="Sprite2D" parent="."]
 z_index = -1
-texture = ExtResource("2_tex")
+texture = ExtResource("2_body")
 
 [node name="Center" type="Sprite2D" parent="."]
 z_index = 10
-texture = ExtResource("2_tex")
-modulate = Color(1, 1, 0, 1)
+texture = ExtResource("10_glow")
 
 [node name="HitShape" type="CollisionShape2D" parent="."]
 shape = SubResource("CircleShape2D_hit")

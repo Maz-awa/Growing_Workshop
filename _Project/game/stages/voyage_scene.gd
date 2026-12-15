@@ -92,6 +92,21 @@ var _is_boss_wave: bool = false
 ## 是否已经进胜利画面：之后这一层什么都不做，只等按键退出
 var _is_victory: bool = false
 
+## 是否正在战斗中（含开波倒计时与敌人阶段）。战斗期间禁止进组装
+var _battle_active: bool = false
+## 是否正在显示三选一增益面板。面板进行中禁止进组装、禁止开波
+var _is_choosing_buff: bool = false
+## 波间准备阶段 UI（懒建，一次就够）
+var _intermission_root: Control
+var _intermission_panel: PanelContainer
+var _intermission_title: Label
+var _intermission_hint: Label
+var _start_wave_button: Button
+## 三选一增益 UI（懒建，一次就够）
+var _buff_root: Control
+var _buff_cards: HBoxContainer
+var _buff_content: VBoxContainer
+
 @onready var player_ship: PlayerShip = %PlayerShip
 @onready var camera: Camera2D = %Camera2D
 @onready var bounds: Bounds = %Bounds
@@ -333,7 +348,9 @@ func _start_enemies() -> void:
 
 	# 信号先接上：教程波与正常波都要靠它推进
 	enemy_manager.wave_cleared.connect(_on_wave_cleared)
-	current_wave_index = 0
+	current_wave_index = clampi(
+		run_data.wave_index if run_data != null else 0, 0, wave_configs.size()
+	)
 
 	# 教程期间**只有讲到「开打」那一步才刷演示靶**：
 	# 提前放出来，玩家刚装上武器就把它打掉了，而「绑键 / 把船开动」还没讲完。
@@ -347,7 +364,8 @@ func _start_enemies() -> void:
 		push_warning("航行：%s 下没有波次配置，场上不会有敌人" % WAVE_CONFIG_DIR)
 		return
 
-	_request_wave(wave_configs[0])
+	# 开战前是波间准备状态：可以进组装（不限时），点「开始第 1 波」才开打
+	_begin_intermission(false)
 
 
 ## 教程读完：把正常波次接上，不用等玩家再切一次场景
@@ -355,8 +373,10 @@ func begin_normal_waves() -> void:
 	_in_tutorial = false
 	if wave_configs.is_empty():
 		return
-	current_wave_index = 0
-	_request_wave(wave_configs[0])
+	current_wave_index = clampi(
+		run_data.wave_index if run_data != null else 0, 0, wave_configs.size()
+	)
+	_begin_intermission(false)
 
 
 ## 教程走到「开打」这一步：现在才放演示靶
@@ -409,13 +429,13 @@ func _on_wave_cleared() -> void:
 	if wave_configs.is_empty():
 		return
 
-	# 打完最后一波正常波次 → 进 BOSS 关（不再回绕到第 1 波）
-	if current_wave_index >= wave_configs.size() - 1:
-		_request_boss_wave()
-		return
-
+	# 清场：进波间准备 + 三选一增益。波次进度落盘，
+	# 从组装回来会接着打下一波（不会回到第 1 波）
 	current_wave_index += 1
-	_request_wave(wave_configs[current_wave_index])
+	if run_data != null:
+		run_data.wave_index = current_wave_index
+		save_now()
+	_begin_intermission(true)
 
 
 ## 请求开一波：**先倒计时，不立刻刷**。所有开波路径都走这里，
@@ -426,6 +446,9 @@ func _request_wave(p_wave: EnemyWaveConfig, p_is_tutorial: bool = false) -> void
 
 	_pending_wave = p_wave
 	_in_tutorial = p_is_tutorial
+	_battle_active = true
+	_hide_intermission()
+	_refresh_assemble_button()
 	# 非 BOSS 波且教程已结束：把上一次 BOSS 战残留的曲目收掉
 	# （BOSS 战中途切场景回来时靠这条复位；教程期间不能动，那是教程曲）
 	if not _is_boss_wave and run_data != null and run_data.tutorial_done:
@@ -477,8 +500,10 @@ func _show_countdown(p_seconds: int) -> void:
 
 	_countdown_label.text = str(p_seconds)
 	_countdown_caption.text = "演示靶即将出现" if _in_tutorial \
-		else "第 %d 波敌人来袭" % (current_wave_index + 1)
+		else ("BOSS 奈亚拉托提普 来袭" if _is_boss_wave \
+			else "第 %d 波敌人来袭" % (current_wave_index + 1))
 	_countdown_root.visible = true
+	UiAnim.pulse(_countdown_label, 1.18, 0.16)
 
 	# 序号越往后越"近"：第一拍最轻，最后一拍最重
 	var index := clampi(WAVE_COUNTDOWN_SECONDS - p_seconds, 0, WAVE_COUNTDOWN_SFX.size() - 1)
@@ -718,6 +743,13 @@ func _follow_ship(delta: float) -> void:
 ## 进组装：**先落盘再切场景**。
 ## 位置必须在这里写下来——组装场景会把船归零，不存就丢了世界坐标
 func _on_assemble_pressed() -> void:
+	if _is_victory:
+		return
+	if _battle_active:
+		_flash_button(assemble_button, "战斗中不能组装")
+		return
+	if _is_choosing_buff:
+		return
 	save_now()
 	request_scene(&"build")
 
@@ -727,6 +759,262 @@ func _on_save_pressed() -> void:
 	save_now()
 	_refresh_status_labels()
 	_flash_button(save_button, "已存档")
+
+
+# ---- 波间准备 / 三选一增益 ----
+
+## 进波间准备：停掉战斗标记、显示「开始下一波」面板。p_offer_buff 为 true 时先弹三选一
+func _begin_intermission(p_offer_buff: bool) -> void:
+	_battle_active = false
+	_hide_countdown()
+	_refresh_assemble_button()
+	if p_offer_buff:
+		_show_buff_choice()
+	else:
+		_show_intermission()
+
+
+## 三选一增益面板。选项来自 RunBuffs.roll_choices()（已叠满 3 层的不会出现）
+func _show_buff_choice() -> void:
+	_hide_intermission()
+	var choices := RunBuffs.roll_choices()
+	if choices.is_empty():
+		_show_intermission()
+		return
+	_is_choosing_buff = true
+	_refresh_assemble_button()
+	_build_buff_ui()
+	if _buff_root == null:
+		_is_choosing_buff = false
+		_refresh_assemble_button()
+		_show_intermission()
+		return
+	for child in _buff_cards.get_children():
+		child.queue_free()
+	for entry in choices:
+		_buff_cards.add_child(_make_buff_card(entry))
+	_buff_root.visible = true
+	UiAnim.pop_in(_buff_content)
+
+
+func _make_buff_card(p_entry: Dictionary) -> Button:
+	var buff_id := p_entry["id"] as StringName
+	var stacks := RunBuffs.stack_count(buff_id)
+	var button := Button.new()
+	button.custom_minimum_size = Vector2(250.0, 190.0)
+	button.focus_mode = Control.FOCUS_ALL
+	button.pressed.connect(_on_buff_chosen.bind(buff_id))
+	button.add_theme_stylebox_override("normal", _make_buff_card_style(Color(0.16, 0.20, 0.28, 0.96), Color(0.42, 0.5, 0.62)))
+	button.add_theme_stylebox_override("hover", _make_buff_card_style(Color(0.22, 0.29, 0.39, 0.98), Color(0.62, 0.8, 1.0)))
+	button.add_theme_stylebox_override("pressed", _make_buff_card_style(Color(0.13, 0.18, 0.25, 0.98), Color(0.62, 0.8, 1.0)))
+	button.add_theme_stylebox_override("focus", _make_buff_card_style(Color(0.2, 0.26, 0.35, 0.0), Color(0.62, 0.8, 1.0)))
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(margin)
+
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 10)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(column)
+
+	var name_label := Label.new()
+	name_label.text = "%s　（%d / %d 层）" % [String(p_entry["name"]), stacks, RunBuffs.MAX_STACKS]
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.add_theme_font_size_override("font_size", 18)
+	name_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(name_label)
+
+	var desc_label := Label.new()
+	desc_label.text = String(p_entry["desc"])
+	desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_label.add_theme_font_size_override("font_size", 13)
+	desc_label.add_theme_color_override("font_color", Color(0.86, 0.9, 1.0))
+	desc_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(desc_label)
+	return button
+
+
+func _make_buff_card_style(p_bg: Color, p_border: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = p_bg
+	style.border_color = p_border
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 8.0
+	style.content_margin_right = 8.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	return style
+
+
+## 玩家选定增益：写入 RunData、刷新玩家船属性（护盾/生命上限）、落盘 → 进波间准备
+func _on_buff_chosen(p_id: StringName) -> void:
+	if not _is_choosing_buff:
+		return
+	_is_choosing_buff = false
+	RunData.add_buff(p_id)
+	if is_instance_valid(player_ship):
+		player_ship.apply_buff_stats()
+	save_now()
+	if _buff_root != null and is_instance_valid(_buff_root):
+		_buff_root.visible = false
+	_refresh_assemble_button()
+	_show_intermission()
+
+
+## 懒建三选一增益面板
+func _build_buff_ui() -> void:
+	if _buff_root != null and is_instance_valid(_buff_root):
+		return
+	var ui := get_node_or_null(^"UILayer") as CanvasLayer
+	if ui == null:
+		return
+
+	_buff_root = Control.new()
+	_buff_root.name = "BuffChoiceRoot"
+	_buff_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_buff_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui.add_child(_buff_root)
+
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.03, 0.04, 0.07, 0.72)
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_buff_root.add_child(backdrop)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_buff_root.add_child(center)
+
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 16)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(column)
+
+	var title := Label.new()
+	title.text = "选择一项增益"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", Color(1.0, 0.95, 0.82))
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(title)
+
+	var hint := Label.new()
+	hint.text = "每清完一波可选一次，可叠加（最多 3 层）"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 14)
+	hint.add_theme_color_override("font_color", Color(0.75, 0.78, 0.9))
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(hint)
+
+	_buff_cards = HBoxContainer.new()
+	_buff_cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	_buff_cards.add_theme_constant_override("separation", 18)
+	_buff_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_buff_cards)
+	_buff_content = column
+
+	_buff_root.visible = false
+
+
+## 懒建波间准备面板（标题 + 提示 + 开始按钮）；开始/挑战按钮走 _on_start_wave_pressed
+func _build_intermission_ui() -> void:
+	if _intermission_root != null and is_instance_valid(_intermission_root):
+		return
+	var ui := get_node_or_null(^"UILayer") as CanvasLayer
+	if ui == null:
+		return
+
+	var center := CenterContainer.new()
+	center.name = "IntermissionRoot"
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# 放在屏幕下方 1/4，避开船体中央区域
+	center.offset_top = 220.0
+	center.offset_bottom = 220.0
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(panel)
+	_intermission_panel = panel
+
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 12)
+	panel.add_child(column)
+
+	_intermission_title = Label.new()
+	_intermission_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_intermission_title.add_theme_font_size_override("font_size", 26)
+	_intermission_title.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
+	column.add_child(_intermission_title)
+
+	_intermission_hint = Label.new()
+	_intermission_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_intermission_hint.add_theme_font_size_override("font_size", 14)
+	_intermission_hint.add_theme_color_override("font_color", Color(0.85, 0.88, 1.0))
+	column.add_child(_intermission_hint)
+
+	_start_wave_button = Button.new()
+	_start_wave_button.custom_minimum_size = Vector2(240.0, 44.0)
+	_start_wave_button.focus_mode = Control.FOCUS_NONE
+	_start_wave_button.pressed.connect(_on_start_wave_pressed)
+	column.add_child(_start_wave_button)
+
+	_intermission_root = center
+	_intermission_root.visible = false
+
+
+func _show_intermission() -> void:
+	_build_intermission_ui()
+	if _intermission_root == null:
+		return
+	var is_boss := current_wave_index >= wave_configs.size()
+	_intermission_title.text = "BOSS 奈亚拉托提普 即将来袭" if is_boss \
+		else "准备第 %d 波" % (current_wave_index + 1)
+	_intermission_hint.text = "可以进组装调整船只（不限时）；准备好后点下面按钮开战"
+	_start_wave_button.text = "挑战 BOSS" if is_boss else "开始第 %d 波" % (current_wave_index + 1)
+	_intermission_root.visible = true
+	UiAnim.pop_in(_intermission_panel)
+
+
+func _hide_intermission() -> void:
+	if _intermission_root != null and is_instance_valid(_intermission_root):
+		_intermission_root.visible = false
+
+
+## 玩家点「开始第 N 波」：把战斗标记置真，关掉准备面板，走正常倒计时开波
+func _on_start_wave_pressed() -> void:
+	if _battle_active or _is_choosing_buff or _is_victory:
+		return
+	_hide_intermission()
+	_battle_active = true
+	_refresh_assemble_button()
+	if wave_configs.is_empty():
+		return
+	if current_wave_index >= wave_configs.size():
+		_request_boss_wave()
+		return
+	_is_boss_wave = false
+	_request_wave(wave_configs[current_wave_index])
+
+
+## 战斗（含倒计时）与增益面板期间禁用组装按钮；两者之间/开战前可用
+func _refresh_assemble_button() -> void:
+	if is_instance_valid(assemble_button):
+		assemble_button.disabled = _battle_active or _is_choosing_buff
 
 
 ## 存档统一入口。进组装、按存档按钮、离开场景、退出游戏都走它

@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cele08cot6kyx" path="res://_Project/ship/enemy_ship/data/enemy_config.gd" id="1_cfg"]
 [ext_resource type="Script" path="res://_Project/ship/enemy_ship/enemies/big_enemy/big_enemy_state_machine.gd" id="2_sm"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/enemies/big_enemy.png" id="3_tex"]
 
 [resource]
 script = ExtResource("1_cfg")
@@ -10,4 +11,8 @@ max_shield = 20.0
 key = &"big"
 scale = 1.5
 behavior_script = ExtResource("2_sm")
+sprite_texture = ExtResource("3_tex")
+gold_chance = 0.6
+gold_min = 2
+gold_max = 4
 metadata/_custom_type_script = "uid://cele08cot6kyx"

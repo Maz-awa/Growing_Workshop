@@ -136,7 +136,7 @@ func spawn_one(p_config: EnemyConfig = null, p_scene: PackedScene = null) -> Ene
 	
 	add_child(enemy)
 	_alive += 1
-	enemy.stats.died.connect(_on_enemy_died)
+	enemy.stats.died.connect(_on_enemy_died.bind(enemy))
 	
 	return enemy
 	
@@ -197,14 +197,63 @@ func _physics_process(delta: float) -> void:
 	
 ## 敌人死亡：扣存活计数，并决定要不要自己宣布清场
 ## **走波次行为时不判清场**：由波次状态自己发 wave_cleared，否则同一次清场会发两遍
-func _on_enemy_died(_death_cause) -> void:
+func _on_enemy_died(p_death_cause: Variant, p_enemy: EnemyShip) -> void:
 	_alive = maxi(_alive - 1, 0)
+	if is_instance_valid(p_enemy):
+		_handle_enemy_killed(p_death_cause, p_enemy)
 	
 	# 走波次行为时，清场判定交给波次状态自己，避免 wave_cleared 发两次
 	if wave_behavior != null:
 		return
 		
 	_check_wave_cleared()
+
+
+## 击杀奖励：概率掉金币、死后分裂。只有真被打死才算，离开战斗区/被挤死不触发
+func _handle_enemy_killed(p_death_cause: Variant, p_enemy: EnemyShip) -> void:
+	if p_death_cause == ShipStats.DeathCause.LEFT_SCREEN \
+			or p_death_cause == ShipStats.DeathCause.CRUSHED:
+		return
+	var config := p_enemy.config
+	if config == null:
+		return
+	# 掉金币
+	if config.gold_chance > 0.0 and config.gold_max > 0 and randf() < config.gold_chance:
+		var low := maxi(config.gold_min, 1)
+		var high := maxi(config.gold_max, low)
+		var amount := randi_range(low, high)
+		RunData.add_gold(float(amount))
+		_spawn_gold_text(p_enemy.position, amount)
+	# 死亡分裂
+	if config.split_key != &"" and config.split_count > 0:
+		var child_config := wave_enemy_configs.get(config.split_key) as EnemyConfig
+		if child_config == null:
+			push_error("死亡分裂找不到敌人配置 key：%s" % config.split_key)
+			return
+		var origin := p_enemy.position
+		for i in config.split_count:
+			var child := spawn_one(child_config)
+			if child == null:
+				continue
+			var angle := TAU * (float(i) + 0.5) / float(config.split_count)
+			child.position = origin + Vector2.from_angle(angle) * 18.0
+
+
+## 金币飘字（击杀掉落时在敌人位置浮起）
+func _spawn_gold_text(p_position: Vector2, p_amount: int) -> void:
+	var label := Label.new()
+	label.text = "金币 +%d" % p_amount
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.08, 0.95))
+	label.add_theme_constant_override("outline_size", 4)
+	label.position = p_position + Vector2(-28.0, -26.0)
+	label.z_index = 50
+	add_child(label)
+	var tween := create_tween()
+	tween.tween_property(label, "position:y", label.position.y - 26.0, 0.8)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.8)
+	tween.tween_callback(label.queue_free)
 	
 	
 ## 生成完毕且场上没有活着的敌人时，宣布本波结束

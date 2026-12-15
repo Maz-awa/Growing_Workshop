@@ -171,6 +171,7 @@ func open() -> void:
 	_refresh_layout()
 	refresh_marks()
 	queue_redraw()
+	UiAnim.fade_in(self)
 
 
 ## 抓一次 `Camera2D.get_canvas_transform()`。

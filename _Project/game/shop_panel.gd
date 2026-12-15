@@ -26,7 +26,9 @@ const CATEGORY_HINTS := {
 const FALLBACK_CATEGORY := "功能"
 
 ## 每格卡片的尺寸与间距（宽度由 GridContainer 均分）
-const SLOT_SIZE := Vector2(180.0, 124.0)
+const SLOT_SIZE := Vector2(180.0, 196.0)
+## 卡片里模块预览视口的尺寸
+const PREVIEW_SIZE := Vector2i(160, 70)
 const SLOT_GAP: float = 10.0
 const COLUMNS: int = 4
 ## 面板框占屏幕的比例
@@ -57,6 +59,9 @@ var run_data: RunData
 var configs: Array[RaftConfig] = []
 ## 购买成功或关闭时通知外部（刷新金币标签、放开拼船输入）
 var on_changed: Callable
+## 按 RaftConfig 造一个模块实例的工厂（由 build_scene 注入 instantiate_prefab）；
+## 没注入时退回 config.prefab_scene 直接实例化
+var preview_factory: Callable
 
 ## 当前选中的分类（「全部」或 CATEGORIES 里的一类）
 var _category: String = "全部"
@@ -73,6 +78,8 @@ var _count_label: Label
 var _scroll: ScrollContainer
 ## 面板框在本地坐标里的矩形：用来区分「点在框外 = 关闭」和「点在框内 = 拖拽滚动」
 var _frame_rect: Rect2 = Rect2()
+## 面板框节点（开合动画用）
+var _frame: PanelContainer
 ## 拖拽滚动的状态
 var _dragging: bool = false
 var _drag_origin: Vector2 = Vector2.ZERO
@@ -86,6 +93,7 @@ func _ready() -> void:
 func open() -> void:
 	visible = true
 	_rebuild(true)
+	UiAnim.pop_in(_frame)
 
 
 func close() -> void:
@@ -128,6 +136,7 @@ func _build_ui() -> void:
 	frame.mouse_filter = Control.MOUSE_FILTER_PASS
 	frame.add_theme_stylebox_override("panel", _make_frame_style())
 	add_child(frame)
+	_frame = frame
 	_frame_rect = Rect2(frame.position, frame_size)
 
 	var margin := MarginContainer.new()
@@ -399,6 +408,10 @@ func _make_card(p_config: RaftConfig) -> Button:
 	)
 	head.add_child(price_label)
 
+	var preview := _make_preview(p_config)
+	if preview != null:
+		box.add_child(preview)
+
 	var info := _make_label(_make_info_text(p_config), 12, COLOR_MUTED)
 	box.add_child(info)
 
@@ -414,6 +427,60 @@ func _make_card(p_config: RaftConfig) -> Button:
 	box.add_child(desc)
 
 	return button
+
+
+## 商品卡片里的模块外观预览：静态 SubViewport，实例化一块真模块缩放进视口，
+## 这样和拼船里看到的一致（本体 + 中心色 + 炮塔/喷焰）。不跑逻辑、不参加碰撞。
+func _make_preview(p_config: RaftConfig) -> Control:
+	var raft: Raft = null
+	if preview_factory.is_valid():
+		raft = preview_factory.call(p_config) as Raft
+	elif p_config.prefab_scene != null:
+		raft = p_config.prefab_scene.instantiate() as Raft
+	if raft == null:
+		return null
+
+	var holder := SubViewportContainer.new()
+	holder.custom_minimum_size = Vector2(PREVIEW_SIZE)
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.stretch = true
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var viewport := SubViewport.new()
+	viewport.size = PREVIEW_SIZE
+	viewport.transparent_bg = true
+	viewport.disable_3d = true
+	viewport.gui_disable_input = true
+	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	holder.add_child(viewport)
+
+	raft.set_physics_process(false)
+	raft.logic_enabled = false
+	raft.collision_layer = 0
+	raft.collision_mask = 0
+	raft.z_index = 0
+	viewport.add_child(raft)
+	raft.remove_from_group(&"raft")
+	raft.apply_config(p_config)
+	raft.raft_rot = Direction.UP
+
+	# 按最长边缩放，多格模块也整个装进视口
+	var cells := float(maxi(p_config.size.x, p_config.size.y))
+	var fit := minf(
+		(float(PREVIEW_SIZE.x) - 10.0) / (Raft.CELL_SIZE * cells),
+		(float(PREVIEW_SIZE.y) - 10.0) / (Raft.CELL_SIZE * cells)
+	)
+	raft.scale = Vector2.ONE * fit
+	raft.position = Vector2(PREVIEW_SIZE) * 0.5
+	# Raft._ready() 会把 position 设成 get_center()（多格模块是 (size-1)*8），
+	# 而 holder 还没进树时 _ready 尚未执行，所以等 holder 进树后重新居中一次
+	holder.ready.connect(_center_preview_raft.bind(raft))
+	return holder
+
+
+func _center_preview_raft(p_raft: Raft) -> void:
+	if p_raft != null and is_instance_valid(p_raft):
+		p_raft.position = Vector2(PREVIEW_SIZE) * 0.5
 
 
 ## 卡片第二行：尺寸
