@@ -352,6 +352,10 @@ func _can_attach(p_cell: Vector2i, p_config: RaftConfig, p_rot: int) -> bool:
 	if p_config.max_install > 0 \
 			and _manager().count_installed(p_config) >= p_config.max_install:
 		return false
+	# ③ 超级武器整船最多 3 个（不同种类各 1 个，防叠 4 个回血）
+	if p_config.category == RaftManager.SUPER_WEAPON_CATEGORY \
+			and _manager().count_installed_category(p_config.category) >= RaftManager.MAX_SUPER_WEAPONS:
+		return false
 		
 	# ① 整片占位都要在游玩区内、且全空。只判锚点格会让多格模块的半边悬在区外，
 	# 或者压在别的模块上

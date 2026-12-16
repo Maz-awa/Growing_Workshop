@@ -3,6 +3,12 @@ extends Node2D
 ## 木筏的登记与查询，木筏的增删都走这里
 ## 其他节点不要再自己维护格子表，要查木筏就调这里的方法
 
+## 超级武器分类名（与 RaftConfig.category 对应）与整船超级武器总上限
+## 防玩赖：5 种超级武器整船最多同时装 3 个，且同种限 1 个（见 max_install）
+const SUPER_WEAPON_CATEGORY := "超级武器"
+const MAX_SUPER_WEAPONS: int = 3
+const _SUPER_COUNT_KEY := "__super_weapons__"
+
 ## 默认木筏场景，RaftPlacement 没指定 scene 时用它
 @export var raft_scene: PackedScene
 ## 初始船体布局，按顺序生成
@@ -523,11 +529,16 @@ func can_restore_placement(p_placement: RaftPlacement, p_installed_counts: Dicti
 	var key := install_key(cfg)
 	if cfg.max_install > 0 and int(p_installed_counts.get(key, 0)) >= cfg.max_install:
 		return false
+	if cfg.category == SUPER_WEAPON_CATEGORY \
+			and int(p_installed_counts.get(_SUPER_COUNT_KEY, 0)) >= MAX_SUPER_WEAPONS:
+		return false
 	var cells := Raft.occupied_cells(p_placement.cell, cfg.size, p_placement.raft_rot)
 	if not is_area_free(cells):
 		return false
 	if cfg.max_install > 0:
 		p_installed_counts[key] = int(p_installed_counts.get(key, 0)) + 1
+	if cfg.category == SUPER_WEAPON_CATEGORY:
+		p_installed_counts[_SUPER_COUNT_KEY] = int(p_installed_counts.get(_SUPER_COUNT_KEY, 0)) + 1
 	return true
 
 
@@ -548,6 +559,17 @@ func count_installed(p_config: RaftConfig) -> int:
 	var count := 0
 	for raft in get_rafts():
 		if raft.config != null and install_key(raft.config) == key:
+			count += 1
+	return count
+
+
+## 船上已安装的某个分类模块总数（超级武器整船 3 个上限用）
+func count_installed_category(p_category: String) -> int:
+	if p_category.is_empty():
+		return 0
+	var count := 0
+	for raft in get_rafts():
+		if raft.config != null and raft.config.category == p_category:
 			count += 1
 	return count
 	
