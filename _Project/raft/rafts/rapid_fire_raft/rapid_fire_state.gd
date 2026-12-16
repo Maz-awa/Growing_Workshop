@@ -1,0 +1,63 @@
+extends RaftState
+## 速射炮：吸收能量存进「蓄能池」，蓄能越多射速越快（0 储能也能很慢地开火）。
+## 每发子弹的伤害与破甲都是模板里的固定值，不随储能变化；发射带随机散布。
+## 不往外发送弹药（output 只收不发，数据到此终止）。
+
+## 单颗子弹模板（伤害 / 破甲定值）
+const RAPID_DATA: BulletData = preload("res://_Project/raft/rafts/rapid_fire_raft/rapid_fire_bullet_data.tres")
+## 储能达到多少后射速封顶
+const ENERGY_FOR_MAX_RATE: float = 8.0
+## 0 储能时的射击间隔（秒）：能开火但很慢
+const SLOW_INTERVAL: float = 1.6
+## 满储能时的射击间隔（秒）：与 Raft 的 0.1s 发射节拍下限对齐
+const FAST_INTERVAL: float = 0.1
+## 每发随机散布角（度，± 范围）
+const SPREAD_DEGREES: float = 5.0
+
+## 储存的能量
+var _stored_energy: float = 0.0
+## 距离下一发还剩的时间（秒）
+var _fire_left: float = 0.0
+
+
+func _init() -> void:
+	state_name = &"rapid_fire"
+
+
+func _on_enter() -> void:
+	_stored_energy = 0.0
+	_fire_left = 0.0
+
+
+## 吸收：能量存进蓄能池，不往外发
+func output(data: BulletData, _in_dir: int) -> void:
+	if data == null:
+		return
+	_stored_energy = minf(_stored_energy + maxf(data.energy, 0.0), 9999.0)
+
+
+func _physics_update(delta: float) -> void:
+	if raft == null or not is_instance_valid(raft):
+		return
+	_fire_left = maxf(_fire_left - delta, 0.0)
+	if _fire_left > 0.0:
+		return
+	var data := RAPID_DATA.duplicate(true) as BulletData
+	if raft.fire_turret_spread(data, SPREAD_DEGREES):
+		_fire_left = _get_interval()
+
+
+## 当前储能对应的射击间隔（秒）
+func _get_interval() -> float:
+	var ratio := clampf(_stored_energy / ENERGY_FOR_MAX_RATE, 0.0, 1.0)
+	var base := lerpf(SLOW_INTERVAL, FAST_INTERVAL, ratio)
+	return maxf(base * RunBuffs.fire_rate_multiplier(), FAST_INTERVAL)
+
+
+## 供测试读取
+func get_stored_energy() -> float:
+	return _stored_energy
+
+
+func get_current_interval() -> float:
+	return _get_interval()

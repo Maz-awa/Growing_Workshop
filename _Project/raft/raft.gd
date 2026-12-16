@@ -1032,6 +1032,17 @@ func fire_turret(data: BulletData) -> bool:
 	return _launch_cooled(data, turret_angle, Direction.NONE, _turret_muzzle_world())
 
 
+## 炮塔开火（带随机散布）：速射炮每发叠加一个 ±p_spread_deg 的随机偏角，
+## 炮弹不再是一条直线。其余检查与 `fire_turret()` 完全一致（瞄准 / 冷却 / 敌人）。
+func fire_turret_spread(data: BulletData, p_spread_deg: float) -> bool:
+	if config == null or not config.can_fire or not config.has_turret:
+		return false
+	if not is_turret_aimed():
+		return false
+	var offset := deg_to_rad(randf_range(-p_spread_deg, p_spread_deg))
+	return _launch_cooled(data, turret_angle + offset, Direction.NONE, _turret_muzzle_world())
+
+
 ## 炮塔**齐射**（导弹发射巢）：一次打出多发，共用一次瞄准判定与一份冷却。
 ## 每发沿炮塔朝向展开扇面（p_spread_deg = 总扩散角，度），并在垂直方向横向错开
 ## （p_lateral = 相邻两发间距，世界像素）——对应发射巢里并排的几根管。
