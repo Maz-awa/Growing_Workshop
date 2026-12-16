@@ -19,6 +19,8 @@ const SPLASH_CENTER_RATIO: float = 0.6
 const SPLASH_EDGE_RATIO: float = 0.25
 ## 爆炸圈表现脚本（纯表现，不参与伤害判定）
 const EXPLOSION_RING_PATH: String = "res://_Project/bullet/actual/explosion_ring.gd"
+## 大范围冲击波特效（纯表现、无伤害）的脚本路径，由 BulletData.shockwave_radius 触发
+const SHOCKWAVE_SCRIPT_PATH: String = "res://_Project/bullet/actual/shockwave.gd"
 
 var data: BulletData = BulletData.new()	# new 一个测试下
 ## 弧度制的飞行角度
@@ -197,6 +199,10 @@ func _on_hit(p_entity: Entity) -> void:
 	if data.splash_radius > 0.0:
 		_explode(p_entity)
 	
+	# 冲击波特效（纯表现、无伤害）：命中后剧烈发光 + 匀速扩散到全屏
+	if data.shockwave_radius > 0.0:
+		_spawn_shockwave()
+	
 	AudioManager.play_sfx(&"xmanbox2", -12.0)
 	
 	# 只有打中船才重置索敌。撞墙不重置：墙只是弹射的跳板，
@@ -255,7 +261,9 @@ func _apply_damage(p_entity: Entity) -> void:
 ## 判定走圆形形状查询（区域、与子弹同一 collision_mask），规则沿用 _can_interact_with；
 ## 直接命中的 p_direct 已吃过全额直击伤害，这里排除它，避免双重结算
 func _explode(p_direct: Entity) -> void:
-	_spawn_explosion_ring()
+	# 有全屏冲击波特效的弹药（聚能核弹）用冲击波表现，不再叠一层大号填充爆炸圈
+	if data.shockwave_radius <= 0.0:
+		_spawn_explosion_ring()
 	
 	var shape := CircleShape2D.new()
 	shape.radius = data.splash_radius
@@ -314,6 +322,24 @@ func _spawn_explosion_ring() -> void:
 	ring.call(&"setup", data.splash_radius, data.get_modulate())
 	parent.add_child(ring)
 	ring.global_position = global_position
+
+
+## 在命中点生成冲击波特效节点（纯表现、无伤害，沿用子弹颜色）
+func _spawn_shockwave() -> void:
+	var wave_script := load(SHOCKWAVE_SCRIPT_PATH) as Script
+	if wave_script == null:
+		return
+	var parent := get_tree().current_scene
+	if parent == null:
+		parent = get_parent()
+	if parent == null:
+		return
+	var wave := wave_script.new() as Node2D
+	if wave == null:
+		return
+	wave.call(&"setup", data.shockwave_radius, data.get_modulate())
+	parent.add_child(wave)
+	wave.global_position = global_position
 	
 	
 ## 第二步：弹射。只看剩余次数与命中法线，不看伤害结果

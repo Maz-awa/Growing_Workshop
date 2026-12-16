@@ -10,5 +10,6 @@ faction = 1
 energy = 25.0
 armor_break = 15.0
 splash_radius = 170.0
+shockwave_radius = 420.0
 bullet_type = ExtResource("2_type")
 metadata/_custom_type_script = "uid://cwdsnkrjkq8r"

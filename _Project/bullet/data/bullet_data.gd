@@ -46,6 +46,12 @@ const MIN_VALUE: float = 0.5
 ## 直接命中的目标仍吃全额直击伤害，不会被溅射重复计算
 @export var splash_radius: float = 0.0
 
+## 冲击波特效半径（世界像素），0 表示不显示
+## > 0 时命中后会在命中点生成一段纯表现、无伤害的冲击波：
+## 先剧烈发光爆闪，再以匀速（不减速）扩散到该半径并淡出
+## 用来做大范围武器的全屏级视觉冲击；不影响任何伤害结算
+@export var shockwave_radius: float = 0.0
+
 ## 子弹类型，决定行为与外观；为空时子弹走内置直线移动
 @export var bullet_type: BulletType
 
