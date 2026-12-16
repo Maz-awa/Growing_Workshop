@@ -11,7 +11,7 @@ ports = {
 1: 1, 2: 1, 4: 1, 8: 1
 }
 display_name = "无人机基站"
-category = "功能"
+category = "武器"
 description = "无人机基站：吸收能量放出 3 架自主索敌的无人机（可吸引敌人火力）；无人机被击毁后，基站消耗 8 点储能并等 12 秒冷却补 1 架"
 price = 45
 behavior_script = ExtResource("3_state")
