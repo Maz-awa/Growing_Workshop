@@ -1,0 +1,49 @@
+extends RaftState
+## 超级武器·聚能核弹：攒够能量后朝最近的敌人打出一颗弹速很慢、范围极大的炮弹
+## 数值全在 nuke_bullet_data.tres（能量 25、破甲 15、溅射半径 170、弹速 90；
+## 进场上限再吃 BulletManager 的 1.5 倍散射加成 → 37.5 伤害 / 22.5 破甲）。
+## 发射走 Raft.fire_turret()（需要炮塔对准、冷却节拍）；打不出去就留着发数等下一帧。
+
+## 触发一次所需能量
+const CHARGE_PER_SHOT: float = 8.0
+## 子弹模板
+const SHOT_DATA: BulletData = preload("res://_Project/raft/rafts/nuke_raft/nuke_bullet_data.tres")
+
+var _charge: float = 0.0
+var _pending_shots: int = 0
+
+
+func _init() -> void:
+	state_name = &"nuke"
+
+
+func _on_enter() -> void:
+	_charge = 0.0
+	_pending_shots = 0
+
+
+func output(data: BulletData, _in_dir: int) -> void:
+	if data == null or data.energy <= 0.0:
+		return
+	_charge += data.energy
+	while _charge >= CHARGE_PER_SHOT:
+		_charge -= CHARGE_PER_SHOT
+		_pending_shots += 1
+
+
+func _physics_update(_delta: float) -> void:
+	while _pending_shots > 0:
+		if not _fire_one():
+			break
+		_pending_shots -= 1
+
+
+func _fire_one() -> bool:
+	if raft == null or not is_instance_valid(raft):
+		return false
+	var data := SHOT_DATA.duplicate(true) as BulletData
+	return raft.fire_turret(data)
+
+
+func get_pending_shots() -> int:
+	return _pending_shots

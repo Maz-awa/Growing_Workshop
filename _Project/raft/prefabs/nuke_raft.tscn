@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://d1qjv6bvl30kq" path="res://_Project/raft/raft.gd" id="1_raft"]
+[ext_resource type="Texture2D" uid="uid://68tmn8g6dq18" path="res://_Project/Arts/rafts/nuke_raft.png" id="2_body"]
+[ext_resource type="Texture2D" uid="uid://bu7asnue6rnw2" path="res://_Project/Arts/rafts/nuke_raft_glow.png" id="3_glow"]
+[ext_resource type="Script" uid="uid://8cjkeb7j7e4l" path="res://_Project/raft/raft_turret.gd" id="4_turret"]
+[ext_resource type="Texture2D" uid="uid://b804a4lm7cknu" path="res://_Project/Arts/rafts/nuke_turret.png" id="5_turret_tex"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hit"]
+radius = 6.4
+
+[node name="NukeRaft" type="Area2D"]
+script = ExtResource("1_raft")
+
+[node name="Body" type="Sprite2D" parent="."]
+z_index = -1
+texture = ExtResource("2_body")
+
+[node name="Center" type="Sprite2D" parent="."]
+z_index = 10
+texture = ExtResource("3_glow")
+
+[node name="HitShape" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_hit")
+
+[node name="Turret" type="Node2D" parent="."]
+z_index = 11
+script = ExtResource("4_turret")
+turret_texture = ExtResource("5_turret_tex")

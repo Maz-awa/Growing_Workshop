@@ -67,6 +67,8 @@ func clear_all_world_bullets() -> void:
 	for bullet in get_tree().get_nodes_in_group(&"world_bullet"):
 		if bullet is Bullet:
 			(bullet as Bullet).die()
+		elif is_instance_valid(bullet):
+			bullet.queue_free()
 			
 			
 ## 清掉全部动画弹，阶段切换时调

@@ -14,11 +14,14 @@ var max_radius: float = 40.0
 ## 圈的颜色
 var ring_color: Color = Color(1.0, 0.3, 0.2)
 var _age: float = 0.0
+## 实际持续时间：按半径缩放（大范围爆炸圈看得更久、涨得更慢）
+var _duration: float = DURATION
 
 
 func setup(p_radius: float, p_color: Color) -> void:
 	max_radius = maxf(p_radius, 1.0)
 	ring_color = p_color
+	_duration = DURATION * clampf(max_radius / 48.0, 0.85, 3.0)
 	z_index = 20
 	# 加色发光，在深色背景上更亮更显眼
 	var mat := CanvasItemMaterial.new()
@@ -28,16 +31,16 @@ func setup(p_radius: float, p_color: Color) -> void:
 
 func _process(delta: float) -> void:
 	_age += delta
-	if _age >= DURATION:
+	if _age >= _duration:
 		queue_free()
 		return
 	queue_redraw()
 
 
 func _draw() -> void:
-	var k := clampf(_age / DURATION, 0.0, 1.0)
+	var k := clampf(_age / _duration, 0.0, 1.0)
 	# 先快后慢地涨到最大半径（占生命周期前 60%），之后停在最大半径上继续渐淡
-	var grow := clampf(_age / (DURATION * EXPAND_RATIO), 0.0, 1.0)
+	var grow := clampf(_age / (_duration * EXPAND_RATIO), 0.0, 1.0)
 	var eased := 1.0 - pow(1.0 - grow, 2.2)
 	var radius := maxf(max_radius * lerpf(START_SCALE, 1.0, eased), 0.5)
 	var fade := 1.0 - k

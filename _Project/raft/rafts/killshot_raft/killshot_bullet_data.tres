@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BulletData" format=3]
+
+[ext_resource type="Resource" path="res://_Project/raft/rafts/killshot_raft/killshot_bullet_type.tres" id="2_type"]
+[ext_resource type="Script" uid="uid://cwdsnkrjkq8r" path="res://_Project/bullet/data/bullet_data.gd" id="3_data"]
+
+[resource]
+script = ExtResource("3_data")
+move_speed = 900.0
+faction = 1
+energy = 16.0
+armor_break = 12.0
+splash_radius = 0.0
+bullet_type = ExtResource("2_type")
+metadata/_custom_type_script = "uid://cwdsnkrjkq8r"

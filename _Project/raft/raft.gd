@@ -35,6 +35,8 @@ const TURRET_AIM_TOLERANCE: float = 0.0524
 ## 也不吃弹药链的伤害倍数，伤害在发射瞬间由激光模块按「每 1 能量折算多少伤害」算好后传进来
 const LASER_BEAM_SCRIPT_PATH: String = "res://_Project/bullet/actual/laser_beam.gd"
 const LASER_BEAM_LENGTH: float = 1200.0
+## 超级武器·五芒激光阵：持续旋转光束的脚本路径
+const ROTATING_LASER_SCRIPT_PATH: String = "res://_Project/bullet/actual/rotating_laser_array.gd"
 
 ## ---- 喷口动画（纯表现，不进物理）----
 ## 火焰长度占格子比例（推力满时）。**取 0.8 不是 1.1**：
@@ -899,6 +901,51 @@ func fire_laser(p_damage: float) -> bool:
 	host.add_child(beam)
 	beam.call(&"setup", _turret_muzzle_world(), turret_angle, LASER_BEAM_LENGTH, p_damage, faction)
 	AudioManager.play_sfx(&"xjimix2", -24.0)
+	return true
+
+
+## 超级武器·五芒激光阵开火：以这块模块为中心生成 5 道旋转持续激光。
+## 不需要炮塔（has_turret = false，光束从模块中心向外辐射）。
+## p_damage_per_second 是每道激光每秒的真实伤害（由模块状态按能量折算好传入）。
+func fire_rotating_laser(
+		p_damage_per_second: float,
+		p_duration: float,
+		p_beam_count: int,
+		p_rotation_speed: float) -> bool:
+	if p_damage_per_second <= 0.0 or p_duration <= 0.0 or p_beam_count <= 0:
+		return false
+	if config == null or not config.can_fire:
+		return false
+	if not _has_enemy():
+		return false
+	var array_script := load(ROTATING_LASER_SCRIPT_PATH) as Script
+	if array_script == null:
+		return false
+	var tree := get_tree()
+	var host: Node = null
+	if tree != null:
+		host = tree.current_scene
+	if host == null:
+		host = get_parent()
+	if host == null:
+		return false
+	var beam_array := array_script.new() as Node2D
+	if beam_array == null:
+		return false
+	var ship := _find_ship()
+	var faction: int = int(ship.faction) if ship != null else int(BulletData.Factions.PLAYER)
+	host.add_child(beam_array)
+	beam_array.call(
+		&"setup",
+		self,
+		p_damage_per_second,
+		p_duration,
+		p_beam_count,
+		p_rotation_speed,
+		faction,
+		global_rotation - PI * 0.5,
+	)
+	AudioManager.play_sfx(&"xjimix2", -20.0)
 	return true
 
 
