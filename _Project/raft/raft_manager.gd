@@ -511,6 +511,45 @@ func is_area_free(p_cells: Array[Vector2i]) -> bool:
 		if grid.has(cell_pos):
 			return false
 	return true
+
+
+## 读档/布局恢复时的合法性与安装数量检查：通过时把该配置计入 p_installed_counts
+## 尺寸或 max_install 改动后，老档里的布局可能放不下（如 4 个 1×1 再生力场 → 2×2 且限装 1），
+## 这里统一判，调用方把不通过的放回背包而不是硬塞进 grid
+func can_restore_placement(p_placement: RaftPlacement, p_installed_counts: Dictionary) -> bool:
+	if p_placement == null or p_placement.config == null:
+		return false
+	var cfg := p_placement.config
+	var key := install_key(cfg)
+	if cfg.max_install > 0 and int(p_installed_counts.get(key, 0)) >= cfg.max_install:
+		return false
+	var cells := Raft.occupied_cells(p_placement.cell, cfg.size, p_placement.raft_rot)
+	if not is_area_free(cells):
+		return false
+	if cfg.max_install > 0:
+		p_installed_counts[key] = int(p_installed_counts.get(key, 0)) + 1
+	return true
+
+
+## 同种模块的判定键：优先资源路径，保证商店/背包/存档里加载出来的同一配置算一种
+static func install_key(p_config: RaftConfig) -> String:
+	if p_config == null:
+		return ""
+	if not p_config.resource_path.is_empty():
+		return p_config.resource_path
+	return p_config.display_name
+
+
+## 船上已安装的同种模块数量（max_install 限制用；拿起中的模块已 remove_raft，天然不计）
+func count_installed(p_config: RaftConfig) -> int:
+	if p_config == null:
+		return 0
+	var key := install_key(p_config)
+	var count := 0
+	for raft in get_rafts():
+		if raft.config != null and install_key(raft.config) == key:
+			count += 1
+	return count
 	
 	
 ## 登记木筏并挂到自己下面

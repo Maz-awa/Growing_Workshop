@@ -767,8 +767,13 @@ func _restore_layout() -> void:
 	if run_data == null:
 		return
 	var manager := player_ship.raft_manager
+	var installed_counts: Dictionary = {}
 	for placement in run_data.layout:
 		if placement == null or placement.config == null:
+			continue
+		# 与组装场景同一套检查：老档不合法（超出安装上限 / 多格重叠）就退回背包
+		if not manager.can_restore_placement(placement, installed_counts):
+			run_data.bag.append(placement.config)
 			continue
 		# 航行场景里模块本来就在跑（默认 logic_enabled = true），不用额外覆盖
 		manager.spawn_raft(placement)

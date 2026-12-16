@@ -12,7 +12,9 @@ ports = {
 }
 display_name = "再生力场"
 category = "超级武器"
-description = "超级武器：攒 12 点能量瞬间恢复 10 点生命并补满护盾（血和盾全满时攒着不触发）"
+size = Vector2i(2, 2)
+max_install = 1
+description = "超级武器：攒 12 点能量瞬间恢复 10 点生命并补满护盾（血和盾全满时攒着不触发；每船限装 1 个）"
 run_interval = 0.5
 fire_interval = 1.0
 auto_tick = false

@@ -15,6 +15,9 @@ extends Resource
 ## 1×1 是 4 段 / 1 格 = 4 段每格），所以大模块换来的是「省掉内部咬合」和
 ## 「一次处理多条路径」，不是更多出口。要放大产量请调 energy_ratio
 @export var size: Vector2i = Vector2i.ONE
+## 安装数量上限：同种模块在整条船上最多能装几块；0 = 不限
+## 超级武器为 1（不能靠叠 4 个再生力场赖着不死）
+@export var max_install: int = 0
 ## 四个方向的端口类型
 ## key 用 Direction 的 dir 值（1/2/4/8），value 有两种形态：
 ##   int   —— 该方向**所有面段**都是这个 kind（现有模块全是这种，无需改动）

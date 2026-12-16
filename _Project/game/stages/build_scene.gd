@@ -226,8 +226,13 @@ func _restore_layout() -> void:
 	if run_data == null:
 		return
 	var manager := player_ship.raft_manager
+	var installed_counts: Dictionary = {}
 	for placement in run_data.layout:
 		if placement == null or placement.config == null:
+			continue
+		# 尺寸 / 安装上限改动后，老档布局可能放不下：不合法就退回背包，不硬塞进 grid
+		if not manager.can_restore_placement(placement, installed_counts):
+			run_data.bag.append(placement.config)
 			continue
 		var raft := manager.spawn_raft(placement)
 		# 补上的模块也得是停的，否则「组装时模块不跑」只在切换那一刻成立

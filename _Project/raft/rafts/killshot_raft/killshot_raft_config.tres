@@ -12,7 +12,9 @@ ports = {
 }
 display_name = "灭星炮"
 category = "超级武器"
-description = "超级武器：攒 12 点能量打出一颗高伤害高破甲的巨型炮弹；普通敌人一枪秒杀，只有血厚的敌人和 Boss 能扛住"
+size = Vector2i(2, 2)
+max_install = 1
+description = "超级武器：攒 12 点能量打出一颗高伤害高破甲的巨型炮弹；普通敌人一枪秒杀，只有血厚的敌人和 Boss 能扛住（每船限装 1 个）"
 run_interval = 0.5
 fire_interval = 2.4
 auto_tick = false

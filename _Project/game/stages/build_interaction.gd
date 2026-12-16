@@ -348,6 +348,11 @@ func _can_attach(p_cell: Vector2i, p_config: RaftConfig, p_rot: int) -> bool:
 	if p_config == null:
 		return false
 		
+	# ② 安装数量限制：同种模块整条船最多 max_install 块（超级武器限 1）
+	if p_config.max_install > 0 \
+			and _manager().count_installed(p_config) >= p_config.max_install:
+		return false
+		
 	# ① 整片占位都要在游玩区内、且全空。只判锚点格会让多格模块的半边悬在区外，
 	# 或者压在别的模块上
 	var cells := Raft.occupied_cells(p_cell, p_config.size, p_rot)

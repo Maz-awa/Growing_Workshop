@@ -12,7 +12,9 @@ ports = {
 }
 display_name = "火雨覆盖炮"
 category = "超级武器"
-description = "超级武器：攒 10 点能量后在 1.6 秒内朝最近敌人周围连续落下 16 发炮弹，每发落地爆炸，形成一片火力覆盖"
+size = Vector2i(2, 2)
+max_install = 1
+description = "超级武器：攒 10 点能量后在 1.6 秒内朝最近敌人周围连续落下 16 发炮弹，每发落地爆炸，形成一片火力覆盖（每船限装 1 个）"
 run_interval = 0.5
 fire_interval = 2.0
 auto_tick = false

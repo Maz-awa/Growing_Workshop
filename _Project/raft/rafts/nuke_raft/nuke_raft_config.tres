@@ -12,7 +12,9 @@ ports = {
 }
 display_name = "聚能核弹"
 category = "超级武器"
-description = "超级武器：攒 16 点能量打出一颗弹速很慢、范围巨大的核弹，命中后造成超大范围伤害"
+size = Vector2i(2, 2)
+max_install = 1
+description = "超级武器：攒 16 点能量打出一颗弹速很慢、范围巨大的核弹，命中后造成超大范围伤害（每船限装 1 个）"
 run_interval = 0.5
 fire_interval = 2.6
 auto_tick = false
