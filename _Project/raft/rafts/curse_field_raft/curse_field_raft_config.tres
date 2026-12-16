@@ -11,8 +11,8 @@ ports = {
 1: 1, 2: 1, 4: 1, 8: 1
 }
 display_name = "禁咒立场"
-category = "防御"
-description = "禁咒立场：攒 5 点储能展开领域，范围内敌人 5 秒无法攻击（对 BOSS 无效）；冷却 30 秒"
+category = "护盾"
+description = "禁咒立场：攒 5 点储能，远程锁定最近的敌人并展开禁言领域（半径 70、持续 5 秒、领域跟随目标，对 BOSS 无效）；冷却 30 秒"
 price = 40
 behavior_script = ExtResource("3_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

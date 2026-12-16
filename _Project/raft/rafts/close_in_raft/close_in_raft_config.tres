@@ -11,7 +11,7 @@ ports = {
 1: 1, 2: 1, 4: 1, 8: 1
 }
 display_name = "近防炮"
-category = "防御"
+category = "护盾"
 description = "近防炮：炮塔自动转向并拦截 170 像素内的敌方子弹（优先能量最高的），拦截弹不伤害敌人，不会主动攻击敌人"
 fire_interval = 0.12
 can_fire = true

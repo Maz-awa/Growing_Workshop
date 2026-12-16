@@ -1,5 +1,5 @@
 extends Node2D
-## 禁咒立场：展开在战场上的领域，持续 FIELD_DURATION 秒。
+## 禁咒立场：展开在目标敌人处的领域，持续 FIELD_DURATION 秒，并跟随目标移动。
 ## 领域内的敌人无法攻击（EnemyShip.fire_at 会检查 is_attack_blocked），BOSS 不受影响。
 ## 纯表现节点，不参与伤害；时间到自动销毁。
 
@@ -17,12 +17,15 @@ var _age: float = 0.0
 var _radius: float = RADIUS
 var _duration: float = DURATION
 var _runes: float = 0.0
+## 领域跟踪的目标敌人（目标死亡后领域留在原地直到结束）
+var _target: Node2D = null
 
 
-func setup(p_radius: float = RADIUS, p_duration: float = DURATION) -> void:
+func setup(p_radius: float = RADIUS, p_duration: float = DURATION, p_target: Node2D = null) -> void:
 	_radius = maxf(p_radius, 1.0)
 	_duration = maxf(p_duration, 0.01)
 	_age = 0.0
+	_target = p_target
 	add_to_group(GROUP_NAME)
 	z_index = 18
 	var mat := CanvasItemMaterial.new()
@@ -53,6 +56,8 @@ func _physics_process(delta: float) -> void:
 	if _age >= _duration:
 		queue_free()
 		return
+	if is_instance_valid(_target):
+		global_position = _target.global_position
 	queue_redraw()
 
 
