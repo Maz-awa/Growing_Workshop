@@ -66,3 +66,10 @@ func get_pending_shots() -> int:
 
 func get_charge() -> float:
 	return _charge
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("储能：%.2f / %.0f　冷却：%.1f 秒" % [_charge, CHARGE_PER_SHOT, _cooldown_left])
+	lines.append("激光：%d 道 × %.1f 秒，持续伤害 %.1f/秒，转速 %.2f rad/s" % [LASER_BEAM_COUNT, LASER_DURATION, SHOT_DPS, LASER_ROTATION_SPEED])
+	return lines

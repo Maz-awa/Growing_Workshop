@@ -167,6 +167,11 @@ func has_hit(p_entity: Entity) -> bool:
 ## 这颗子弹是否应该与目标实体发生交互
 ## 子类覆写它来支持特殊规则（子弹打子弹、穿过友军木筏等）
 func _can_interact_with(p_entity: Entity) -> bool:
+	# 拦截专用弹（近防炮）：不参与任何船/模块/墙的命中判定，
+	# 只在 intercept_bullet_state 里主动检测并撞毁敌方子弹
+	if data != null and data.intercept_only:
+		return false
+
 	# 墙不分阵营：敌我子弹都会弹。它不是船也不是模块，
 	# 造伤那一步会自然空转（_apply_damage 开头筛 Ship），只剩弹射
 	if p_entity is BoundsWall:

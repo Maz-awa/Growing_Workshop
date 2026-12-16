@@ -141,6 +141,15 @@ func _ready() -> void:
 	assemble_button.pressed.connect(_on_assemble_pressed)
 	save_button.pressed.connect(_on_save_pressed)
 
+	# 模块悬停提示（鼠标指向船上模块时显示名字/储能/冷却等状态）
+	var tooltip := ModuleTooltip.new()
+	var ui_layer := get_node_or_null("UILayer") as CanvasLayer
+	if ui_layer != null:
+		ui_layer.add_child(tooltip)
+	else:
+		add_child(tooltip)
+	tooltip.setup(player_ship)
+
 
 ## 给 UI（喷口按键面板）换算世界坐标用。取不到时返回空，由调用方自己降级
 func get_camera() -> Camera2D:

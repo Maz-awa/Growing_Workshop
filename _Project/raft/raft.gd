@@ -262,6 +262,10 @@ var _fire_interval_frames: int = 1
 var turret_angle: float = 0.0
 ## 预制体里的 `Turret` 子节点（炮塔的可旋转部件）；非武器模块没有这个节点，为 null
 var _turret_node: Node2D = null
+## 炮塔瞄准覆盖（近防炮用）：true 时 `_turret_target_angle()` 直接返回这里记录的角度，
+## 不按「左键 / 最近敌人 / 回正」三选一。目标消失时必须由调用方传 false 清掉
+var _turret_override_enabled: bool = false
+var _turret_override_angle: float = 0.0
 
 
 ## 建实例：按 cell 定位到矩形中心 → 算节拍 → 建表现与行为 → 按尺寸换命中面
@@ -399,9 +403,11 @@ func _refresh_interval_frames() -> void:
 	)
 	_tick_left = _interval_frames
 	_fire_interval_frames = maxi(
-		# 三选一增益「快速装填」：发射间隔缩短（仍受 0.1s 下限约束）
+		# 三选一增益「快速装填」：发射间隔缩短。
+		# 射出船体的冷却下限是 1 帧（不再受被动通道 0.1s 地板约束）：
+		# 速射炮满储能要打到 0.05s 一发，若沿用 0.1s 地板，它的射速上限永远被卡在 10 发/秒
 		int(round(config.fire_interval * RunBuffs.fire_rate_multiplier() * Engine.physics_ticks_per_second)),
-		_passive_interval_frames
+		1
 	)
 	_fire_left.clear()
 	
@@ -975,10 +981,13 @@ func _tick_turret(delta: float) -> void:
 
 
 ## 炮塔该朝哪（世界角度）：
+## 0) 外部覆盖（近防炮拦截来弹）→ 用覆盖角度；
 ## 1) 按住鼠标左键 = 手动覆盖 → 朝鼠标位置；
 ## 2) 否则有敌人 → 朝最近的敌人；
 ## 3) 都没有 → 回正到底座前方（本地 UP 的世界方向），不留在上一次的方向
 func _turret_target_angle() -> float:
+	if _turret_override_enabled:
+		return _turret_override_angle
 	if _is_manual_aim():
 		var to_mouse := get_global_mouse_position() - global_position
 		if to_mouse.length_squared() > 0.0001:
@@ -994,6 +1003,14 @@ func _turret_target_angle() -> float:
 ## 每帧查 `Input.is_mouse_button_pressed` 最简单也最稳
 func _is_manual_aim() -> bool:
 	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
+## 设置/清除炮塔瞄准覆盖。近防炮每帧按目标来弹方向调用；
+## 没有目标时传 false，炮塔回到默认的「朝最近敌人 / 回正」行为
+func set_turret_aim_override(p_enabled: bool, p_angle: float = 0.0) -> void:
+	_turret_override_enabled = p_enabled
+	if p_enabled:
+		_turret_override_angle = p_angle
 
 
 ## 炮口的世界坐标：沿炮塔朝向、距模块中心 `config.turret_muzzle_ratio` 格
@@ -1074,6 +1091,70 @@ func fire_turret_volley(p_datas: Array[BulletData], p_spread_deg: float = 0.0, p
 		var pos := origin + perp * (p_lateral * k)
 		bullet_manager.request_launch(entry.duplicate(true) as BulletData, angle, pos)
 	return true
+
+
+## 近防炮开火：沿炮塔当前朝向发射一颗拦截弹。
+## 不走 `_begin_launch()`（那条路要求场上有敌人、走 BulletManager 的散射加成），
+## 拦截弹只需要能撞掉敌方子弹：直接实例化子弹、挂到场景根、加入 world_bullet 组。
+## 数据里的 intercept_only 由子弹自己检查（见 Bullet._can_interact_with）
+func fire_intercept(p_data: BulletData) -> bool:
+	if p_data == null:
+		return false
+	if config == null or not config.can_fire or not config.has_turret:
+		return false
+	if not is_turret_aimed():
+		return false
+	var bullet_scene := load("res://_Project/bullet/actual/bullet.tscn") as PackedScene
+	if bullet_scene == null:
+		return false
+	var bullet := bullet_scene.instantiate() as Bullet
+	if bullet == null:
+		return false
+	var data := p_data.duplicate(true) as BulletData
+	var ship := _find_ship()
+	if ship != null:
+		data.faction = ship.faction
+	var muzzle := _turret_muzzle_world()
+	var host: Node = null
+	var tree := get_tree()
+	if tree != null:
+		host = tree.current_scene
+	if host == null:
+		host = get_parent()
+	if host == null:
+		bullet.free()
+		return false
+	bullet.setup(data, turret_angle, muzzle)
+	bullet.add_to_group(&"world_bullet")
+	host.add_child(bullet)
+	bullet.global_position = muzzle
+	AudioManager.play_sfx(&"xjimix2", -26.0)
+	return true
+
+
+## 模块状态文本（鼠标悬停 tooltip 用）：基础信息 + 行为状态自己追加的状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	if config != null:
+		lines.append("尺寸：%d×%d　价格：%d" % [config.size.x, config.size.y, int(round(config.price))])
+	var has_specific_status := false
+	if behavior != null and behavior.has_method(&"get_status_lines"):
+		has_specific_status = true
+		var extra: Variant = behavior.call(&"get_status_lines")
+		if extra is Array:
+			for entry in extra:
+				lines.append(str(entry))
+	# 没有专属行为状态的武器：给出基础发射参数与冷却
+	if config != null and not has_specific_status and (config.can_fire or config.has_turret):
+		var fps := float(Engine.physics_ticks_per_second)
+		var cooldown_left := float(_fire_left.get(Direction.NONE, 0)) / maxf(fps, 1.0)
+		lines.append("发射间隔：%.2f 秒　冷却剩余：%.2f 秒" % [config.fire_interval, cooldown_left])
+		lines.append("基础每发：能量 1.0×%.2f　破甲 1.0×%.2f　弹速 600×%.2f（发射时再 ×1.5散射加成）" % [config.energy_ratio, config.armor_break_ratio, config.speed_ratio])
+		if config.pellet_energy > 0.0:
+			lines.append("霰弹：每颗固定 %.2f 能量，按总能量向下取整分装" % config.pellet_energy)
+		if config.ricochet_delta != 0:
+			lines.append("弹射次数加成：%+d" % config.ricochet_delta)
+	return lines
 
 
 ## 面段位置的**世界坐标**版，给发射用

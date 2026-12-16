@@ -47,3 +47,10 @@ func _fire_one() -> bool:
 
 func get_pending_shots() -> int:
 	return _pending_shots
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("储能：%.2f / %.0f" % [_charge, CHARGE_PER_SHOT])
+	lines.append("下一发：能量 %.0f　破甲 %.0f　弹速 %.0f" % [SHOT_DATA.energy * 1.5, SHOT_DATA.armor_break * 1.5, SHOT_DATA.move_speed])
+	return lines

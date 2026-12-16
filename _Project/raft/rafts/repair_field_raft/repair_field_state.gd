@@ -116,3 +116,10 @@ func get_pending_shots() -> int:
 
 func get_charge() -> float:
 	return _charge
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("储能：%.2f / %.0f　冷却：%.1f 秒" % [_charge, CHARGE_PER_SHOT, _cooldown_left])
+	lines.append("触发：恢复生命 %.0f 并补满护盾" % HEAL_AMOUNT)
+	return lines

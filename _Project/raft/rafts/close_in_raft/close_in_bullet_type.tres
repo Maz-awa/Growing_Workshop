@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="BulletType" format=3]
+
+[ext_resource type="Script" uid="uid://bucxxbxxl567t" path="res://_Project/bullet/data/bullet_type.gd" id="1_type"]
+[ext_resource type="Script" path="res://_Project/bullet/states/intercept_bullet_state.gd" id="2_sm"]
+
+[resource]
+script = ExtResource("1_type")
+behavior_script = ExtResource("2_sm")
+modulate = Color(1, 0.7, 0.35, 1)
+scale = 0.8
+trail_life = 0.12
+trail_width = 1.6
+trail_strength = 0.55
+metadata/_custom_type_script = "uid://bucxxbxxl567t"

@@ -111,3 +111,11 @@ func get_pending_shots() -> int:
 
 func is_charging() -> bool:
 	return _charging
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("储能：%.2f　蓄能中：%s（剩 %.2f 秒）" % [_charge, ("是" if _charging else "否"), _charge_left])
+	lines.append("冷却：%.2f 秒　激光持续 %.2f 秒　伤害：%.2f/能量" % [_cooldown_left, 1.2 - CHARGE_TIME, DAMAGE_PER_ENERGY])
+	lines.append("蓄力时长 %.2f 秒，攒够 %.0f 能量后自动发射" % [CHARGE_TIME, CHARGE_PER_SHOT])
+	return lines

@@ -11,8 +11,8 @@ const ENERGY_FOR_MAX_RATE: float = 24.0
 const ENERGY_PER_SHOT: float = 0.4
 ## 0 储能时的射击间隔（秒）：能开火但很慢
 const SLOW_INTERVAL: float = 1.6
-## 满储能时的射击间隔（秒）：与 Raft 的 0.1s 发射节拍下限对齐
-const FAST_INTERVAL: float = 0.1
+## 满储能时的射击间隔（秒）：0.05（20 发/秒），Raft 的发射节拍下限已改为 1 物理帧
+const FAST_INTERVAL: float = 0.05
 ## 每发随机散布角（度，± 范围）
 const SPREAD_DEGREES: float = 5.0
 
@@ -64,3 +64,12 @@ func get_stored_energy() -> float:
 
 func get_current_interval() -> float:
 	return _get_interval()
+
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("储能：%.2f / %.0f（满储能射速上限）" % [_stored_energy, ENERGY_FOR_MAX_RATE])
+	lines.append("射击间隔：%.2f 秒　每发耗能：%.2f" % [_get_interval(), ENERGY_PER_SHOT])
+	lines.append("单发：能量 0.6×1.5＝0.9　破甲 0.5×1.5＝0.75　散布 ±%.0f°" % SPREAD_DEGREES)
+	return lines

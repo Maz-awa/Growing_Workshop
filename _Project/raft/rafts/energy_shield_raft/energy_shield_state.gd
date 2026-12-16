@@ -33,3 +33,7 @@ func _find_player() -> Ship:
 	if tree == null:
 		return null
 	return tree.get_first_node_in_group(PLAYER_GROUP) as Ship
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	return ["收到能量 × %.2f 转为玩家护盾（每点 %.1f）" % [SHIELD_RATIO, SHIELD_RATIO]]

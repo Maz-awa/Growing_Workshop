@@ -66,3 +66,13 @@ func _ensure_panel() -> void:
 	host.add_child(panel)
 	panel.call(&"setup", raft, SHIELD_HALF_LENGTH, SHIELD_OFFSET)
 	_panel = panel
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("能量→盾量 ×%.1f　盾量上限 %.0f　持续 %.0f 秒" % [ENERGY_TO_SHIELD, SHIELD_MAX_HP, SHIELD_DURATION])
+	if _panel != null and is_instance_valid(_panel) and _panel.has_method(&"get_hp"):
+		lines.append("当前盾量：%.1f / %.0f" % [_panel.call(&"get_hp"), _panel.call(&"get_max_hp")])
+	else:
+		lines.append("当前盾量：未展开")
+	return lines

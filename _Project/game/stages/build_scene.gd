@@ -81,6 +81,17 @@ func _ready() -> void:
 	shop_button.pressed.connect(_on_shop_pressed)
 	voyage_button.pressed.connect(_on_voyage_pressed)
 
+	# 模块悬停提示（鼠标指向船上模块时显示名字/储能/冷却等状态）
+	var tooltip := ModuleTooltip.new()
+	var ui_layer := get_node_or_null("UILayer") as CanvasLayer
+	if ui_layer != null:
+		ui_layer.add_child(tooltip)
+	else:
+		add_child(tooltip)
+	tooltip.setup(player_ship)
+	if shop_panel != null:
+		tooltip.set_blocker(shop_panel)
+
 
 func get_camera() -> Camera2D:
 	return camera if is_instance_valid(camera) else null

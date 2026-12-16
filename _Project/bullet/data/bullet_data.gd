@@ -52,6 +52,11 @@ const MIN_VALUE: float = 0.5
 ## 用来做大范围武器的全屏级视觉冲击；不影响任何伤害结算
 @export var shockwave_radius: float = 0.0
 
+## 拦截专用弹（近防炮用）：true 时这颗子弹不与任何船/模块/墙交互
+## （`Bullet._can_interact_with()` 直接返回 false），只会被专门的拦截行为拿来撞掉敌方子弹。
+## 它自身打中什么都不会造成伤害
+@export var intercept_only: bool = false
+
 ## 子弹类型，决定行为与外观；为空时子弹走内置直线移动
 @export var bullet_type: BulletType
 

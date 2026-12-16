@@ -168,3 +168,10 @@ func get_salvo_spawned() -> int:
 
 func get_salvo_target() -> Vector2:
 	return _salvo_target
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("储能：%.2f / %.0f　冷却：%.1f 秒" % [_charge, CHARGE_PER_SHOT, _cooldown_left])
+	lines.append("齐射：%d 发 / %.1f 秒，散布 %.0f，落地半径 %.0f" % [SALVO_SIZE, SALVO_DURATION, SALVO_SPREAD_RADIUS, SHELL_SPLASH_RADIUS])
+	return lines

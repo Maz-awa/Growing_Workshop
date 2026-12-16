@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/curse_field_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/curse_field_raft/curse_field_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 1, 2: 1, 4: 1, 8: 1
+}
+display_name = "禁咒立场"
+category = "防御"
+description = "禁咒立场：攒 5 点储能展开领域，范围内敌人 5 秒无法攻击（对 BOSS 无效）；冷却 30 秒"
+price = 40
+behavior_script = ExtResource("3_state")
+metadata/_custom_type_script = "uid://cgxm206o6gy6p"

@@ -22,6 +22,14 @@ var despawn_bounds: Rect2 = Rect2()
 ## 因为 bullet.gd 里已经玩过了“圆形的碰撞箱是不是应该叫碰撞桶”这个梗，这里就不玩了
 @onready var hit_shape: CollisionShape2D = $CollisionShape2D
 
+## 无人机分组（DroneUnit._on_ready 登记）：在范围内的无人机会吸引敌人仇恨
+const DRONE_GROUP: StringName = &"entity_drone"
+## 无人机吸引仇恨的作用半径（世界像素）
+const DRONE_ATTRACT_RADIUS: float = 160.0
+## 禁咒立场分组与免疫的 BOSS key
+const CURSE_FIELD_GROUP: StringName = &"curse_field"
+const BOSS_CONFIG_KEY: StringName = &"boss"
+
 ## 护盾条，浅蓝色，在上面
 @onready var _shield_bar: ColorRect = $HealthBar/ShieldBar
 ## 本体条，黄色，在下面
@@ -106,11 +114,30 @@ func _on_death(p_death_cause) -> void:
 	super(p_death_cause)
 	
 	
+## 是否被禁咒立场封锁攻击：所在范围内存在生效中的领域且自身不是 BOSS
+## 所有敌人攻击都经 `fire_at()`，这里统一拦截，各状态不用各自判断
+func is_attack_blocked() -> bool:
+	if config != null and config.key == BOSS_CONFIG_KEY:
+		return false
+	var tree := get_tree()
+	if tree == null:
+		return false
+	for node in tree.get_nodes_in_group(CURSE_FIELD_GROUP):
+		if not is_instance_valid(node):
+			continue
+		if node.has_method(&"blocks_enemy") and bool(node.call(&"blocks_enemy", self)):
+			return true
+	return false
+
+
 ## 朝目标位置发射一颗子弹
 ## 子弹模板由调用方（攻击状态）提供，敌人本体不再持有攻击参数
 func fire_at(p_target_position: Vector2, p_data: BulletData) -> void:
 	if p_data == null:
 		push_error("EnemyShip.fire_at 收到空 BulletData，无法开火")
+		return
+	# 禁咒立场：领域内敌人无法攻击（BOSS 免疫），开火请求直接丢弃
+	if is_attack_blocked():
 		return
 		
 	# 每发都复制一份，避免多个敌人共用同一个 BulletData 时把 buff 写穿
@@ -138,10 +165,34 @@ func get_stats() -> EnemyStats:
 const FALLBACK_TARGET_KEY: StringName = &"fallback_target"
 
 
+## 最近的、在仇恨范围内的无人机（没有返回 null）
+## 无人机一定程度吸引敌人火力：在半径内的无人机比玩家本体优先成为目标
+func _find_drone_attractor() -> Node2D:
+	var tree := get_tree()
+	if tree == null:
+		return null
+	var nearest: Node2D = null
+	var best := DRONE_ATTRACT_RADIUS * DRONE_ATTRACT_RADIUS
+	for node in tree.get_nodes_in_group(DRONE_GROUP):
+		if not is_instance_valid(node):
+			continue
+		var drone := node as Node2D
+		if drone == null:
+			continue
+		var d := global_position.distance_squared_to(drone.global_position)
+		if d <= best:
+			best = d
+			nearest = drone
+	return nearest
+
+
 ## 获得目标实体的瞄准坐标
 ## 目标可能在游戏过程中被销毁，freed 的引用不能直接判 null，用 is_instance_valid
 ## 目标没了就退回外部给的最后已知位置，占位逻辑
 func get_target_position() -> Vector2:
+	var drone := _find_drone_attractor()
+	if drone != null:
+		return drone.get_aim_position()
 	if is_instance_valid(target_entity):
 		return target_entity.get_aim_position()
 		

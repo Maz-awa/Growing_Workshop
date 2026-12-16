@@ -92,3 +92,10 @@ func _sync_rack() -> void:
 	if raft == null:
 		return
 	raft.set_turret_rack_remaining(_loaded)
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("导弹：%d/%d 枚　储能：%.2f　间隔：%.2f 秒" % [_loaded, MAGAZINE_SIZE, _charge, SHOT_INTERVAL])
+	lines.append("单发：能量 %.1f　破甲 %.1f　溅射 %.0f　弹速 %.0f" % [MISSILE_DATA.energy * 1.5, MISSILE_DATA.armor_break * 1.5, MISSILE_DATA.splash_radius, MISSILE_DATA.move_speed])
+	return lines

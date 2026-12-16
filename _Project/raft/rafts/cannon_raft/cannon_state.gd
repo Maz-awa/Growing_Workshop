@@ -54,3 +54,10 @@ func _fire_one() -> bool:
 	var data := CANNON_DATA.duplicate(true) as BulletData
 	# 重炮由木筏直接发射，不走连接；方向/出生点由炮塔决定（Raft.fire_turret）
 	return raft.fire_turret(data)
+
+## 悬停 tooltip 状态行
+func get_status_lines() -> Array[String]:
+	var lines: Array[String] = []
+	lines.append("储能：%.2f / %.0f（满 5 点打一发重炮）" % [_charge, CHARGE_PER_SHOT])
+	lines.append("下一发：能量 %.1f　破甲 %.1f　溅射 %.0f　弹速 %.0f" % [CANNON_DATA.energy * 1.5, maxf(CANNON_DATA.armor_break * 1.5, BulletData.MIN_VALUE), CANNON_DATA.splash_radius, CANNON_DATA.move_speed])
+	return lines
