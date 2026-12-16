@@ -3,16 +3,16 @@ extends RaftState
 ## 激光持续期间碰到光束的敌人逐帧受到真实伤害（无视护盾），光束会被敌方定向盾牌挡住。
 ## 数值都在这里：每次触发的能量、激光持续时间、旋转角速度、每点能量折算的每秒伤害。
 
-## 触发一次所需能量
-const CHARGE_PER_SHOT: float = 8.0
+## 触发一次所需能量（门槛提高后需要攒更久；一次激光的强度不变）
+const CHARGE_PER_SHOT: float = 16.0
 ## 激光持续时间（秒）
 const LASER_DURATION: float = 6.0
 ## 光束数量（正五边形分布）
 const LASER_BEAM_COUNT: int = 5
 ## 旋转角速度（弧度/秒，正值逆时针）
 const LASER_ROTATION_SPEED: float = 0.32
-## 每 1 点能量折算的每秒真实伤害（一次 = 2.4/秒；不吃散射 1.5 倍，只吃增益伤害倍率）
-const DAMAGE_PER_SECOND_PER_ENERGY: float = 0.3
+## 一次触发的每秒真实伤害（不吃散射 1.5 倍，只吃增益伤害倍率）
+const SHOT_DPS: float = 2.4
 ## 激光结束后到下次可触发之间的冷却（秒）
 const AFTER_COOLDOWN: float = 0.5
 
@@ -52,7 +52,7 @@ func _physics_update(delta: float) -> void:
 func _fire_one() -> bool:
 	if raft == null or not is_instance_valid(raft):
 		return false
-	var dps := CHARGE_PER_SHOT * DAMAGE_PER_SECOND_PER_ENERGY * RunBuffs.damage_multiplier()
+	var dps := SHOT_DPS * RunBuffs.damage_multiplier()
 	if not raft.fire_rotating_laser(dps, LASER_DURATION, LASER_BEAM_COUNT, LASER_ROTATION_SPEED):
 		return false
 	_cooldown_left = LASER_DURATION + AFTER_COOLDOWN

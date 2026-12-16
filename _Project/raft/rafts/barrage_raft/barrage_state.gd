@@ -4,7 +4,7 @@ extends RaftState
 ## 炮弹不经 BulletManager，这里直接按同样的 1.5 倍散射加成与增益伤害倍率算好伤害再交给 barrage_shell.gd。
 
 ## 触发一次所需能量
-const CHARGE_PER_SHOT: float = 5.0
+const CHARGE_PER_SHOT: float = 10.0
 ## 一轮覆盖的炮弹数
 const SALVO_SIZE: int = 16
 ## 一轮覆盖持续多久（秒）

@@ -5,7 +5,7 @@ extends RaftState
 ## 发射走 Raft.fire_turret()（需要炮塔对准、冷却节拍）；打不出去就留着发数等下一帧。
 
 ## 触发一次所需能量
-const CHARGE_PER_SHOT: float = 8.0
+const CHARGE_PER_SHOT: float = 16.0
 ## 子弹模板
 const SHOT_DATA: BulletData = preload("res://_Project/raft/rafts/nuke_raft/nuke_bullet_data.tres")
 

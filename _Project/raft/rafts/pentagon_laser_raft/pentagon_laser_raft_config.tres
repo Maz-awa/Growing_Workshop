@@ -12,7 +12,7 @@ ports = {
 }
 display_name = "五芒激光阵"
 category = "超级武器"
-description = "超级武器：攒 8 点能量启动 5 道正五边形分布的旋转持续激光，持续 6 秒；命中者持续受到真实伤害，会被敌方定向盾牌挡住"
+description = "超级武器：攒 16 点能量启动 5 道正五边形分布的旋转持续激光，持续 6 秒；命中者持续受到真实伤害，会被敌方定向盾牌挡住"
 run_interval = 0.5
 fire_interval = 1.0
 auto_tick = false
