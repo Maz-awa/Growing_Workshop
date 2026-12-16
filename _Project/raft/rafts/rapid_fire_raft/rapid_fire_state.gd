@@ -8,7 +8,7 @@ const RAPID_DATA: BulletData = preload("res://_Project/raft/rafts/rapid_fire_raf
 ## 储能达到多少后射速封顶
 const ENERGY_FOR_MAX_RATE: float = 24.0
 ## 每发消耗的储能
-const ENERGY_PER_SHOT: float = 1.0
+const ENERGY_PER_SHOT: float = 0.4
 ## 0 储能时的射击间隔（秒）：能开火但很慢
 const SLOW_INTERVAL: float = 1.6
 ## 满储能时的射击间隔（秒）：与 Raft 的 0.1s 发射节拍下限对齐
