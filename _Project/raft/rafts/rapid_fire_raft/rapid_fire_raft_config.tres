@@ -12,7 +12,7 @@ ports = {
 }
 display_name = "速射炮"
 category = "武器"
-description = "速射炮：伤害与破甲固定且偏低；射速随储存能量提升（0 能量也能很慢地开火），每发带随机散布"
+description = "速射炮：伤害与破甲固定且偏低；射速随储存能量提升，发射会消耗储能（0 能量也能很慢地开火），每发带随机散布"
 fire_interval = 0.1
 can_fire = true
 has_turret = true

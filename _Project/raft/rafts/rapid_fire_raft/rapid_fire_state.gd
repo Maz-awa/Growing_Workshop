@@ -1,12 +1,14 @@
 extends RaftState
-## 速射炮：吸收能量存进「蓄能池」，蓄能越多射速越快（0 储能也能很慢地开火）。
+## 速射炮：吸收能量存进「蓄能池」，蓄能越多射速越快；每发消耗储能（0 储能也能很慢地开火）。
 ## 每发子弹的伤害与破甲都是模板里的固定值，不随储能变化；发射带随机散布。
 ## 不往外发送弹药（output 只收不发，数据到此终止）。
 
 ## 单颗子弹模板（伤害 / 破甲定值）
 const RAPID_DATA: BulletData = preload("res://_Project/raft/rafts/rapid_fire_raft/rapid_fire_bullet_data.tres")
 ## 储能达到多少后射速封顶
-const ENERGY_FOR_MAX_RATE: float = 8.0
+const ENERGY_FOR_MAX_RATE: float = 24.0
+## 每发消耗的储能
+const ENERGY_PER_SHOT: float = 1.0
 ## 0 储能时的射击间隔（秒）：能开火但很慢
 const SLOW_INTERVAL: float = 1.6
 ## 满储能时的射击间隔（秒）：与 Raft 的 0.1s 发射节拍下限对齐
@@ -45,6 +47,7 @@ func _physics_update(delta: float) -> void:
 	var data := RAPID_DATA.duplicate(true) as BulletData
 	if raft.fire_turret_spread(data, SPREAD_DEGREES):
 		_fire_left = _get_interval()
+		_stored_energy = maxf(_stored_energy - ENERGY_PER_SHOT, 0.0)
 
 
 ## 当前储能对应的射击间隔（秒）
