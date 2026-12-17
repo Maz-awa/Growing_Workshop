@@ -31,19 +31,8 @@ const ZOOM_SMOOTH_SPEED: float = 12.0
 ## 太小会让船甩出画面，而玩家会以为是自己操作失误
 const CAMERA_FOLLOW_SPEED: float = 8.0
 
-## 参照物间距，单位格。10 格 = 160px，航行缩放 1.6 下屏幕上约 100px
-const LANDMARK_STEP_CELLS: int = 10
-## 参照物贴图。项目里目前只有 icon.svg 一张图，先用它
-const LANDMARK_TEXTURE := preload("res://_Project/Arts/icon.svg")
-const LANDMARK_SCALE: float = 2.2
-## 循环使用的颜色，靠颜色区分「第几圈」
-## **固定颜色、固定位置、无随机**：随机地形每次都不同，那就不是参照物而是噪音
-const LANDMARK_COLORS: Array[Color] = [
-	Color(0.35, 0.75, 1.0, 0.35),
-	Color(0.45, 0.95, 0.65, 0.35),
-	Color(1.0, 0.85, 0.35, 0.35),
-	Color(0.95, 0.5, 0.85, 0.35),
-]
+## 星空背景脚本（4 层星盘视差，见 starfield_background.gd）
+const STARFIELD_BACKGROUND_SCRIPT := preload("res://_Project/game/starfield_background.gd")
 
 ## 敌人：预设的「波次配置 → 波次状态」机制，本场景挂一个 EnemyManager 节点 +
 ## 下面三个函数就能跑起来。路径写死在 const 里，与工程其它资源引用同一套约定
@@ -73,8 +62,8 @@ const BOSS_BGM := "Synthwave Battle Mixed New"
 const VICTORY_LAYER: int = 120
 
 var _started: bool = false
-## 地图参照物，只为「只建一次」这个判据存在
-var _landmarks: Array[Sprite2D] = []
+## 星空视差背景节点（懒建一次）
+var _starfield_background: CanvasLayer
 ## 扫出来的预设波次，清场后按顺序循环
 var wave_configs: Array[EnemyWaveConfig] = []
 ## 当前波次下标。**在开波时推进**，沿用旧 BattleState 的约定
@@ -332,7 +321,7 @@ func _start() -> void:
 	_zoom_target = VOYAGE_ZOOM
 	camera.global_position = player_ship.geometry_center.global_position
 
-	_build_landmarks()
+	_build_starfield_background()
 
 	_refresh_status_labels()
 
@@ -737,39 +726,13 @@ func _wave_number_of(p_config: EnemyWaveConfig) -> int:
 	return file_name.trim_prefix("wave_").to_int()
 
 
-## 按固定格子网格摆一圈参照物贴图。空地上开船，没有参照物就感觉不到在动
-##
-## ⚠️ **挂在 World 根下、PlayerShip 之外**：挂在船下会跟着船一起动，
-## 参照物本身变成静止，等于没有
-## ⚠️ **不给 CollisionShape2D、不换成 Area2D**：Sprite2D 不参与物理，
-## 换成 Area2D 会让子弹被一片看不见的东西挡住
-func _build_landmarks() -> void:
-	if not _landmarks.is_empty():
+## 星空视差背景：4 层星盘，最底层固定，越靠上随玩家位置移动越多
+## （见 starfield_background.gd）。挂在场景根下，不参与物理。
+func _build_starfield_background() -> void:
+	if is_instance_valid(_starfield_background):
 		return
-
-	var half := WORLD_CELLS / 2
-	var gx := -half.x
-	while gx <= half.x:
-		var gy := -half.y
-		while gy <= half.y:
-			# 开局视野里不放，免得盖住核心与推进器
-			if absi(gx) <= LANDMARK_STEP_CELLS and absi(gy) <= LANDMARK_STEP_CELLS:
-				gy += LANDMARK_STEP_CELLS
-				continue
-
-			var sprite := Sprite2D.new()
-			sprite.texture = LANDMARK_TEXTURE
-			sprite.scale = Vector2.ONE * LANDMARK_SCALE
-			var ring := (absi(gx) / LANDMARK_STEP_CELLS + absi(gy) / LANDMARK_STEP_CELLS)
-			sprite.modulate = LANDMARK_COLORS[ring % LANDMARK_COLORS.size()]
-			# 世界坐标：格坐标 × 16。放在 PlayerShip 之外，不随船移动
-			sprite.position = Vector2(gx, gy) * Raft.CELL_SIZE
-			# 压在船与墙下面，不当视觉主体
-			sprite.z_index = -10
-			add_child(sprite)
-			_landmarks.append(sprite)
-			gy += LANDMARK_STEP_CELLS
-		gx += LANDMARK_STEP_CELLS
+	_starfield_background = STARFIELD_BACKGROUND_SCRIPT.new()
+	add_child(_starfield_background)
 
 
 ## 按 run_data.layout 把玩家木筏摆回来，核心由 initial_layout 生成

@@ -92,6 +92,10 @@ func _ready() -> void:
 	if shop_panel != null:
 		tooltip.set_blocker(shop_panel)
 
+	# 星空视差背景（组装场景也用同一套 4 层星盘）
+	var starfield := preload("res://_Project/game/starfield_background.gd").new()
+	add_child(starfield)
+
 
 func get_camera() -> Camera2D:
 	return camera if is_instance_valid(camera) else null
