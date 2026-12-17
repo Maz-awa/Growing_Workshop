@@ -152,9 +152,11 @@ class ChartLayer extends Node2D:
 				prev = p
 
 	func _draw() -> void:
-		# 平铺 2×2 个图块：本节点位置总是落在 [0, TILE)，两块就足以盖住屏幕
-		for ox in [0.0, TILE]:
-			for oy in [0.0, TILE]:
+		# 平铺 3×3 个图块（-TILE / 0 / +TILE）：
+		# 本节点位置落在 [0, TILE)，当位置 > 0 时只画 0/+TILE 会在左侧/上方留下一块空白
+		# （玩家走到 x>0 或 y>0 时背景突然缺一角/消失），所以要向负方向也铺一块。
+		for ox in [-TILE, 0.0, TILE]:
+			for oy in [-TILE, 0.0, TILE]:
 				var off := Vector2(ox, oy)
 				for prim in _prims:
 					match prim["k"]:
