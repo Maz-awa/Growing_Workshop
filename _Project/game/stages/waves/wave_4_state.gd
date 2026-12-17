@@ -4,7 +4,7 @@ extends WaveState
 const BASIC_KEY: StringName = &"basic"
 const BASIC_COUNT: int = 8
 const BASIC_INTERVAL_FRAMES: int = 60
-const BASIC_SPAWN_Y: float = -600.0
+const SPAWN_TOP_INSET: float = 40.0
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const SMALL_KEY: StringName = &"small"
@@ -20,13 +20,11 @@ const KITER_KEY: StringName = &"kiter"
 const KITER_COUNT: int = 2
 const KITER_INTERVAL_FRAMES: int = 150
 const KITER_FIRST_FRAME: int = 180
-const KITER_SPAWN_Y_OFFSET: float = -230.0
 const KITER_SPAWN_X_RANGE: float = 140.0
 
 const SHIELD_KEY: StringName = &"shield"
 const SHIELD_COUNT: int = 1
 const SHIELD_FIRST_FRAME: int = 420
-const SHIELD_SPAWN_Y_OFFSET: float = -220.0
 const SHIELD_SPAWN_X_RANGE: float = 100.0
 
 var _elapsed_frames: int = 0
@@ -104,9 +102,10 @@ func _physics_update(_delta: float) -> void:
 func _spawn_basic() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BASIC_KEY))
 	if enemy != null:
+		var bounds := manager.get_combat_bounds()
 		enemy.position = Vector2(
-			randf_range(-BASIC_SPAWN_X_RANGE, BASIC_SPAWN_X_RANGE),
-			BASIC_SPAWN_Y
+			bounds.get_center().x + randf_range(-BASIC_SPAWN_X_RANGE, BASIC_SPAWN_X_RANGE),
+			bounds.position.y + SPAWN_TOP_INSET
 		)
 
 
@@ -115,7 +114,7 @@ func _spawn_small(p_is_left: bool) -> void:
 	if enemy == null:
 		return
 
-	var bounds := manager.play_bounds
+	var bounds := manager.get_combat_bounds()
 	var spawn_x := bounds.position.x - SMALL_SIDE_OFFSET if p_is_left else bounds.end.x + SMALL_SIDE_OFFSET
 	var spawn_y := bounds.position.y + SMALL_TOP_OFFSET
 
@@ -132,10 +131,10 @@ func _spawn_kiter() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(KITER_KEY))
 	if enemy == null:
 		return
-	var bounds := manager.play_bounds
+	var bounds := manager.get_combat_bounds()
 	enemy.position = Vector2(
-		randf_range(-KITER_SPAWN_X_RANGE, KITER_SPAWN_X_RANGE),
-		bounds.get_center().y + KITER_SPAWN_Y_OFFSET
+		bounds.get_center().x + randf_range(-KITER_SPAWN_X_RANGE, KITER_SPAWN_X_RANGE),
+		bounds.position.y + SPAWN_TOP_INSET
 	)
 
 
@@ -143,8 +142,8 @@ func _spawn_shield() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(SHIELD_KEY))
 	if enemy == null:
 		return
-	var bounds := manager.play_bounds
+	var bounds := manager.get_combat_bounds()
 	enemy.position = Vector2(
-		randf_range(-SHIELD_SPAWN_X_RANGE, SHIELD_SPAWN_X_RANGE),
-		bounds.get_center().y + SHIELD_SPAWN_Y_OFFSET
+		bounds.get_center().x + randf_range(-SHIELD_SPAWN_X_RANGE, SHIELD_SPAWN_X_RANGE),
+		bounds.position.y + SPAWN_TOP_INSET
 	)

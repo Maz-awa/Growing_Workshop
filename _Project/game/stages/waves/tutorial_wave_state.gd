@@ -14,7 +14,7 @@ const ENEMY_COUNT: int = 2
 ## 两只之间的间隔帧数
 const SPAWN_INTERVAL_FRAMES: int = 90
 ## 生成点相对游玩区中心的纵向偏移。取 -180 是为了开局就在视野里
-const SPAWN_OFFSET_Y: float = -180.0
+const SPAWN_OFFSET_Y: float = -130.0
 ## 两只的横向错开距离
 const SPAWN_OFFSET_X: float = 120.0
 
@@ -48,7 +48,7 @@ func _physics_update(_delta: float) -> void:
 
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(ENEMY_KEY))
 	if enemy != null:
-		var center := manager.play_bounds.get_center()
+		var center := manager.get_combat_bounds().get_center()
 		# 一左一右交替：第一只在右，第二只在左，玩家左右都得转一下
 		var side := 1.0 if _spawned % 2 == 0 else -1.0
 		enemy.position = center + Vector2(SPAWN_OFFSET_X * side, SPAWN_OFFSET_Y)

@@ -4,7 +4,7 @@ extends WaveState
 const BASIC_KEY: StringName = &"basic"
 const BASIC_COUNT: int = 4
 const BASIC_INTERVAL_FRAMES: int = 60
-const BASIC_SPAWN_Y: float = -600.0
+const BASIC_SPAWN_TOP_INSET: float = 40.0
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const DASH_KEY: StringName = &"dash"
@@ -60,9 +60,10 @@ func _physics_update(_delta: float) -> void:
 func _spawn_basic() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BASIC_KEY))
 	if enemy != null:
+		var bounds := manager.get_combat_bounds()
 		enemy.position = Vector2(
-			randf_range(-BASIC_SPAWN_X_RANGE, BASIC_SPAWN_X_RANGE),
-			BASIC_SPAWN_Y
+			bounds.get_center().x + randf_range(-BASIC_SPAWN_X_RANGE, BASIC_SPAWN_X_RANGE),
+			bounds.position.y + BASIC_SPAWN_TOP_INSET
 		)
 
 
@@ -70,7 +71,7 @@ func _spawn_dash() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(DASH_KEY))
 	if enemy == null:
 		return
-	var bounds := manager.play_bounds
+	var bounds := manager.get_combat_bounds()
 	var side_left := _dash_spawned % 2 == 0
 	var spawn_x := bounds.position.x + DASH_SIDE_OFFSET if side_left else bounds.end.x - DASH_SIDE_OFFSET
 	enemy.position = Vector2(spawn_x, bounds.get_center().y + DASH_SPAWN_Y_OFFSET)

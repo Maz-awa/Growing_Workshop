@@ -4,6 +4,8 @@ extends EnemyState
 
 const INIT_MOVE_SPEED: float = 400.0
 const MOVE_DURATION: float = 1.0
+## 靠近到离目标这么近就停，避免直接叠在玩家船上
+const STOP_DISTANCE: float = 110.0
 ## 两轮三连发之间的间隔，秒
 ## 2.0 秒 = 每轮 3 发、平均 1.5 发/秒。上一版是 1.0 秒（3 发/秒），
 ## 单只敌人就能把玩家压得没空还手，降到一半后玩家有稳定的输出窗口
@@ -38,7 +40,7 @@ func _physics_update(delta: float) -> void:
 	var target_pos := enemy_ship.get_target_position()
 	
 	# 速度从 INIT_MOVE_SPEED 线性降到 0，持续 MOVE_DURATION 秒
-	if elapsed < MOVE_DURATION:
+	if elapsed < MOVE_DURATION and enemy_ship.global_position.distance_to(target_pos) > STOP_DISTANCE:
 		var move_speed := lerpf(INIT_MOVE_SPEED, 0.0, elapsed / MOVE_DURATION)
 		enemy_ship.global_position = enemy_ship.global_position.move_toward(
 			target_pos, move_speed * delta

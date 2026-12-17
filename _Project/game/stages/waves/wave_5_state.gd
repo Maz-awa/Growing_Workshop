@@ -4,7 +4,7 @@ extends WaveState
 const BASIC_KEY: StringName = &"basic"
 const BASIC_COUNT: int = 8
 const BASIC_INTERVAL_FRAMES: int = 90
-const BASIC_SPAWN_Y: float = -600.0
+const SPAWN_TOP_INSET: float = 40.0
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const SMALL_KEY: StringName = &"small"
@@ -16,7 +16,7 @@ const SMALL_TOP_OFFSET: float = 40.0
 const SMALL_TILT_DEGREE: float = 5.0
 
 const BIG_KEY: StringName = &"big"
-const BIG_SPAWN_Y: float = -600.0
+const BIG_SPAWN_TOP_INSET: float = 20.0
 const BIG_LEFT_FRAME: int = 0
 const BIG_RIGHT_FRAME: int = 540
 const BIG_SIDE_OFFSET: float = 80.0
@@ -25,19 +25,16 @@ const SPLITTER_KEY: StringName = &"splitter"
 const SPLITTER_COUNT: int = 2
 const SPLITTER_FIRST_FRAME: int = 120
 const SPLITTER_INTERVAL_FRAMES: int = 300
-const SPLITTER_SPAWN_Y: float = -600.0
 const SPLITTER_SPAWN_X_RANGE: float = 120.0
 
 const HEALER_KEY: StringName = &"healer"
 const HEALER_COUNT: int = 1
 const HEALER_FIRST_FRAME: int = 360
-const HEALER_SPAWN_Y_OFFSET: float = -300.0
 
 const SHIELD_KEY: StringName = &"shield"
 const SHIELD_COUNT: int = 2
 const SHIELD_FIRST_FRAME: int = 240
 const SHIELD_INTERVAL_FRAMES: int = 300
-const SHIELD_SPAWN_Y_OFFSET: float = -250.0
 const SHIELD_SPAWN_X_RANGE: float = 110.0
 
 var _elapsed_frames: int = 0
@@ -130,9 +127,10 @@ func _physics_update(_delta: float) -> void:
 func _spawn_basic() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BASIC_KEY))
 	if enemy != null:
+		var bounds := manager.get_combat_bounds()
 		enemy.position = Vector2(
-			randf_range(-BASIC_SPAWN_X_RANGE, BASIC_SPAWN_X_RANGE),
-			BASIC_SPAWN_Y
+			bounds.get_center().x + randf_range(-BASIC_SPAWN_X_RANGE, BASIC_SPAWN_X_RANGE),
+			bounds.position.y + SPAWN_TOP_INSET
 		)
 
 
@@ -141,7 +139,7 @@ func _spawn_small(p_is_left: bool) -> void:
 	if enemy == null:
 		return
 
-	var bounds := manager.play_bounds
+	var bounds := manager.get_combat_bounds()
 	var spawn_x := bounds.position.x - SMALL_SIDE_OFFSET if p_is_left else bounds.end.x + SMALL_SIDE_OFFSET
 	var spawn_y := bounds.position.y + SMALL_TOP_OFFSET
 
@@ -159,17 +157,18 @@ func _spawn_big(p_is_left: bool) -> void:
 	if enemy == null:
 		return
 
-	var bounds := manager.play_bounds
+	var bounds := manager.get_combat_bounds()
 	var spawn_x := bounds.position.x + BIG_SIDE_OFFSET if p_is_left else bounds.end.x - BIG_SIDE_OFFSET
-	enemy.position = Vector2(spawn_x, BIG_SPAWN_Y)
+	enemy.position = Vector2(spawn_x, bounds.position.y + BIG_SPAWN_TOP_INSET)
 
 
 func _spawn_splitter() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(SPLITTER_KEY))
 	if enemy != null:
+		var bounds := manager.get_combat_bounds()
 		enemy.position = Vector2(
-			randf_range(-SPLITTER_SPAWN_X_RANGE, SPLITTER_SPAWN_X_RANGE),
-			SPLITTER_SPAWN_Y
+			bounds.get_center().x + randf_range(-SPLITTER_SPAWN_X_RANGE, SPLITTER_SPAWN_X_RANGE),
+			bounds.position.y + SPAWN_TOP_INSET
 		)
 
 
@@ -177,10 +176,10 @@ func _spawn_healer() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(HEALER_KEY))
 	if enemy == null:
 		return
-	var bounds := manager.play_bounds
+	var bounds := manager.get_combat_bounds()
 	enemy.position = Vector2(
-		randf_range(-120.0, 120.0),
-		bounds.get_center().y + HEALER_SPAWN_Y_OFFSET
+		bounds.get_center().x + randf_range(-120.0, 120.0),
+		bounds.position.y + SPAWN_TOP_INSET
 	)
 
 
@@ -188,8 +187,8 @@ func _spawn_shield() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(SHIELD_KEY))
 	if enemy == null:
 		return
-	var bounds := manager.play_bounds
+	var bounds := manager.get_combat_bounds()
 	enemy.position = Vector2(
-		randf_range(-SHIELD_SPAWN_X_RANGE, SHIELD_SPAWN_X_RANGE),
-		bounds.get_center().y + SHIELD_SPAWN_Y_OFFSET
+		bounds.get_center().x + randf_range(-SHIELD_SPAWN_X_RANGE, SHIELD_SPAWN_X_RANGE),
+		bounds.position.y + SPAWN_TOP_INSET
 	)

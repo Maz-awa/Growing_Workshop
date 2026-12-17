@@ -5,8 +5,8 @@ const ENEMY_KEY: StringName = &"basic"
 const ENEMY_COUNT: int = 3
 ## 两只之间的间隔帧数
 const SPAWN_INTERVAL_FRAMES: int = 60
-## 生成横线，战斗区域上边界是 -568，再往上一点就完全在屏幕外
-const SPAWN_Y: float = -600.0
+## 生成点距战斗区上边界的内缩量（战斗区以玩家为中心，随玩家移动）
+const SPAWN_TOP_INSET: float = 40.0
 ## 横向随机范围
 const SPAWN_X_RANGE: float = 200.0
 
@@ -41,9 +41,10 @@ func _physics_update(_delta: float) -> void:
 		
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(ENEMY_KEY))
 	if enemy != null:
+		var bounds := manager.get_combat_bounds()
 		enemy.position = Vector2(
-			randf_range(-SPAWN_X_RANGE, SPAWN_X_RANGE),
-			SPAWN_Y
+			bounds.get_center().x + randf_range(-SPAWN_X_RANGE, SPAWN_X_RANGE),
+			bounds.position.y + SPAWN_TOP_INSET
 		)
 		
 	_spawned += 1

@@ -2,7 +2,9 @@ extends EnemyState
 ## 风筝型：和玩家保持距离（太近就退、太远就靠近一点），定时三连发
 
 
-const KEEP_DISTANCE: float = 200.0
+const KEEP_DISTANCE: float = 120.0
+## 距离差缓冲带，避免在临界点上来回抖
+const DISTANCE_BUFFER: float = 40.0
 const RETREAT_SPEED: float = 110.0
 const APPROACH_SPEED: float = 90.0
 ## 两轮三连发之间的间隔，秒
@@ -36,7 +38,7 @@ func _physics_update(delta: float) -> void:
 		var direction := to_target / distance
 		if distance < KEEP_DISTANCE:
 			enemy_ship.global_position -= direction * RETREAT_SPEED * delta
-		elif distance > KEEP_DISTANCE + 60.0:
+		elif distance > KEEP_DISTANCE + DISTANCE_BUFFER:
 			enemy_ship.global_position += direction * APPROACH_SPEED * delta
 
 	# 退到战斗区边界就停住，别退出去白送

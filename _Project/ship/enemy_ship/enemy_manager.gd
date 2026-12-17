@@ -25,6 +25,15 @@ var despawn_bounds: Rect2 = Rect2()
 ## spawn_one 时会塞进敌人的 extra_data，需要它的状态自己取
 var play_bounds: Rect2 = Rect2()
 
+## 战斗区半幅（世界像素）：按默认航行视角（1152×648 ÷ zoom 1.6 = 720×405）留边。
+## 敌人只在这个以玩家为中心的矩形里生成、停驻和活动，避免跑到屏幕外打不着。
+const COMBAT_HALF_SIZE: Vector2 = Vector2(330.0, 170.0)
+
+## 以目标（玩家）为中心的战斗区，每帧刷新；波次状态用它做生成基准
+var combat_bounds: Rect2 = Rect2()
+## 地图边界缓存（play_bounds 注入后存一份，避免被战斗区覆盖）
+var _map_bounds: Rect2 = Rect2()
+
 ## 当前波次资源，为空时走下面的默认刷怪流程
 var wave: EnemyWaveConfig
 ## 当前波次的行为，由 wave.behavior_script 创建；为空时同样走默认流程
@@ -128,10 +137,11 @@ func spawn_one(p_config: EnemyConfig = null, p_scene: PackedScene = null) -> Ene
 		# 目标已经没了，新刷的敌人直接带上最后已知位置
 		enemy.extra_data[&"fallback_target"] = last_target_position
 	enemy.despawn_bounds = despawn_bounds
-	enemy.extra_data[&"play_bounds"] = play_bounds
+	enemy.extra_data[&"play_bounds"] = get_combat_bounds()
+	var spawn_center := get_combat_bounds().get_center()
 	enemy.position = Vector2(
-		randf_range(-spawn_x_range, spawn_x_range),
-		spawn_y
+		spawn_center.x + randf_range(-spawn_x_range, spawn_x_range),
+		spawn_center.y + spawn_y
 	)
 	
 	add_child(enemy)
@@ -172,6 +182,7 @@ func _apply_fallback_to_alive_enemies() -> void:
 ## **有行为时提前 return**：默认流程与波次行为是两套刷怪逻辑，并行跑会双倍出怪
 func _physics_process(delta: float) -> void:
 	_update_target_cache()
+	_refresh_combat_bounds()
 	
 	# 配了波次行为就完全交给它，默认流程不参与
 	if wave_behavior != null:
@@ -193,6 +204,36 @@ func _physics_process(delta: float) -> void:
 	spawn_one()
 	_remaining -= 1
 	_cooldown_frames = spawn_interval_frames
+
+
+## 取当前战斗区（未刷新过时退回地图游玩区）
+func get_combat_bounds() -> Rect2:
+	if combat_bounds.has_area():
+		return combat_bounds
+	return play_bounds
+
+
+## 刷新以玩家为中心的战斗区，并同步给场上所有活着的敌人
+## **目标移动时战斗区跟着走**：敌人会被限制在玩家视野范围内
+func _refresh_combat_bounds() -> void:
+	if play_bounds.has_area():
+		_map_bounds = play_bounds
+		
+	var center := _map_bounds.get_center() if _map_bounds.has_area() else Vector2.ZERO
+	if is_instance_valid(target_entity):
+		center = target_entity.get_aim_position()
+	elif _has_target_position:
+		center = last_target_position
+		
+	var rect := Rect2(center - COMBAT_HALF_SIZE, COMBAT_HALF_SIZE * 2.0)
+	if _map_bounds.has_area():
+		rect = rect.intersection(_map_bounds)
+	combat_bounds = rect
+	
+	var bounds_for_enemies := combat_bounds if combat_bounds.has_area() else play_bounds
+	for child in get_children():
+		if child is EnemyShip:
+			(child as EnemyShip).extra_data[&"play_bounds"] = bounds_for_enemies
 	
 	
 ## 敌人死亡：扣存活计数，并决定要不要自己宣布清场

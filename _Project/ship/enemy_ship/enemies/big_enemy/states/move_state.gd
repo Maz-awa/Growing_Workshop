@@ -3,6 +3,8 @@ extends EnemyState
 
 const MOVE_SPEED: float = 200.0
 const MOVE_DURATION: float = 2.5
+## 压到离目标这么近就停，别直接开到玩家船上
+const STOP_DISTANCE: float = 120.0
 
 var _elapsed: float = 0.0
 
@@ -24,5 +26,7 @@ func _physics_update(delta: float) -> void:
 		return
 		
 	var speed := lerpf(MOVE_SPEED, 0.0, _elapsed / MOVE_DURATION)
-	enemy_ship.global_position.y += speed * delta
+	var to_target := enemy_ship.get_target_position() - enemy_ship.global_position
+	if to_target.length() > STOP_DISTANCE:
+		enemy_ship.global_position += to_target.normalized() * speed * delta
 	_elapsed += delta

@@ -11,12 +11,12 @@ const MOB_KEY: StringName = &"basic"
 ## 小怪间隔帧数。**比正常波慢得多**（300 帧 = 5 秒一只）：
 ## BOSS 战的注意力应该在 BOSS 身上，杂兵只是不让场地太干净
 const MOB_INTERVAL_FRAMES: int = 300
-## 小怪生成点相对游玩区中心的纵向偏移
-const MOB_SPAWN_OFFSET_Y: float = -260.0
+## 小怪生成点在战斗区上边界下多少
+const MOB_SPAWN_TOP_INSET: float = 40.0
 ## 小怪横向随机范围
 const MOB_SPAWN_X_RANGE: float = 220.0
-## BOSS 初始位置相对游玩区中心的纵向偏移（在视野外上方，慢慢压进来）
-const BOSS_SPAWN_OFFSET_Y: float = -380.0
+## BOSS 初始位置相对战斗区中心的纵向偏移（在视野内偏上，慢慢压进来）
+const BOSS_SPAWN_OFFSET_Y: float = -120.0
 
 var _boss_spawned: bool = false
 var _mob_cooldown: int = 0
@@ -65,7 +65,7 @@ func _spawn_boss() -> void:
 	if boss == null:
 		return
 
-	var center := manager.play_bounds.get_center()
+	var center := manager.get_combat_bounds().get_center()
 	boss.position = center + Vector2(0.0, BOSS_SPAWN_OFFSET_Y)
 	_boss_spawned = true
 
@@ -75,8 +75,8 @@ func _spawn_mob() -> void:
 	if mob == null:
 		return
 
-	var center := manager.play_bounds.get_center()
-	mob.position = center + Vector2(
-		randf_range(-MOB_SPAWN_X_RANGE, MOB_SPAWN_X_RANGE),
-		MOB_SPAWN_OFFSET_Y
+	var bounds := manager.get_combat_bounds()
+	mob.position = Vector2(
+		bounds.get_center().x + randf_range(-MOB_SPAWN_X_RANGE, MOB_SPAWN_X_RANGE),
+		bounds.position.y + MOB_SPAWN_TOP_INSET
 	)

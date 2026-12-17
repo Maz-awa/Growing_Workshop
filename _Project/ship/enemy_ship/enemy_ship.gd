@@ -49,6 +49,19 @@ func _physics_process(delta: float) -> void:
 	if behavior != null:
 		behavior.physics_update(delta)
 		
+	_clamp_to_combat_bounds()
+
+
+## 把敌人限制在以玩家为中心的战斗区内，防止跑到屏幕外
+## 小怪靠飞出战斗区判退场（LEFT_SCREEN），不参与这个夹取
+func _clamp_to_combat_bounds() -> void:
+	if config != null and config.key == &"small":
+		return
+	var bounds: Rect2 = extra_data.get(&"play_bounds", Rect2())
+	if not bounds.has_area():
+		return
+	global_position = global_position.clamp(bounds.position, bounds.end)
+		
 		
 ## 船创建完成后的初始化，Ship._ready 会先建好 stats 再走到这里
 func _on_ready() -> void:

@@ -3,12 +3,12 @@ extends WaveState
 
 const BIG_KEY: StringName = &"big"
 const BIG_SPAWN_X: float = 160.0
-const BIG_SPAWN_Y: float = -600.0
+const SPAWN_TOP_INSET: float = 40.0
+const BIG_SPAWN_TOP_INSET: float = 20.0
 
 const BASIC_KEY: StringName = &"basic"
 const BASIC_COUNT: int = 5
 const BASIC_INTERVAL_FRAMES: int = 60
-const BASIC_SPAWN_Y: float = -600.0
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const RUSHER_KEY: StringName = &"rusher"
@@ -18,7 +18,6 @@ const RUSHER_INTERVAL_FRAMES: int = 90
 const BIG_LEAD_FRAMES: int = 120
 ## rusher 比 basic 晚一点出场
 const RUSHER_LEAD_FRAMES: int = 240
-const RUSHER_SPAWN_Y: float = -600.0
 const RUSHER_SPAWN_X_RANGE: float = 160.0
 
 var _big_spawned: bool = false
@@ -79,22 +78,25 @@ func _physics_update(_delta: float) -> void:
 func _spawn_big(p_x: float) -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BIG_KEY))
 	if enemy != null:
-		enemy.position = Vector2(p_x, BIG_SPAWN_Y)
+		var bounds := manager.get_combat_bounds()
+		enemy.position = Vector2(bounds.get_center().x + p_x, bounds.position.y + BIG_SPAWN_TOP_INSET)
 
 
 func _spawn_basic() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(BASIC_KEY))
 	if enemy != null:
+		var bounds := manager.get_combat_bounds()
 		enemy.position = Vector2(
-			randf_range(-BASIC_SPAWN_X_RANGE, BASIC_SPAWN_X_RANGE),
-			BASIC_SPAWN_Y
+			bounds.get_center().x + randf_range(-BASIC_SPAWN_X_RANGE, BASIC_SPAWN_X_RANGE),
+			bounds.position.y + SPAWN_TOP_INSET
 		)
 
 
 func _spawn_rusher() -> void:
 	var enemy := manager.spawn_one(manager.get_wave_enemy_config(RUSHER_KEY))
 	if enemy != null:
+		var bounds := manager.get_combat_bounds()
 		enemy.position = Vector2(
-			randf_range(-RUSHER_SPAWN_X_RANGE, RUSHER_SPAWN_X_RANGE),
-			RUSHER_SPAWN_Y
+			bounds.get_center().x + randf_range(-RUSHER_SPAWN_X_RANGE, RUSHER_SPAWN_X_RANGE),
+			bounds.position.y + SPAWN_TOP_INSET
 		)
