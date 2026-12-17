@@ -5,10 +5,10 @@
 
 [resource]
 script = ExtResource("1_cfg")
-max_hp = 260.0
-max_shield = 100.0
+max_hp = 640.0
+max_shield = 280.0
 shield_regen_delay = 0.0
 shield_regen_rate = 0.0
 key = &"boss"
-scale = 1.0
+scale = 1.35
 behavior_script = ExtResource("2_state")

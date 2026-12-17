@@ -1,5 +1,5 @@
 extends WaveState
-## 第 5 波：最后的大杂烩 —— 普通 + 两侧小怪 + 两只 big + 分裂体 + 治疗者
+## 第 5 波：大杂烩 —— 普通 + 两侧小怪 + 两只 big + 分裂体 + 治疗者 + 盾卫
 
 const BASIC_KEY: StringName = &"basic"
 const BASIC_COUNT: int = 10

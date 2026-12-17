@@ -10,7 +10,7 @@ const BOSS_KEY: StringName = &"boss"
 const MOB_KEY: StringName = &"basic"
 ## 小怪间隔帧数。**比正常波慢得多**（300 帧 = 5 秒一只）：
 ## BOSS 战的注意力应该在 BOSS 身上，杂兵只是不让场地太干净
-const MOB_INTERVAL_FRAMES: int = 180
+const MOB_INTERVAL_FRAMES: int = 90
 ## 小怪生成点在战斗区上边界下多少
 const MOB_SPAWN_TOP_INSET: float = 40.0
 ## 小怪横向随机范围
