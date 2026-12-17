@@ -7,12 +7,12 @@ const SPAWN_TOP_INSET: float = 40.0
 const BIG_SPAWN_TOP_INSET: float = 20.0
 
 const BASIC_KEY: StringName = &"basic"
-const BASIC_COUNT: int = 5
+const BASIC_COUNT: int = 7
 const BASIC_INTERVAL_FRAMES: int = 60
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const RUSHER_KEY: StringName = &"rusher"
-const RUSHER_COUNT: int = 3
+const RUSHER_COUNT: int = 5
 const RUSHER_INTERVAL_FRAMES: int = 90
 ## big 出场后等多少帧才开始刷 basic，120 帧 = 2 秒
 const BIG_LEAD_FRAMES: int = 120

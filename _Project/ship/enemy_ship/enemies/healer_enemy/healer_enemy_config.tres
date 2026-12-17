@@ -6,8 +6,8 @@
 
 [resource]
 script = ExtResource("1_cfg")
-max_hp = 14.0
-max_shield = 10.0
+max_hp = 36.0
+max_shield = 22.0
 key = &"healer"
 behavior_script = ExtResource("2_state")
 sprite_texture = ExtResource("3_tex")

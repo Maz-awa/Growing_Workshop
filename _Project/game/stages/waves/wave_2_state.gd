@@ -2,13 +2,13 @@ extends WaveState
 ## 第 2 波：普通敌人 + 快速左右横跳的 dash 敌人
 
 const BASIC_KEY: StringName = &"basic"
-const BASIC_COUNT: int = 4
+const BASIC_COUNT: int = 5
 const BASIC_INTERVAL_FRAMES: int = 60
 const BASIC_SPAWN_TOP_INSET: float = 40.0
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const DASH_KEY: StringName = &"dash"
-const DASH_COUNT: int = 3
+const DASH_COUNT: int = 4
 const DASH_INTERVAL_FRAMES: int = 90
 ## 第一只 dash 的出场帧，先让 basic 打头阵
 const DASH_FIRST_FRAME: int = 120

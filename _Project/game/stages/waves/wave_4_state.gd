@@ -2,13 +2,13 @@ extends WaveState
 ## 第 4 波：普通敌人 + 两侧斜飞的小怪 + 风筝型 kiter（太近就退）
 
 const BASIC_KEY: StringName = &"basic"
-const BASIC_COUNT: int = 8
+const BASIC_COUNT: int = 10
 const BASIC_INTERVAL_FRAMES: int = 60
 const SPAWN_TOP_INSET: float = 40.0
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const SMALL_KEY: StringName = &"small"
-const SMALL_COUNT_PER_SIDE: int = 3
+const SMALL_COUNT_PER_SIDE: int = 4
 const SMALL_INTERVAL_FRAMES: int = 12
 const SMALL_LEFT_START_FRAME: int = 0
 const SMALL_RIGHT_START_FRAME: int = 240
@@ -17,13 +17,13 @@ const SMALL_TOP_OFFSET: float = 40.0
 const SMALL_TILT_DEGREE: float = 10.0
 
 const KITER_KEY: StringName = &"kiter"
-const KITER_COUNT: int = 2
+const KITER_COUNT: int = 3
 const KITER_INTERVAL_FRAMES: int = 150
 const KITER_FIRST_FRAME: int = 180
 const KITER_SPAWN_X_RANGE: float = 140.0
 
 const SHIELD_KEY: StringName = &"shield"
-const SHIELD_COUNT: int = 1
+const SHIELD_COUNT: int = 2
 const SHIELD_FIRST_FRAME: int = 420
 const SHIELD_SPAWN_X_RANGE: float = 100.0
 

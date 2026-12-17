@@ -8,7 +8,7 @@ const DISTANCE_BUFFER: float = 40.0
 const RETREAT_SPEED: float = 110.0
 const APPROACH_SPEED: float = 90.0
 ## 两轮三连发之间的间隔，秒
-const ATTACK_INTERVAL: float = 1.8
+const ATTACK_INTERVAL: float = 1.4
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 ## 相邻两发之间的角度偏移，度
 const SPREAD_DEGREE: float = 8.0

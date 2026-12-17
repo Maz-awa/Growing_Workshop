@@ -2,10 +2,10 @@ extends EnemyState
 ## 冲脸型：一直贴近玩家（不再在远处停下），近了以后打单发瞄准弹
 
 
-const MOVE_SPEED: float = 130.0
+const MOVE_SPEED: float = 150.0
 ## 离目标多近就不再往前顶（再近会压住核心）
 const STOP_DISTANCE: float = 80.0
-const ATTACK_INTERVAL: float = 1.5
+const ATTACK_INTERVAL: float = 1.1
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 
 var _attack_timer: float

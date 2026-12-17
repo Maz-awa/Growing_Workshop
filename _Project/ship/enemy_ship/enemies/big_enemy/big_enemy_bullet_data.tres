@@ -5,9 +5,9 @@
 
 [resource]
 script = ExtResource("2_data")
-move_speed = 70.0
+move_speed = 80.0
 faction = 2
-energy = 1.0
-armor_break = 0.5
+energy = 1.5
+armor_break = 1.0
 bullet_type = ExtResource("1_qnnaw")
 metadata/_custom_type_script = "uid://cwdsnkrjkq8r"

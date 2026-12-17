@@ -4,9 +4,9 @@ extends EnemyState
 
 const MOVE_SPEED: float = 65.0
 const STOP_DISTANCE: float = 150.0
-const HEAL_INTERVAL: float = 2.5
-const HEAL_AMOUNT: float = 3.0
-const HEAL_SHIELD: float = 2.0
+const HEAL_INTERVAL: float = 2.0
+const HEAL_AMOUNT: float = 4.0
+const HEAL_SHIELD: float = 3.0
 const HEAL_RADIUS: float = 190.0
 
 var _heal_timer: float

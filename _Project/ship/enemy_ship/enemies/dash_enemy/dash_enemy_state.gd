@@ -2,10 +2,10 @@ extends EnemyState
 ## 横跳型：左右快速来回冲刺（碰到战斗区边界就掉头），定期打一发瞄准弹
 
 
-const DASH_SPEED: float = 170.0
+const DASH_SPEED: float = 190.0
 ## 每隔多久掉头，秒
 const FLIP_TIME: float = 0.42
-const ATTACK_INTERVAL: float = 1.4
+const ATTACK_INTERVAL: float = 1.0
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 
 var _direction: float = 1.0

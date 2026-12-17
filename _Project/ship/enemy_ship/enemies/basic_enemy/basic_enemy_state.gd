@@ -9,7 +9,7 @@ const STOP_DISTANCE: float = 110.0
 ## 两轮三连发之间的间隔，秒
 ## 2.0 秒 = 每轮 3 发、平均 1.5 发/秒。上一版是 1.0 秒（3 发/秒），
 ## 单只敌人就能把玩家压得没空还手，降到一半后玩家有稳定的输出窗口
-const ATTACK_INTERVAL: float = 2.0
+const ATTACK_INTERVAL: float = 1.6
 
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 ## 相邻两发之间的角度偏移，度

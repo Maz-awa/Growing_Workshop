@@ -5,9 +5,9 @@
 
 [resource]
 script = ExtResource("2_ivy3g")
-move_speed = 140.0
+move_speed = 160.0
 faction = 2
-energy = 1.0
-armor_break = 1.0
+energy = 2.0
+armor_break = 1.5
 bullet_type = ExtResource("1_ivy3g")
 metadata/_custom_type_script = "uid://cwdsnkrjkq8r"

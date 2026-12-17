@@ -2,14 +2,14 @@ extends WaveState
 ## 第 5 波：最后的大杂烩 —— 普通 + 两侧小怪 + 两只 big + 分裂体 + 治疗者
 
 const BASIC_KEY: StringName = &"basic"
-const BASIC_COUNT: int = 8
+const BASIC_COUNT: int = 10
 const BASIC_INTERVAL_FRAMES: int = 90
 const SPAWN_TOP_INSET: float = 40.0
 const BASIC_SPAWN_X_RANGE: float = 200.0
 
 const SMALL_KEY: StringName = &"small"
-const SMALL_START_FRAME: int = 300
-const SMALL_END_FRAME: int = 540
+const SMALL_START_FRAME: int = 240
+const SMALL_END_FRAME: int = 660
 const SMALL_INTERVAL_FRAMES: int = 60
 const SMALL_SIDE_OFFSET: float = 60.0
 const SMALL_TOP_OFFSET: float = 40.0
@@ -22,7 +22,7 @@ const BIG_RIGHT_FRAME: int = 540
 const BIG_SIDE_OFFSET: float = 80.0
 
 const SPLITTER_KEY: StringName = &"splitter"
-const SPLITTER_COUNT: int = 2
+const SPLITTER_COUNT: int = 3
 const SPLITTER_FIRST_FRAME: int = 120
 const SPLITTER_INTERVAL_FRAMES: int = 300
 const SPLITTER_SPAWN_X_RANGE: float = 120.0
@@ -32,7 +32,7 @@ const HEALER_COUNT: int = 1
 const HEALER_FIRST_FRAME: int = 360
 
 const SHIELD_KEY: StringName = &"shield"
-const SHIELD_COUNT: int = 2
+const SHIELD_COUNT: int = 3
 const SHIELD_FIRST_FRAME: int = 240
 const SHIELD_INTERVAL_FRAMES: int = 300
 const SHIELD_SPAWN_X_RANGE: float = 110.0

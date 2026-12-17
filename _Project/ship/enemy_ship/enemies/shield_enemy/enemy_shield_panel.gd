@@ -15,7 +15,7 @@ const BLOCK_WIDTH_MARGIN: float = 4.0
 ## 弧形的弯曲半径
 const ARC_RADIUS: float = 70.0
 ## 盾量上限与破碎恢复时间（秒）
-const SHIELD_MAX_HP: float = 15.0
+const SHIELD_MAX_HP: float = 24.0
 const RECOVER_TIME: float = 5.0
 ## 盾墙半宽与相对敌人中心的偏移（世界像素，乘敌人缩放）
 const SHIELD_HALF_LENGTH: float = 32.0

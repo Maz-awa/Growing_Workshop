@@ -2,7 +2,7 @@ extends WaveState
 
 const ENEMY_KEY: StringName = &"basic"
 ## 这一波刷几只
-const ENEMY_COUNT: int = 3
+const ENEMY_COUNT: int = 4
 ## 两只之间的间隔帧数
 const SPAWN_INTERVAL_FRAMES: int = 60
 ## 生成点距战斗区上边界的内缩量（战斗区以玩家为中心，随玩家移动）

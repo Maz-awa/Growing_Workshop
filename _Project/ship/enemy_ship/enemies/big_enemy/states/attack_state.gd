@@ -3,7 +3,7 @@ extends EnemyState
 
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/big_enemy/big_enemy_bullet_data.tres")
 ## 两轮之间的秒数
-const ATTACK_INTERVAL: float = 2.0
+const ATTACK_INTERVAL: float = 1.6
 ## 每轮发射的子弹数量
 const BULLET_COUNT: int = 32
 ## 环上取目标点用的半径，只影响朝向，不影响子弹落点
