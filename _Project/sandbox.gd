@@ -165,29 +165,21 @@ func _load_raft_configs() -> void:
 
 
 ## 递归扫目录，加载 RaftConfig，排除自动产出的核心木筏
+##
+## **必须用 ResourceLoader.list_directory 而不是 DirAccess**：导出包里文本资源会被转成
+## 二进制，DirAccess 看到的文件名是 `xxx.tres.remap`，按 `.tres` 过滤会一个都扫不到，
+## 表现为打包后商店为空（编辑器里却正常）。list_directory 返回的是导出前编辑器里
+## 看到的原始文件名，子目录名以 "/" 结尾，编辑器和导出包行为一致（Godot 4.4+）。
 func _scan_raft_configs(p_dir_path: String) -> void:
-	var dir := DirAccess.open(p_dir_path)
-	if dir == null:
-		push_warning("打不开木筏配置目录: %s" % p_dir_path)
-		return
-
-	dir.list_dir_begin()
-	var file_name := dir.get_next()
-
-	while file_name != "":
-		if dir.current_is_dir():
-			if not file_name.begins_with("."):
-				_scan_raft_configs(p_dir_path.path_join(file_name))
-		elif file_name.ends_with(".tres"):
-			var config := load(p_dir_path.path_join(file_name)) as RaftConfig
+	for entry in ResourceLoader.list_directory(p_dir_path):
+		if entry.ends_with("/"):
+			_scan_raft_configs(p_dir_path.path_join(entry.trim_suffix("/")))
+		elif entry.ends_with(".tres"):
+			var config := load(p_dir_path.path_join(entry)) as RaftConfig
 			# 核心不进候选池，玩家不能自己放核心
 			# 判 is_core 而不是 auto_tick：聚能模块也定时输出，但它是可放的普通模块
 			if config != null and not config.is_core:
 				raft_configs.append(config)
-
-		file_name = dir.get_next()
-
-	dir.list_dir_end()
 
 
 # ---- 新手教程 ----

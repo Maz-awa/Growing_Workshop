@@ -697,33 +697,35 @@ func _set_zoom_target(p_zoom: float) -> void:
 ## 扫 WAVE_CONFIG_DIR，只收 `wave_数字.tres`，按数字升序
 ##
 ## 命名规则沿用旧 Sandbox 那一套：名字不对的文件**不会被扫到，也不会报错**。
-## 排序要按数字而不是按文件名字符串，否则将来加 `wave_10` 会排在 `wave_2` 前面
+## 排序要按数字而不是按文件名字符串，否则将来加 `wave_10` 会排在 `wave_2` 前面。
+##
+## **必须用 ResourceLoader.list_directory 而不是 DirAccess**：导出包里 `.tres` 会被转成
+## 二进制并带上 `.remap`，DirAccess 按 `.tres` 过滤会一个都扫不到（导出后没有波次）。
+## 序号直接从目录项的文件名取，不依赖 `resource_path`——导出包里它可能指向重映射后的路径。
 func _load_wave_configs() -> Array[EnemyWaveConfig]:
 	var result: Array[EnemyWaveConfig] = []
-	var dir := DirAccess.open(WAVE_CONFIG_DIR)
-	if dir == null:
-		return result
-
-	dir.list_dir_begin()
-	var file_name := dir.get_next()
-	while file_name != "":
-		if not dir.current_is_dir() \
-				and file_name.begins_with("wave_") and file_name.ends_with(".tres"):
-			var config := load(WAVE_CONFIG_DIR.path_join(file_name)) as EnemyWaveConfig
+	var numbered: Array[Dictionary] = []
+	for entry in ResourceLoader.list_directory(WAVE_CONFIG_DIR):
+		if entry.ends_with("/"):
+			continue
+		if entry.begins_with("wave_") and entry.ends_with(".tres"):
+			var config := load(WAVE_CONFIG_DIR.path_join(entry)) as EnemyWaveConfig
 			if config != null:
-				result.append(config)
-		file_name = dir.get_next()
-	dir.list_dir_end()
+				numbered.append({
+					"number": _wave_number_of_file_name(entry),
+					"config": config,
+				})
 
-	result.sort_custom(func(a: EnemyWaveConfig, b: EnemyWaveConfig) -> bool:
-		return _wave_number_of(a) < _wave_number_of(b))
+	numbered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["number"]) < int(b["number"]))
+	for item in numbered:
+		result.append(item["config"] as EnemyWaveConfig)
 	return result
 
 
 ## 从 `wave_3.tres` 里取出 3。取不到就返回 0，排在自然顺序的最前面
-func _wave_number_of(p_config: EnemyWaveConfig) -> int:
-	var file_name := p_config.resource_path.get_file().get_basename()
-	return file_name.trim_prefix("wave_").to_int()
+func _wave_number_of_file_name(p_file_name: String) -> int:
+	return p_file_name.get_basename().trim_prefix("wave_").to_int()
 
 
 ## 星空视差背景：4 层星盘，最底层固定，越靠上随玩家位置移动越多

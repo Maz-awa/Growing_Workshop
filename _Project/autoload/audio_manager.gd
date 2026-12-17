@@ -127,27 +127,21 @@ func _allow_play(p_key: StringName) -> bool:
 	
 	
 ## 递归扫描目录，key 用文件名（去扩展名）；重名时后扫到的覆盖并报警
+##
+## **必须用 ResourceLoader.list_directory 而不是 DirAccess**：导出包里导入资源会被
+## 转换并重映射（目录里看到的是 `xxx.wav.import` 等），DirAccess 按 `.wav` 过滤会
+## 一个都扫不到，表现为打包后音效全无。list_directory 返回原始文件名，子目录以 "/" 结尾。
 func _load_sfx(p_dir_path: String) -> void:
-	var dir := DirAccess.open(p_dir_path)
-	if dir == null:
-		return
-		
-	dir.list_dir_begin()
-	var file_name := dir.get_next()
-	
-	while file_name != "":
-		if dir.current_is_dir():
-			if not file_name.begins_with("."):
-				_load_sfx(p_dir_path.path_join(file_name))
-		elif file_name.ends_with(".wav"):
-			var key := file_name.get_basename()
+	for entry in ResourceLoader.list_directory(p_dir_path):
+		if entry.ends_with("/"):
+			var sub_dir := entry.trim_suffix("/")
+			if not sub_dir.begins_with("."):
+				_load_sfx(p_dir_path.path_join(sub_dir))
+		elif entry.ends_with(".wav"):
+			var key := entry.get_basename()
 			if sfx_map.has(key):
 				push_warning("音效 key 重复，后者覆盖: %s" % key)
-			sfx_map[key] = load(p_dir_path.path_join(file_name))
-			
-		file_name = dir.get_next()
-		
-	dir.list_dir_end()
+			sfx_map[key] = load(p_dir_path.path_join(entry))
 
 
 # ---- 背景音乐 ----
