@@ -361,6 +361,7 @@ func _start_enemies() -> void:
 	enemy_manager.target_entity = player_ship
 	enemy_manager.play_bounds = get_play_bounds()
 	enemy_manager.despawn_bounds = get_bullet_despawn_bounds(Bounds.THICKNESS * 2.0)
+	_sync_enemy_view_half_size(VOYAGE_ZOOM)
 
 	wave_configs = _load_wave_configs()
 
@@ -802,6 +803,15 @@ func _follow_ship(delta: float) -> void:
 	)
 	var z := lerpf(camera.zoom.x, _zoom_target, clampf(ZOOM_SMOOTH_SPEED * delta, 0.0, 1.0))
 	camera.zoom = Vector2.ONE * z
+	_sync_enemy_view_half_size(z)
+
+
+## 把当前可见视野半幅同步给 EnemyManager：战斗区 = 视野 + 外扩，
+## 敌人不会跑到屏幕外太远，也不会因为战斗区太小被挤到玩家脸上
+func _sync_enemy_view_half_size(p_zoom: float) -> void:
+	if not is_instance_valid(enemy_manager):
+		return
+	enemy_manager.set_view_half_size(get_viewport_size_for(p_zoom) * 0.5)
 
 
 ## 进组装：**先落盘再切场景**。

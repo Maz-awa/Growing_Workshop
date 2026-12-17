@@ -25,9 +25,14 @@ var despawn_bounds: Rect2 = Rect2()
 ## spawn_one 时会塞进敌人的 extra_data，需要它的状态自己取
 var play_bounds: Rect2 = Rect2()
 
-## 战斗区半幅（世界像素）：按默认航行视角（1152×648 ÷ zoom 1.6 = 720×405）留边。
-## 敌人只在这个以玩家为中心的矩形里生成、停驻和活动，避免跑到屏幕外打不着。
-const COMBAT_HALF_SIZE: Vector2 = Vector2(330.0, 170.0)
+## 战斗区 = 当前可见视野（按相机缩放实时更新）外扩一圈，敌人最多在屏幕外一小段。
+## 外扩：给从屏幕外飞入的出生点留空间，同时不让敌人真的跑出视野。
+const COMBAT_VIEW_MARGIN: Vector2 = Vector2(60.0, 60.0)
+## 当前可见视野半幅（世界像素），由航行场景按 camera.zoom 每帧同步；
+## 默认值 = 1152×648 逻辑分辨率在 zoom 1.6 下的半幅（360×202.5）
+var _view_half_size: Vector2 = Vector2(360.0, 202.5)
+## 战斗区半幅 = 视野半幅 + 外扩
+var _combat_half_size: Vector2 = Vector2(420.0, 262.5)
 
 ## 以目标（玩家）为中心的战斗区，每帧刷新；波次状态用它做生成基准
 var combat_bounds: Rect2 = Rect2()
@@ -206,6 +211,13 @@ func _physics_process(delta: float) -> void:
 	_cooldown_frames = spawn_interval_frames
 
 
+## 航行场景每帧同步当前可见视野半幅（世界像素，= 逻辑分辨率 / zoom / 2），
+## 战斗区跟着缩放实时变化：视野拉远敌人活动范围也变大，不会永远卡在屏幕中间
+func set_view_half_size(p_half_size: Vector2) -> void:
+	_view_half_size = Vector2(maxf(p_half_size.x, 0.0), maxf(p_half_size.y, 0.0))
+	_combat_half_size = _view_half_size + COMBAT_VIEW_MARGIN
+
+
 ## 取当前战斗区（未刷新过时退回地图游玩区）
 func get_combat_bounds() -> Rect2:
 	if combat_bounds.has_area():
@@ -225,7 +237,7 @@ func _refresh_combat_bounds() -> void:
 	elif _has_target_position:
 		center = last_target_position
 		
-	var rect := Rect2(center - COMBAT_HALF_SIZE, COMBAT_HALF_SIZE * 2.0)
+	var rect := Rect2(center - _combat_half_size, _combat_half_size * 2.0)
 	if _map_bounds.has_area():
 		rect = rect.intersection(_map_bounds)
 	combat_bounds = rect
