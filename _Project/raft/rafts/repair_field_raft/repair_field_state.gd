@@ -66,6 +66,7 @@ func _fire_one() -> bool:
 	stats.hp = minf(stats.hp + HEAL_AMOUNT, stats.max_hp)
 	stats.shield = stats.max_shield
 	_spawn_feedback(ship, stats.hp - before_hp, stats.shield - before_shield)
+	AudioManager.play_sfx(&"heal", -10.0, true)
 	_cooldown_left = AFTER_COOLDOWN
 	return true
 

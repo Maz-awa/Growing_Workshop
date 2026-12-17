@@ -14,6 +14,14 @@ const MAX_POLYPHONY: int = 4
 ## 没列在这里的音效不受限（发射、UI、受伤等本来频率就低）
 const THROTTLE_FRAMES: Dictionary = {
 	&"xmanbox2": 6,
+	&"hit": 4,
+	&"explode_small": 4,
+	&"fire_rapid": 3,
+	&"fire_close_in": 4,
+	&"fire_drone": 6,
+	&"enemy_fire": 5,
+	&"shield_block": 4,
+	&"healer_heal": 6,
 }
 
 # ---- 背景音乐 ----

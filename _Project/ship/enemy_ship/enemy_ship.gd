@@ -123,7 +123,10 @@ func _refresh_health_bars() -> void:
 ## 它本来频率也不高，真正高频的命中音效才是需要压的那个
 func _on_death(p_death_cause) -> void:
 	if p_death_cause != ShipStats.DeathCause.LEFT_SCREEN:
-		AudioManager.play_sfx(&"laugh", -12.0, true)
+		var sfx := &"enemy_death"
+		if config != null and config.key == BOSS_CONFIG_KEY:
+			sfx = &"boss_death"
+		AudioManager.play_sfx(sfx, -8.0, true)
 	super(p_death_cause)
 	
 	
@@ -152,6 +155,7 @@ func fire_at(p_target_position: Vector2, p_data: BulletData) -> void:
 	# 禁咒立场：领域内敌人无法攻击（BOSS 免疫），开火请求直接丢弃
 	if is_attack_blocked():
 		return
+	AudioManager.play_sfx(&"enemy_fire", -22.0)
 		
 	# 每发都复制一份，避免多个敌人共用同一个 BulletData 时把 buff 写穿
 	var data := p_data.duplicate(true) as BulletData

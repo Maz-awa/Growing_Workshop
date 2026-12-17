@@ -57,10 +57,13 @@ func setup(p_raft: Raft, p_half_length: float, p_offset: float) -> void:
 func add_shield(p_amount: float, p_duration: float, p_max_hp: float) -> void:
 	if p_raft_is_gone():
 		return
+	var was_active := _hp > 0.0
 	_hp = minf(_hp + maxf(p_amount, 0.0), maxf(p_max_hp, 1.0))
 	_max_hp = maxf(p_max_hp, 1.0)
 	_time_left = maxf(p_duration, 0.0)
 	_flash = minf(_flash + 0.12, 0.35)
+	if not was_active:
+		AudioManager.play_sfx(&"shield_on", -14.0)
 	queue_redraw()
 
 
@@ -126,6 +129,7 @@ func absorb(p_damage: float) -> void:
 	_hp = maxf(_hp - maxf(p_damage, 0.0), 0.0)
 	_flash = minf(_flash + 0.28, 0.5)
 	if _hp <= 0.0:
+		AudioManager.play_sfx(&"shield_break", -8.0)
 		queue_free()
 		return
 	queue_redraw()

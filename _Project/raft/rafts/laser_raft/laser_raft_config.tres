@@ -11,6 +11,7 @@ ports = {
 1: 1, 2: 1, 4: 1, 8: 1
 }
 display_name = "激光炮"
+fire_sfx = &"fire_laser"
 category = "武器"
 description = "激光炮：发射贯穿光束，无视护盾造成真实伤害（伤害较低）；会被敌方定向盾牌挡住"
 run_interval = 0.5

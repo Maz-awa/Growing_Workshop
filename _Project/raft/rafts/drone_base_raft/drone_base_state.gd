@@ -62,7 +62,7 @@ func _physics_update(delta: float) -> void:
 
 	# 补充：冷却结束 + 储能足够才补 1 架，补完重新进入冷却
 	if _pending_rebuilds > 0 and _rebuild_left <= 0.0 and _drones.size() < MAX_DRONES:
-		if _stored_energy >= REBUILD_ENERGY and _spawn_drone():
+		if _stored_energy >= REBUILD_ENERGY and _spawn_drone(true):
 			_stored_energy -= REBUILD_ENERGY
 			_pending_rebuilds -= 1
 			if _pending_rebuilds > 0:
@@ -75,7 +75,7 @@ func _prune_drones() -> void:
 			_drones.remove_at(i)
 
 
-func _spawn_drone() -> bool:
+func _spawn_drone(p_rebuild: bool = false) -> bool:
 	var script := load(DRONE_SCRIPT_PATH) as Script
 	if script == null:
 		return false
@@ -101,6 +101,7 @@ func _spawn_drone() -> bool:
 	if drone.stats != null:
 		drone.stats.died.connect(_on_drone_died.bind(drone))
 	_drones.append(drone)
+	AudioManager.play_sfx(&"drone_rebuild" if p_rebuild else &"drone_deploy", -14.0)
 	return true
 
 

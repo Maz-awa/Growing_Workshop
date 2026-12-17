@@ -783,7 +783,7 @@ func _unbind(p_raft: Raft) -> bool:
 	state.key_action = &""
 	if had:
 		refresh_marks()
-		AudioManager.play_sfx(&"oh_yeah", -14.0)
+		AudioManager.play_sfx(&"install", -14.0)
 	return had
 
 

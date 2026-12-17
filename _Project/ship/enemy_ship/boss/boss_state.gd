@@ -42,6 +42,7 @@ func _physics_update(delta: float) -> void:
 func _fire_volley(p_target: Vector2) -> void:
 	if _volley_bullet == null:
 		return
+	AudioManager.play_sfx(&"boss_attack", -8.0, true)
 	var base_angle := (p_target - enemy_ship.global_position).angle()
 	for i in VOLLEY_COUNT:
 		var angle := base_angle + TAU * float(i) / float(VOLLEY_COUNT)

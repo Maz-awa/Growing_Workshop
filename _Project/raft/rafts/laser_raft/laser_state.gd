@@ -73,6 +73,7 @@ func _physics_update(delta: float) -> void:
 		_charging = true
 		_charge_left = CHARGE_TIME
 		_shot_energy = CHARGE_PER_SHOT
+		AudioManager.play_sfx(&"laser_charge", -18.0)
 		_set_muzzle_charge(0.0)
 	else:
 		_set_muzzle_charge(0.0)

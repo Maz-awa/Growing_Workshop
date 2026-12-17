@@ -111,7 +111,7 @@ func _activate(p_target: Node2D) -> bool:
 	field.call(&"setup", FIELD_RADIUS, FIELD_DURATION, p_target)
 	_field = field
 	_target = p_target
-	AudioManager.play_sfx(&"xjimix2", -24.0)
+	AudioManager.play_sfx(&"curse_on", -8.0)
 	return true
 
 

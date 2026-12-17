@@ -10,6 +10,7 @@ ports = {
 2: 1, 4: 1, 8: 1
 }
 display_name = "普通"
+fire_sfx = &"fire_basic"
 category = "武器"
 description = "基础炮台：向四周发射普通弹药"
 can_fire = true

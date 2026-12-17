@@ -10,6 +10,7 @@ ports = {
 2: 1, 4: 1, 8: 1
 }
 display_name = "电磁炮"
+fire_sfx = &"fire_railgun"
 category = "武器"
 description = "电磁炮：发射高速电磁弹，破甲很高、伤害偏低，没有溅射"
 can_fire = true

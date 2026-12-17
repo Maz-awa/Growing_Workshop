@@ -30,6 +30,7 @@ PNG 本身**已经全部入库**（`_Project/Arts/rafts/`、`_Project/Arts/enemi
 | `gen_repair_field_art.ps1` | `rafts/repair_field_raft.png`、`repair_field_raft_glow.png`（再生力场） |
 | `gen_rapid_fire_art.ps1` | `rafts/rapid_fire_raft.png`、`rapid_fire_raft_glow.png`、`rapid_fire_turret.png`（速射炮） |
 | `gen_new_modules_art.ps1` | `rafts/drone_base_raft*.png`、`curse_field_raft*.png`、`close_in_raft*.png`、`close_in_turret.png`（无人机基站 / 禁咒立场 / 近防炮） |
+| `gen_sound_effects.py`（Python 3） | `sounds/sfx/*.wav` 36 个合成音效（安装/拆除、14 种武器发射音、命中/爆炸分档、护盾/禁咒/治疗/无人机/蓄能、敌人开火/死亡/BOSS） |
 | `rw_helpers.ps1` | 公共辅助函数（Col/Pt/P/Begin-Tex/Save-Tex/RRPath/FillRP/StrokeRP/FillCircle/StrokeCircle/FillPts/StrokePts/Lin/LinPP/Rad/SoftBlob/PenS/Solid/Draw-Text/Draw-Plate 等） |
 
 ## 没有对应脚本的历史贴图（PNG 已入库，可直接改图）

@@ -11,6 +11,7 @@ ports = {
 1: 1, 2: 1, 4: 1, 8: 1
 }
 display_name = "聚能核弹"
+fire_sfx = &"fire_nuke"
 category = "超级武器"
 size = Vector2i(2, 2)
 max_install = 1

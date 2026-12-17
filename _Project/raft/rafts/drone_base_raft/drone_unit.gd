@@ -112,6 +112,7 @@ func _attack() -> void:
 	host.add_child(bullet)
 	bullet.global_position = global_position
 	_fire_left = FIRE_INTERVAL
+	AudioManager.play_sfx(&"drone_fire", -22.0)
 
 
 func _draw() -> void:

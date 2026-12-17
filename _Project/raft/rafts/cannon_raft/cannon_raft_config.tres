@@ -11,6 +11,7 @@ ports = {
 4: 1
 }
 display_name = "重炮"
+fire_sfx = &"fire_cannon"
 category = "武器"
 description = "吸收弹药充能，攒满 5 点打出重炮；命中后爆炸，溅射周围敌人"
 can_fire = true

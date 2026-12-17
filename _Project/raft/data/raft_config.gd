@@ -75,6 +75,14 @@ extends Resource
 ## 炮塔美术更长/更短时改这里：电磁炮的加速线圈伸到 ~12.8px，设 0.8；导弹发射巢嘴到 ~14.4px，设 0.9。
 ## 见 `Raft._turret_muzzle_world()`（`TURRET_MUZZLE_OFFSET_RATIO` 是兜底默认值）
 @export var turret_muzzle_ratio: float = 0.5
+## 开火音效 key（`AudioManager.play_sfx` 用的文件名，去扩展名）。
+## 留空时 `Raft._fire_sfx_key()` 回落到 `fire_basic`。
+## 每种武器可在自己的 tres 里指定：普通 fire_basic、电磁炮 fire_railgun、
+## 重炮 fire_cannon、霰弹 fire_shotgun、弹射 fire_ricochet、导弹 fire_missile、
+## 激光炮 fire_laser、速射炮 fire_rapid、近防炮 fire_close_in、
+## 五芒激光阵 fire_pentagon、灭星炮 fire_killshot、火雨覆盖炮 fire_barrage、
+## 聚能核弹 fire_nuke、无人机基站 fire_drone
+@export var fire_sfx: StringName = &""
 
 ## 经过这块木筏时把弹药伤害**乘**上这个倍率，1.0 表示不变
 ## 用倍率而不是加算：加算在基础值低时会显得极强（+0.4 等于翻四成），

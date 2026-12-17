@@ -35,6 +35,7 @@ func _grant_shield(p_amount: float) -> void:
 	if player == null or player.stats == null:
 		return
 	player.stats.shield += p_amount
+	AudioManager.play_sfx(&"shield_charge", -22.0)
 	
 	
 ## 找玩家船，找不到就返回空

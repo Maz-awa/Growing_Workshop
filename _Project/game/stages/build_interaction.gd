@@ -241,7 +241,7 @@ func _place_at(p_cell: Vector2i) -> void:
 		scene.take_candidate(held_index)
 		
 	scene.refit_camera()
-	AudioManager.play_sfx(&"wow", -12.0)
+	AudioManager.play_sfx(&"install", -10.0)
 	
 	
 ## 放回背包：
@@ -259,7 +259,7 @@ func _return_to_bag() -> void:
 		return
 		
 	scene.add_candidate(held_config, held_rot)
-	AudioManager.play_sfx(&"oh_yeah", -12.0)
+	AudioManager.play_sfx(&"remove", -12.0)
 	
 	
 func _release_hold() -> void:
@@ -521,7 +521,7 @@ func clear_orphans() -> void:
 	scene.refit_camera()
 	# 拆完要立刻重算：刚被扔回去的模块可能让别的块也悬空了
 	refresh_orphan_marks()
-	AudioManager.play_sfx(&"oh_yeah", -12.0)
+	AudioManager.play_sfx(&"remove", -12.0)
 	print("[组装] 一键拆除 %d 块悬空模块" % orphans.size())
 	
 	
@@ -563,7 +563,7 @@ func _remove_at(p_cell: Vector2i) -> void:
 	# 拆完立刻重算：这块可能就是下游唯一的物理连接
 	refresh_orphan_marks()
 	scene.refit_camera()
-	AudioManager.play_sfx(&"oh_yeah", -12.0)
+	AudioManager.play_sfx(&"remove", -12.0)
 	
 	
 ## 拆下一块并退回背包。「被拆」与「拖回背包」走同一条路径，结果完全一致

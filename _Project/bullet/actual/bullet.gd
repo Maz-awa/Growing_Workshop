@@ -208,7 +208,7 @@ func _on_hit(p_entity: Entity) -> void:
 	if data.shockwave_radius > 0.0:
 		_spawn_shockwave()
 	
-	AudioManager.play_sfx(&"xmanbox2", -12.0)
+	AudioManager.play_sfx(_hit_sfx_key(), _hit_sfx_volume_db())
 	
 	# 只有打中船才重置索敌。撞墙不重置：墙只是弹射的跳板，
 	# 不构成「又打了一轮」，让它在墙上跳一次就忘掉打过的目标，
@@ -247,8 +247,38 @@ func _try_energy_wall(p_entity: Entity) -> bool:
 			continue
 		if node.call(&"blocks", global_position, travel_dir):
 			node.call(&"absorb", data.energy + data.armor_break)
+			AudioManager.play_sfx(&"shield_block", -8.0)
 			return true
 	return false
+
+
+## 命中/爆炸音效：按弹种数据挑选；重弹/核弹用更低沉更响的爆炸音
+func _hit_sfx_key() -> StringName:
+	if data == null:
+		return &"hit"
+	if data.shockwave_radius > 0.0:
+		return &"explode_nuke"
+	if data.energy >= 10.0 or data.armor_break >= 10.0:
+		return &"explode_big"
+	if data.splash_radius >= 40.0:
+		return &"explode_cannon"
+	if data.splash_radius > 0.0:
+		return &"explode_small"
+	return &"hit"
+
+
+## 命中音效的音量：越重的爆炸越响
+func _hit_sfx_volume_db() -> float:
+	match _hit_sfx_key():
+		&"explode_nuke":
+			return -4.0
+		&"explode_big":
+			return -7.0
+		&"explode_cannon":
+			return -8.0
+		&"explode_small":
+			return -10.0
+	return -14.0
 	
 	
 ## 第一步：造伤。命中即发生，与弹射无关

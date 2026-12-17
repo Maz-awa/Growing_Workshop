@@ -10,6 +10,7 @@ ports = {
 4: 1
 }
 display_name = "弹射"
+fire_sfx = &"fire_ricochet"
 category = "武器"
 description = "弹射炮：自行开火（1 发/秒），炮弹命中后反弹 1 次，可再打中敌人（含同一目标），炮塔转向最快"
 can_fire = true

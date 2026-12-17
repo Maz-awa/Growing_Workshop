@@ -11,6 +11,7 @@ ports = {
 2: 1, 4: 1, 8: 1
 }
 display_name = "导弹"
+fire_sfx = &"fire_missile"
 category = "武器"
 description = "导弹发射巢：蓄力装满 4 枚追踪导弹后逐发发射，伤害与破甲中等，带小范围溅射"
 can_fire = true

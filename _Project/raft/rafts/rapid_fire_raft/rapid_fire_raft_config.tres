@@ -11,6 +11,7 @@ ports = {
 1: 1, 2: 1, 4: 1, 8: 1
 }
 display_name = "速射炮"
+fire_sfx = &"fire_rapid"
 category = "武器"
 description = "速射炮：伤害与破甲固定且偏低；射速随储存能量提升（24 储能满速 0.05 秒一发），发射会消耗储能（0 能量也能很慢地开火），每发带随机散布"
 fire_interval = 0.05

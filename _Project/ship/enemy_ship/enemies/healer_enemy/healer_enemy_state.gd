@@ -52,6 +52,7 @@ func _heal_allies() -> void:
 			stats.shield = minf(stats.shield + HEAL_SHIELD, stats.max_shield)
 		if stats.hp > before_hp or stats.shield > before_shield:
 			_spawn_heal_text(other, stats.hp - before_hp, stats.shield - before_shield)
+			AudioManager.play_sfx(&"healer_heal", -16.0)
 
 
 ## 敌方回血的绿色飘字

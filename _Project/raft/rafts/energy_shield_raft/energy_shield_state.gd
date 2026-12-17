@@ -25,6 +25,7 @@ func output(data: BulletData, _in_dir: int) -> void:
 		
 	# setter 会按 max_shield 截断，超出的部分自然浪费掉
 	player.stats.shield += energy
+	AudioManager.play_sfx(&"shield_charge", -22.0)
 	
 	
 ## 找玩家船，找不到就返回空

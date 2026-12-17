@@ -133,6 +133,7 @@ func absorb(p_damage: float) -> void:
 	if _hp <= 0.0:
 		_broken = true
 		_recover_left = RECOVER_TIME
+		AudioManager.play_sfx(&"enemy_shield_break", -10.0)
 	queue_redraw()
 
 
@@ -142,6 +143,7 @@ func restore() -> void:
 	_hp = _max_hp
 	_recover_left = 0.0
 	_flash = 0.0
+	AudioManager.play_sfx(&"shield_restore", -16.0)
 	queue_redraw()
 
 

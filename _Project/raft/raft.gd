@@ -775,7 +775,7 @@ func _launch_cooled(data: BulletData, p_angle: float, p_slot: Variant, p_positio
 	if bullet_manager == null:
 		return false
 
-	AudioManager.play_sfx(&"xjimix2", -26.0)
+	AudioManager.play_sfx(_fire_sfx_key(), -26.0)
 
 	bullet_manager.request_launch(
 		data.duplicate(true) as BulletData,
@@ -783,6 +783,13 @@ func _launch_cooled(data: BulletData, p_angle: float, p_slot: Variant, p_positio
 		p_position,
 	)
 	return true
+
+
+## 这块模块的开火音效 key：配置指定了就用配置，否则回落普通弹音效
+func _fire_sfx_key() -> StringName:
+	if config != null and not config.fire_sfx.is_empty():
+		return config.fire_sfx
+	return &"fire_basic"
 
 
 ## 发射前的三道门 + BulletManager 检查，通过后**占用一次冷却**并返回 BulletManager；
@@ -906,7 +913,7 @@ func fire_laser(p_damage: float) -> bool:
 	var faction: int = int(ship.faction) if ship != null else int(BulletData.Factions.PLAYER)
 	host.add_child(beam)
 	beam.call(&"setup", _turret_muzzle_world(), turret_angle, LASER_BEAM_LENGTH, p_damage, faction)
-	AudioManager.play_sfx(&"xjimix2", -24.0)
+	AudioManager.play_sfx(_fire_sfx_key(), -24.0)
 	return true
 
 
@@ -951,7 +958,7 @@ func fire_rotating_laser(
 		faction,
 		global_rotation - PI * 0.5,
 	)
-	AudioManager.play_sfx(&"xjimix2", -20.0)
+	AudioManager.play_sfx(_fire_sfx_key(), -20.0)
 	return true
 
 
@@ -1076,7 +1083,7 @@ func fire_turret_volley(p_datas: Array[BulletData], p_spread_deg: float = 0.0, p
 	if bullet_manager == null:
 		return false
 
-	AudioManager.play_sfx(&"xjimix2", -26.0)
+	AudioManager.play_sfx(_fire_sfx_key(), -26.0)
 
 	var count := p_datas.size()
 	var step_index := maxf(float(count - 1), 1.0)
@@ -1128,7 +1135,7 @@ func fire_intercept(p_data: BulletData) -> bool:
 	bullet.add_to_group(&"world_bullet")
 	host.add_child(bullet)
 	bullet.global_position = muzzle
-	AudioManager.play_sfx(&"xjimix2", -26.0)
+	AudioManager.play_sfx(_fire_sfx_key(), -26.0)
 	return true
 
 
