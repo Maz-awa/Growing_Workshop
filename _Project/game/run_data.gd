@@ -24,8 +24,13 @@ extends Resource
 ##      教程删掉「拉电线」一句，v12 存档的 tutorial_step ≥ 8 回退一位
 ## v14：波次进度（wave_index）与三选一增益（buffs）落盘。
 ##      战斗途中不能再进组装，波次进度必须存下来，从组装回来才会接着打下一波
+## v15：商店改为 6 格随机货架：加入 shop_offers（固定 6 槽，空串 = 已售出）与
+##      shop_refresh_count（手动刷新次数，决定下次刷新费用）；起始金币改为 1000
+## v16：商店货架从 6 格扩到 10 格（旧档里 6 格货架会在下次打开商店时重抽并补满）
+## v17：开始新游戏时选择职业与携带传家宝；记录本局累计花费金币（商人加成）
+## v18：随机奖励装置引入商店免费刷新次数 shop_free_refreshes；货架槽位数可随传家宝 +2
 ## 旧版存档没有背包概念，升级后按新档重开，起始候选由 Sandbox 发
-const CURRENT_VERSION: int = 14
+const CURRENT_VERSION: int = 18
 
 @export var version: int = CURRENT_VERSION
 ## 玩家放在船上的木筏，不含核心木筏（核心永远由 PlayerShip 的初始布局生成）
@@ -86,9 +91,32 @@ const CURRENT_VERSION: int = 14
 ## 达到 `wave_configs.size()` 表示普通波全清完，下一场是 BOSS 战
 @export var wave_index: int = 0
 
+## 商店本轮随机货架：固定 SHOP_OFFER_COUNT 个槽位，存 RaftConfig.resource_path。
+## 空串 = 该槽已售出，等下次刷新补货。**长度固定为 10**：旧档缺字段是 []，
+## 而全卖光的档是 10 个空串，两者靠长度区分，不会把卖空误判成未初始化重新白送一轮
+@export var shop_offers: Array[String] = []
+## 玩家手动刷新商店的次数（X）。下次手动刷新费用 = X * 2 + 15；
+## 波次结束的自动刷新免费，不增加这里
+@export var shop_refresh_count: int = 0
+## 随机奖励装置在每波次开始时赠送的免费刷新次数；使用免费刷新不扣金币、不增加 shop_refresh_count
+@export var shop_free_refreshes: int = 0
+## 随机奖励装置已经为哪一个波次发过免费刷新，防止同一波次反复进场景重复领取
+@export var free_refresh_granted_wave: int = 0
+
 ## 三选一增益（见 RunBuffs）。**static 跟金币同理**：子弹管理器、木筏、玩家船
 ## 都没有 RunData 实例引用，只有 static 才够得着
 static var buffs: Array[StringName] = []
+
+## 本局选择的职业（ProfessionCatalog 的 id）与携带的传家宝 id。
+## 两者都在“开始新游戏”的职业选择界面确定，整局不变；用 static 与金币同口径，
+## 木筏/子弹/敌人等没有 RunData 实例引用的系统才能通过 RunModifiers 读到。
+static var profession: String = ""
+static var carried_heirlooms: Array[String] = []
+## 本局累计花费的金币（商店购买/刷新等所有 spend_gold）。商人职业用它计算攻速/伤害加成
+static var spent_gold: float = 0.0
+## 当前波次号（1-based，Boss 波 = 普通波数 + 1）。只在本局内有效，不写存档；
+## 贪婪之锤/商人标记/通关金币等奖励结算读它
+static var current_wave_number: int = 1
 
 
 ## 当前难度倍率。**关卡制已删除 → 恒为 1.0**
@@ -97,13 +125,16 @@ static var buffs: Array[StringName] = []
 ## `refresh_level_scale()`，两处调用点不用动
 static var level_scale: float = 1.0
 
-## 新档起始金币。**不能给 0**：0 金币开局等于「一块模块都买不起」，
-## 玩家第一眼看到的就是什么都做不了，而界面不会报任何错
-##
-## **测试期临时值 5000**：足够把商店 16 种模块全买一遍，用来验布局与推进手感，
-## 不必先攒钱。正式数值待商店价格与产出速率配平后回填
-## （配平起点可参考：两小块推进器 40 + 转化 8 = 48 就能动起来）
-const STARTER_GOLD: float = 5000.0
+## 商店随机货架的槽位数与手动刷新价格公式：
+## 第 X+1 次手动刷新价格 = X * 2 + 15（X = 已手动刷新次数），即 15 / 17 / 19...
+const SHOP_OFFER_COUNT: int = 10
+const SHOP_REFRESH_BASE_COST: int = 15
+const SHOP_REFRESH_COST_STEP: int = 2
+
+## 新档起始金币。**不能给 0**：0 金币开局等于「一块模块都买不起」、
+## 玩家第一眼看到的就是什么都做不了，而界面不会报任何错。
+## 1000 够买几件基础模块，但不足以把整条船铺满，需要取舍和刷新
+const STARTER_GOLD: float = 1000.0
 
 ## 本局已获得的金币，唯一货币。原料弹药只是中间产物，不落盘
 ##
@@ -131,6 +162,66 @@ static func spend_gold(p_amount: float) -> bool:
 	if gold < p_amount:
 		return false
 	gold -= p_amount
+	spent_gold += p_amount
+	return true
+
+
+## 下一次手动刷新要花的金币。X = 已手动刷新次数：首次 X=0 → 15，之后每刷一次 +2
+func shop_refresh_cost() -> int:
+	return SHOP_REFRESH_BASE_COST + shop_refresh_count * SHOP_REFRESH_COST_STEP
+
+
+## 随机刷新货架：从所有 price > 0 的模块里不重复抽当前货架槽位数个
+## （基础 10 格，随机奖励装置 +2）。p_required 里的路径优先放进货架
+## （教程要保证小推进器/普通必出），再从其余池子随机补齐；
+## 池子不足时用空串补满槽位，保证数组长度恒定
+func roll_shop_offers(p_configs: Array[RaftConfig], p_required: Array[String] = []) -> void:
+	var offer_count := RunModifiers.shop_offer_count()
+	var pool: Array[RaftConfig] = []
+	for config in p_configs:
+		if config != null and config.price > 0.0 \
+				and RunModifiers.can_install_category(config.category):
+			pool.append(config)
+	var picked: Array[RaftConfig] = []
+	for required_path in p_required:
+		for config in pool:
+			if config.resource_path == required_path and not picked.has(config):
+				picked.append(config)
+				break
+	var rest: Array[RaftConfig] = []
+	for config in pool:
+		if not picked.has(config):
+			rest.append(config)
+	rest.shuffle()
+	for config in rest:
+		if picked.size() >= offer_count:
+			break
+		picked.append(config)
+	shop_offers.clear()
+	for i in mini(picked.size(), offer_count):
+		shop_offers.append(picked[i].resource_path)
+	while shop_offers.size() < offer_count:
+		shop_offers.append("")
+
+
+## 打开商店时补一次初始货架：新档/旧档没有足够槽位，或槽里路径在当前目录里不存在时重抽。
+## **全部空串（售罄）不算未初始化**：不能因为重开面板就白送一轮
+func ensure_shop_offers(p_configs: Array[RaftConfig], p_required: Array[String] = []) -> bool:
+	var offer_count := RunModifiers.shop_offer_count()
+	var valid_paths := {}
+	for config in p_configs:
+		if config != null and config.price > 0.0 \
+				and RunModifiers.can_install_category(config.category):
+			valid_paths[config.resource_path] = true
+	if shop_offers.size() == offer_count:
+		var all_valid := true
+		for path in shop_offers:
+			if not path.is_empty() and not valid_paths.has(path):
+				all_valid = false
+				break
+		if all_valid:
+			return false
+	roll_shop_offers(p_configs, p_required)
 	return true
 
 
@@ -191,6 +282,16 @@ func to_dict() -> Dictionary:
 		# 波次进度与增益（v14）
 		"wave_index": wave_index,
 		"buffs": _buffs_to_array(),
+		# 商店货架与手动刷新次数（v15）
+		"shop_offers": shop_offers,
+		"shop_refresh_count": shop_refresh_count,
+		"shop_free_refreshes": shop_free_refreshes,
+		"free_refresh_granted_wave": free_refresh_granted_wave,
+		# 职业、携带传家宝与累计花费（v17）
+		"profession": RunData.profession,
+		# 必须给副本：save 字典会在写入前一直持有这个数组，外部 clear 不能把它一起改掉
+		"carried_heirlooms": RunData.carried_heirlooms.duplicate(),
+		"spent_gold": RunData.spent_gold,
 	}
 
 
@@ -330,6 +431,44 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 			var buff_id := StringName(String(entry))
 			if buff_id != &"":
 				RunData.buffs.append(buff_id)
+
+	# 商店货架与手动刷新次数（v15）。缺字段 = 尚未生成货架，第一次打开商店时再随机抽；
+	# 这里原样保留空串槽位（已售出），「全部售罄」与「未初始化」靠数组长度区分
+	var raw_offers: Variant = p_dict.get("shop_offers", [])
+	if raw_offers is Array:
+		for entry in raw_offers as Array:
+			data.shop_offers.append(String(entry))
+	var raw_refresh_count: Variant = p_dict.get("shop_refresh_count", 0)
+	if raw_refresh_count is float or raw_refresh_count is int:
+		data.shop_refresh_count = maxi(int(raw_refresh_count), 0)
+	else:
+		data.shop_refresh_count = 0
+	var raw_free_refreshes: Variant = p_dict.get("shop_free_refreshes", 0)
+	if raw_free_refreshes is float or raw_free_refreshes is int:
+		data.shop_free_refreshes = maxi(int(raw_free_refreshes), 0)
+	else:
+		data.shop_free_refreshes = 0
+	var raw_granted_wave: Variant = p_dict.get("free_refresh_granted_wave", 0)
+	if raw_granted_wave is float or raw_granted_wave is int:
+		data.free_refresh_granted_wave = maxi(int(raw_granted_wave), 0)
+	else:
+		data.free_refresh_granted_wave = 0
+
+	# 职业、携带传家宝与累计花费（v17）。旧档缺字段 = 没有职业、没有传家宝、没花过钱
+	RunData.profession = String(p_dict.get("profession", ""))
+	RunData.carried_heirlooms.clear()
+	var raw_heirlooms: Variant = p_dict.get("carried_heirlooms", [])
+	if raw_heirlooms is Array:
+		for entry in raw_heirlooms as Array:
+			var heirloom_id := String(entry)
+			if not heirloom_id.is_empty() and not RunData.carried_heirlooms.has(heirloom_id):
+				RunData.carried_heirlooms.append(heirloom_id)
+	var raw_spent: Variant = p_dict.get("spent_gold", 0.0)
+	if raw_spent is float or raw_spent is int:
+		RunData.spent_gold = maxf(float(raw_spent), 0.0)
+	else:
+		RunData.spent_gold = 0.0
+	RunData.current_wave_number = 1
 
 	return data
 

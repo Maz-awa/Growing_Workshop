@@ -10,6 +10,11 @@ const RANGE: float = 170.0
 const FIRE_INTERVAL: float = 0.12
 ## 每次拦截消耗的储能
 const FIRE_COST: float = 0.25
+## 散射：初始 ±50°，每次开火收束 5°，最低 ±10°。
+## 用户要求「初始50°，每次开火从50°减到10°」；步长单独放常量方便以后调手感
+const SPREAD_START_DEG: float = 50.0
+const SPREAD_MIN_DEG: float = 10.0
+const SPREAD_STEP_DEG: float = 5.0
 ## 拦截弹模板
 const INTERCEPT_DATA: BulletData = preload("res://_Project/raft/rafts/close_in_raft/close_in_bullet_data.tres")
 ## 场上子弹的分组
@@ -21,6 +26,9 @@ var _stored_energy: float = 0.0
 var _fire_left: float = 0.0
 ## 当前锁定的敌方子弹
 var _target: Bullet = null
+## 当前这一发的散射半角（度）。初始 50°，每开火一次 -5°，最低 10°；
+## 一轮锁定丢失（射程内没有可拦截的敌方子弹）后重新回到初始值
+var _spread_deg: float = SPREAD_START_DEG
 
 
 func _init() -> void:
@@ -31,6 +39,7 @@ func _on_enter() -> void:
 	_stored_energy = 0.0
 	_fire_left = 0.0
 	_target = null
+	_spread_deg = SPREAD_START_DEG
 	if raft != null and is_instance_valid(raft):
 		raft.set_turret_aim_override(false)
 
@@ -54,7 +63,9 @@ func _physics_update(delta: float) -> void:
 		var offset := _target.global_position - raft.global_position
 		raft.set_turret_aim_override(true, offset.angle())
 	else:
-		# 没有可拦截的目标：解除瞄准覆盖，炮塔回到正常机制（只瞄敌人，不开火）
+		# 没有可拦截的目标：解除瞄准覆盖，炮塔回到正常机制（只瞄敌人，不开火）。
+		# 这一轮拦截结束，下一轮从头开始收束散射
+		_spread_deg = SPREAD_START_DEG
 		raft.set_turret_aim_override(false)
 		return
 
@@ -65,9 +76,11 @@ func _physics_update(delta: float) -> void:
 	if not raft.is_turret_aimed():
 		return
 	var data := INTERCEPT_DATA.duplicate(true) as BulletData
-	if raft.fire_intercept(data):
-		_fire_left = FIRE_INTERVAL
+	# 这一发按当前散射角随机偏转；打出去之后再收束，保证第一发是初始 50°
+	if raft.fire_intercept(data, _spread_deg):
+		_fire_left = FIRE_INTERVAL * raft.module_cooldown_multiplier()
 		_stored_energy = maxf(_stored_energy - FIRE_COST, 0.0)
+		_spread_deg = maxf(_spread_deg - SPREAD_STEP_DEG, SPREAD_MIN_DEG)
 
 
 ## 射程内能量最高的敌方子弹（同能量取更近的）
@@ -105,6 +118,8 @@ func _find_target() -> Bullet:
 func get_status_lines() -> Array[String]:
 	var lines: Array[String] = []
 	lines.append("储能：%.2f　射程：%.0f　间隔：%.2f 秒　每发耗能 %.2f" % [_stored_energy, RANGE, FIRE_INTERVAL, FIRE_COST])
+	lines.append("当前散射：±%.0f°（初始 ±%.0f°，最低 ±%.0f°，每次开火 -%.0f°）"
+		% [_spread_deg, SPREAD_START_DEG, SPREAD_MIN_DEG, SPREAD_STEP_DEG])
 	if _target != null and is_instance_valid(_target) and _target.data != null:
 		lines.append("锁定子弹：能量 %.2f" % _target.data.energy)
 	else:
@@ -115,3 +130,15 @@ func get_status_lines() -> Array[String]:
 
 func get_stored_energy() -> float:
 	return _stored_energy
+
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	return _stored_energy
+
+
+## 外部加能量（生物发电电池）
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	_stored_energy = minf(_stored_energy + p_amount, 9999.0)

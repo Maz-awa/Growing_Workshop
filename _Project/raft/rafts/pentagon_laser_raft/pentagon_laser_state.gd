@@ -52,10 +52,10 @@ func _physics_update(delta: float) -> void:
 func _fire_one() -> bool:
 	if raft == null or not is_instance_valid(raft):
 		return false
-	var dps := SHOT_DPS * RunBuffs.damage_multiplier()
+	var dps := SHOT_DPS * RunBuffs.damage_multiplier() * raft.module_damage_multiplier()
 	if not raft.fire_rotating_laser(dps, LASER_DURATION, LASER_BEAM_COUNT, LASER_ROTATION_SPEED):
 		return false
-	_cooldown_left = LASER_DURATION + AFTER_COOLDOWN
+	_cooldown_left = LASER_DURATION + AFTER_COOLDOWN * raft.module_cooldown_multiplier()
 	return true
 
 
@@ -73,3 +73,18 @@ func get_status_lines() -> Array[String]:
 	lines.append("储能：%.2f / %.0f　冷却：%.1f 秒" % [_charge, CHARGE_PER_SHOT, _cooldown_left])
 	lines.append("激光：%d 道 × %.1f 秒，持续伤害 %.1f/秒，转速 %.2f rad/s" % [LASER_BEAM_COUNT, LASER_DURATION, SHOT_DPS, LASER_ROTATION_SPEED])
 	return lines
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	# 当前余量 + 已攒好待发的发数都算模块拥有的储能
+	return _charge + float(_pending_shots) * CHARGE_PER_SHOT
+
+
+## 外部加能量（生物发电电池）：按本模块的充能门槛折算成待发数
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	_charge += p_amount
+	while _charge >= CHARGE_PER_SHOT:
+		_charge -= CHARGE_PER_SHOT
+		_pending_shots += 1

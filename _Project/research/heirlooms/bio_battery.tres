@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeirloomConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://_Project/research/heirloom_config.gd" id="1"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/heirlooms/bio_battery.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bio_battery"
+display_name = "生物发电电池"
+tier = 3
+texture = ExtResource("2")
+description = "传家宝：生物发电电池（3 阶）。每击败一个敌人，所有拥有储能池的模块储能 +1。"
+sort_order = 13

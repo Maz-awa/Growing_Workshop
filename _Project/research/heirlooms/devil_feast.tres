@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeirloomConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://_Project/research/heirloom_config.gd" id="1"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/heirlooms/devil_feast.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "devil_feast"
+display_name = "魔鬼所享"
+tier = 2
+texture = ExtResource("2")
+description = "传家宝：魔鬼所享（2 阶）。所有模块冷却 -25%（不改变每隔固定时间自动产出的周期）。"
+sort_order = 10

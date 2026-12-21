@@ -67,7 +67,7 @@ func _fire_one() -> bool:
 	stats.shield = stats.max_shield
 	_spawn_feedback(ship, stats.hp - before_hp, stats.shield - before_shield)
 	AudioManager.play_sfx(&"heal", -10.0, true)
-	_cooldown_left = AFTER_COOLDOWN
+	_cooldown_left = AFTER_COOLDOWN * raft.module_cooldown_multiplier()
 	return true
 
 
@@ -124,3 +124,18 @@ func get_status_lines() -> Array[String]:
 	lines.append("储能：%.2f / %.0f　冷却：%.1f 秒" % [_charge, CHARGE_PER_SHOT, _cooldown_left])
 	lines.append("触发：恢复生命 %.0f 并补满护盾" % HEAL_AMOUNT)
 	return lines
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	# 当前余量 + 已攒好待发的发数都算模块拥有的储能
+	return _charge + float(_pending_shots) * CHARGE_PER_SHOT
+
+
+## 外部加能量（生物发电电池）：按本模块的充能门槛折算成待发数
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	_charge += p_amount
+	while _charge >= CHARGE_PER_SHOT:
+		_charge -= CHARGE_PER_SHOT
+		_pending_shots += 1

@@ -348,13 +348,16 @@ func _can_attach(p_cell: Vector2i, p_config: RaftConfig, p_rot: int) -> bool:
 	if p_config == null:
 		return false
 		
+	# 职业整类禁令：懒惰不能装推进，极端者不能装护盾
+	if not RunModifiers.can_install_category(p_config.category):
+		return false
 	# ② 安装数量限制：同种模块整条船最多 max_install 块（超级武器限 1）
 	if p_config.max_install > 0 \
 			and _manager().count_installed(p_config) >= p_config.max_install:
 		return false
-	# ③ 超级武器整船最多 3 个（不同种类各 1 个，防叠 4 个回血）
+	# ③ 超级武器整船上限：基础 3 个，超武爱好者 +2
 	if p_config.category == RaftManager.SUPER_WEAPON_CATEGORY \
-			and _manager().count_installed_category(p_config.category) >= RaftManager.MAX_SUPER_WEAPONS:
+			and _manager().count_installed_category(p_config.category) >= RunModifiers.superweapon_limit():
 		return false
 		
 	# ① 整片占位都要在游玩区内、且全空。只判锚点格会让多格模块的半边悬在区外，

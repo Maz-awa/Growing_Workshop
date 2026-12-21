@@ -270,13 +270,44 @@ func _handle_enemy_killed(p_death_cause: Variant, p_enemy: EnemyShip) -> void:
 	var config := p_enemy.config
 	if config == null:
 		return
-	# 掉金币
+	# 击杀金币：
+	# ① 先算敌人自己的概率掉落
+	# ② 贪婪之锤：额外加上（波次数 × 10），它在概率与抉择之前结算
+	# ③ 概率与抉择：对“本次击杀获得的金币总额”做 50% 翻倍 / 50% 归零
+	var gold_amount := 0
 	if config.gold_chance > 0.0 and config.gold_max > 0 and randf() < config.gold_chance:
 		var low := maxi(config.gold_min, 1)
 		var high := maxi(config.gold_max, low)
-		var amount := randi_range(low, high)
-		RunData.add_gold(float(amount))
-		_spawn_gold_text(p_enemy.position, amount)
+		gold_amount = randi_range(low, high)
+	gold_amount += RunModifiers.greed_hammer_gold(RunData.current_wave_number)
+	if gold_amount > 0 and RunModifiers.has_heirloom(RunModifiers.HEIRLOOM_COIN_FLIP):
+		if randf() < 0.5:
+			gold_amount *= 2
+		else:
+			gold_amount = 0
+	if gold_amount > 0:
+		RunData.add_gold(float(gold_amount))
+		_spawn_gold_text(p_enemy.position, gold_amount)
+
+	# 生物发电电池：每击杀一个敌人，所有拥有储能池的玩家模块储能 +1
+	if RunModifiers.has_heirloom(RunModifiers.HEIRLOOM_BIO_BATTERY):
+		var battery_tree := get_tree()
+		if battery_tree != null:
+			var battery_player := battery_tree.get_first_node_in_group(&"entity_player") as PlayerShip
+			if battery_player != null and battery_player.raft_manager != null:
+				for raft in battery_player.raft_manager.get_rafts():
+					if raft != null and is_instance_valid(raft):
+						raft.add_module_energy(1.0)
+
+	# 石板：击杀敌人后恢复 5% 最大生命
+	var heal_fraction := RunModifiers.kill_heal_fraction()
+	if heal_fraction > 0.0:
+		var tree := get_tree()
+		if tree != null:
+			var player := tree.get_first_node_in_group(&"entity_player") as PlayerShip
+			if player != null and player.stats != null:
+				player.stats.heal_fraction(heal_fraction)
+
 	# 死亡分裂
 	if config.split_key != &"" and config.split_count > 0:
 		var child_config := wave_enemy_configs.get(config.split_key) as EnemyConfig

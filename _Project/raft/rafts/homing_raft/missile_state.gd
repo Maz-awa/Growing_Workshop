@@ -52,13 +52,13 @@ func _physics_update(delta: float) -> void:
 			_load_from_charge()
 		if _loaded >= MAGAZINE_SIZE:
 			_loading = false
-			_shot_wait = SHOT_INTERVAL
+			_shot_wait = _shot_interval()
 
 	# 逐发开火：打不出去（没目标 / 炮塔没对准 / 冷却没到）就留在架上等下一帧
 	if not _loading and _loaded > 0 and _shot_wait <= 0.0:
 		if _fire_one():
 			_loaded -= 1
-			_shot_wait = SHOT_INTERVAL
+			_shot_wait = _shot_interval()
 			if _loaded <= 0:
 				_loading = true
 
@@ -99,3 +99,21 @@ func get_status_lines() -> Array[String]:
 	lines.append("导弹：%d/%d 枚　储能：%.2f　间隔：%.2f 秒" % [_loaded, MAGAZINE_SIZE, _charge, SHOT_INTERVAL])
 	lines.append("单发：能量 %.1f　破甲 %.1f　溅射 %.0f　弹速 %.0f" % [MISSILE_DATA.energy * 1.5, MISSILE_DATA.armor_break * 1.5, MISSILE_DATA.splash_radius, MISSILE_DATA.move_speed])
 	return lines
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	# 余量 + 已装填在发射架上的导弹都算模块拥有的储能
+	return _charge + float(_loaded) * CHARGE_PER_SHOT
+
+
+## 外部加能量（生物发电电池）：导弹模块在下一拍装填时再换算成导弹
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount > 0.0:
+		_charge += p_amount
+
+
+## 导弹逐发间隔（吃魔鬼所享/第一类永动机的冷却缩减）
+func _shot_interval() -> float:
+	if raft != null and is_instance_valid(raft):
+		return SHOT_INTERVAL * raft.module_cooldown_multiplier()
+	return SHOT_INTERVAL

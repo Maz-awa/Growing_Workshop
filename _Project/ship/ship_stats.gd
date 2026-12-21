@@ -111,6 +111,24 @@ func take_true_damage(p_energy: float) -> float:
 	return dealt
 
 
+## 按最大生命比例治疗（采血包/石板等传家宝用）。返回实际恢复量
+func heal_fraction(p_fraction: float) -> float:
+	if not is_alive() or p_fraction <= 0.0:
+		return 0.0
+	var before := hp
+	hp = minf(max_hp, hp + max_hp * p_fraction)
+	return hp - before
+
+
+## 按最大护盾比例恢复护盾（充能力场用）。返回实际恢复量
+func restore_shield_fraction(p_fraction: float) -> float:
+	if not is_alive() or p_fraction <= 0.0 or max_shield <= 0.0:
+		return 0.0
+	var before := shield
+	shield = minf(max_shield, shield + max_shield * p_fraction)
+	return shield - before
+
+
 # 可能会有外部强制清除的情况出现
 # 因为我希望“清除”也走特殊攻击的路子传给stats，就把die提出来写成公共函数了
 func die(death_cause: DeathCause = DeathCause.UNKNOWN) -> void:

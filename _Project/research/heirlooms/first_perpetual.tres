@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeirloomConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://_Project/research/heirloom_config.gd" id="1"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/heirlooms/first_perpetual.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "first_perpetual"
+display_name = "第一类永动机"
+tier = 5
+texture = ExtResource("2")
+description = "传家宝：第一类永动机（5 阶）。模块当前储能达到 50 时，造成伤害 +5%；达到 100 时，冷却 -10%；达到 200 时，造成伤害 +50%、冷却 -20%。"
+sort_order = 9

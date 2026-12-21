@@ -31,6 +31,10 @@ const TURRET_MUZZLE_OFFSET_RATIO: float = 0.5
 ## 炮塔朝哪、子弹就往哪飞：还在转的时候不开火，等下一颗弹药 / 下一帧再试，
 ## 否则会出现「炮管还朝左、子弹已经朝右飞」的错位
 const TURRET_AIM_TOLERANCE: float = 0.0524
+## 通用炮塔基础散射（度，± 范围）：除速射炮（自带 ±10° 散布）与近防炮
+## （自带 50°→10° 收束散射）外，所有炮塔武器开火都叠加这 ±5° 随机偏角。
+## 火雨覆盖炮的落点本身已是半径 120px 随机，不走这条基础散射
+const TURRET_SPREAD_DEG: float = 5.0
 ## 激光炮：光束脚本与最大长度（世界像素）。激光不是 Bullet，不经过 BulletManager，
 ## 也不吃弹药链的伤害倍数，伤害在发射瞬间由激光模块按「每 1 能量折算多少伤害」算好后传进来
 const LASER_BEAM_SCRIPT_PATH: String = "res://_Project/bullet/actual/laser_beam.gd"
@@ -402,14 +406,63 @@ func _refresh_interval_frames() -> void:
 		_passive_interval_frames
 	)
 	_tick_left = _interval_frames
-	_fire_interval_frames = maxi(
-		# 三选一增益「快速装填」：发射间隔缩短。
-		# 射出船体的冷却下限是 1 帧（不再受被动通道 0.1s 地板约束）：
-		# 速射炮满储能要打到 0.05s 一发，若沿用 0.1s 地板，它的射速上限永远被卡在 10 发/秒
-		int(round(config.fire_interval * RunBuffs.fire_rate_multiplier() * Engine.physics_ticks_per_second)),
-		1
-	)
+	_fire_interval_frames = _compute_fire_interval_frames()
 	_fire_left.clear()
+
+
+## 按当前增益 + 职业 + 传家宝实时算一次发射间隔帧数。
+## 冷却在每次真正开火时才写，所以商人花费金币、超武数量变化后不需要重建木筏也会生效。
+func _compute_fire_interval_frames() -> int:
+	if config == null:
+		return 1
+	var interval := config.fire_interval * RunBuffs.fire_rate_multiplier()
+	if RunModifiers.is_weapon_module(config):
+		interval *= RunModifiers.weapon_attack_interval_factor()
+	# 魔鬼所享与第一类永动机的冷却缩减；只改冷却计时，不改每过 X 秒的 run_interval 周期
+	interval *= module_cooldown_multiplier()
+	# 冷却下限 1 帧：速射炮满储能 0.05s 一发不能被地板卡到 0.1s
+	return maxi(int(round(interval * Engine.physics_ticks_per_second)), 1)
+
+
+## 模块当前储能（供第一类永动机读取）；没有储能池的模块返回 0
+func get_module_energy() -> float:
+	var state := _current_state()
+	if state == null:
+		return 0.0
+	return state.get_heirloom_energy()
+
+
+## 第一类永动机的伤害倍率：按模块当前储能分档
+func module_damage_multiplier() -> float:
+	if not RunModifiers.has_heirloom(RunModifiers.HEIRLOOM_FIRST_PERPETUAL):
+		return 1.0
+	var energy := get_module_energy()
+	if energy >= 200.0:
+		return 1.5
+	if energy >= 50.0:
+		return 1.05
+	return 1.0
+
+
+## 模块冷却倍率：魔鬼所享 -25%，第一类永动机按当前储能再 -10% / -20%
+func module_cooldown_multiplier() -> float:
+	var reduction := RunModifiers.devil_feast_cooldown_reduction()
+	if RunModifiers.has_heirloom(RunModifiers.HEIRLOOM_FIRST_PERPETUAL):
+		var energy := get_module_energy()
+		if energy >= 200.0:
+			reduction += 0.20
+		elif energy >= 100.0:
+			reduction += 0.10
+	return maxf(0.05, 1.0 - reduction)
+
+
+## 生物发电电池等外部给模块加储能；没有储能池的模块忽略
+func add_module_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	var state := _current_state()
+	if state != null:
+		state.add_heirloom_energy(p_amount)
 	
 	
 ## 模块被打中就等于玩家被打中（7.3.1）
@@ -781,6 +834,9 @@ func _launch_cooled(data: BulletData, p_angle: float, p_slot: Variant, p_positio
 		data.duplicate(true) as BulletData,
 		p_angle,
 		p_position,
+		_weapon_damage_multiplier(),
+		_weapon_scatter_multiplier(),
+		_extra_projectiles(),
 	)
 	return true
 
@@ -817,8 +873,8 @@ func _begin_launch(p_slot: Variant) -> BulletManager:
 		return null
 
 	# 真的打出去了才进入冷却。找不到 BulletManager 不算一次发射，
-	# 否则配置一错就会静默地少打，还查不出原因
-	_fire_left[p_slot] = _fire_interval_frames
+	# 否则配置一错就会静默地少打，还查不出原因。冷却按当前修正实时计算
+	_fire_left[p_slot] = _compute_fire_interval_frames()
 	return bullet_manager
 
 
@@ -888,7 +944,40 @@ func can_fire_laser() -> bool:
 	return is_turret_aimed()
 
 
-## 激光炮开火：立即沿炮塔朝向生成一束激光（穿过光束的敌人受真实伤害）。
+## 给一次开火角度叠加通用炮塔散射（±p_spread_deg，默认 ±5°）。
+## 实际散射角会再乘职业/传家宝的武器散射倍率（亡命之徒按超级武器数量 -5%/个）。
+## 只有 category = 武器 的模块吃这个修正；近防炮是自己的 fire_intercept，不走这里。
+func _apply_turret_spread(p_angle: float, p_spread_deg: float = TURRET_SPREAD_DEG) -> float:
+	var effective := p_spread_deg * _weapon_scatter_multiplier()
+	if effective <= 0.0:
+		return p_angle
+	return p_angle + deg_to_rad(randf_range(-effective, effective))
+
+
+## 当前模块发射时的总伤害倍率：
+## 武器类吃职业/传家宝的武器伤害；所有模块再乘第一类永动机按自身储能的伤害倍率。
+func _weapon_damage_multiplier() -> float:
+	var weapon_multiplier := 1.0
+	if config != null and RunModifiers.is_weapon_module(config):
+		weapon_multiplier = RunModifiers.weapon_damage_multiplier()
+	return weapon_multiplier * module_damage_multiplier()
+
+
+## 当前模块（武器类）的散射倍率；非武器 = 1.0
+func _weapon_scatter_multiplier() -> float:
+	if config != null and RunModifiers.is_weapon_module(config):
+		return RunModifiers.weapon_scatter_multiplier()
+	return 1.0
+
+
+## 子弹袋给出的额外弹丸数（仅武器类模块）
+func _extra_projectiles() -> int:
+	if config != null and RunModifiers.is_weapon_module(config):
+		return RunModifiers.extra_weapon_projectiles()
+	return 0
+
+
+## 激光炮开火：立即沿炮塔朝向 ±5° 散射生成一束激光（穿过光束的敌人受真实伤害）。
 ## p_damage 由激光模块按能量折算好；返回是否成功生成。
 func fire_laser(p_damage: float) -> bool:
 	if p_damage <= 0.0:
@@ -912,7 +1001,15 @@ func fire_laser(p_damage: float) -> bool:
 	var ship := _find_ship()
 	var faction: int = int(ship.faction) if ship != null else int(BulletData.Factions.PLAYER)
 	host.add_child(beam)
-	beam.call(&"setup", _turret_muzzle_world(), turret_angle, LASER_BEAM_LENGTH, p_damage, faction)
+	# 职业/传家宝的武器伤害加成只作用于激光伤害；散射由 _apply_turret_spread 处理
+	beam.call(
+		&"setup",
+		_turret_muzzle_world(),
+		_apply_turret_spread(turret_angle),
+		LASER_BEAM_LENGTH,
+		p_damage * _weapon_damage_multiplier(),
+		faction
+	)
 	AudioManager.play_sfx(_fire_sfx_key(), -24.0)
 	return true
 
@@ -1050,10 +1147,13 @@ func fire_turret(data: BulletData) -> bool:
 		var enemy := _nearest_enemy()
 		if enemy == null:
 			return false
-		return launch_at(data, (enemy.global_position - global_position).angle())
+		return launch_at(
+			data,
+			_apply_turret_spread((enemy.global_position - global_position).angle())
+		)
 	if not is_turret_aimed():
 		return false
-	return _launch_cooled(data, turret_angle, Direction.NONE, _turret_muzzle_world())
+	return _launch_cooled(data, _apply_turret_spread(turret_angle), Direction.NONE, _turret_muzzle_world())
 
 
 ## 炮塔开火（带随机散布）：速射炮每发叠加一个 ±p_spread_deg 的随机偏角，
@@ -1063,8 +1163,13 @@ func fire_turret_spread(data: BulletData, p_spread_deg: float) -> bool:
 		return false
 	if not is_turret_aimed():
 		return false
-	var offset := deg_to_rad(randf_range(-p_spread_deg, p_spread_deg))
-	return _launch_cooled(data, turret_angle + offset, Direction.NONE, _turret_muzzle_world())
+	# 速射炮的散布也走武器散射倍率（亡命之徒的超级武器数量修正）
+	return _launch_cooled(
+		data,
+		_apply_turret_spread(turret_angle, p_spread_deg),
+		Direction.NONE,
+		_turret_muzzle_world()
+	)
 
 
 ## 炮塔**齐射**（导弹发射巢）：一次打出多发，共用一次瞄准判定与一份冷却。
@@ -1095,16 +1200,26 @@ func fire_turret_volley(p_datas: Array[BulletData], p_spread_deg: float = 0.0, p
 			continue
 		var k := float(i) - float(count - 1) * 0.5
 		var angle := turret_angle + deg_to_rad(p_spread_deg) * (k / step_index)
+		# 齐射的扇形扩散之外，每发再叠通用炮塔散射（导弹的 ±5° 随机偏角）
+		angle = _apply_turret_spread(angle)
 		var pos := origin + perp * (p_lateral * k)
-		bullet_manager.request_launch(entry.duplicate(true) as BulletData, angle, pos)
+		bullet_manager.request_launch(
+			entry.duplicate(true) as BulletData,
+			angle,
+			pos,
+			_weapon_damage_multiplier(),
+			_weapon_scatter_multiplier(),
+			_extra_projectiles()
+		)
 	return true
 
 
-## 近防炮开火：沿炮塔当前朝向发射一颗拦截弹。
+## 近防炮开火：沿炮塔当前朝向发射一颗拦截弹，p_spread_deg > 0 时叠加 ±p_spread_deg 随机偏角。
+## **近防炮不使用通用 TURRET_SPREAD_DEG**：它有自己的 50°→10° 收束散射（由 close_in_state 传入）。
 ## 不走 `_begin_launch()`（那条路要求场上有敌人、走 BulletManager 的散射加成），
 ## 拦截弹只需要能撞掉敌方子弹：直接实例化子弹、挂到场景根、加入 world_bullet 组。
 ## 数据里的 intercept_only 由子弹自己检查（见 Bullet._can_interact_with）
-func fire_intercept(p_data: BulletData) -> bool:
+func fire_intercept(p_data: BulletData, p_spread_deg: float = 0.0) -> bool:
 	if p_data == null:
 		return false
 	if config == null or not config.can_fire or not config.has_turret:
@@ -1131,7 +1246,11 @@ func fire_intercept(p_data: BulletData) -> bool:
 	if host == null:
 		bullet.free()
 		return false
-	bullet.setup(data, turret_angle, muzzle)
+	# 散射只影响这一发的出生朝向，不改变炮塔当前朝向（下一发仍从炮塔朝向再随机）
+	var aim_angle := turret_angle
+	if p_spread_deg > 0.0:
+		aim_angle += deg_to_rad(randf_range(-p_spread_deg, p_spread_deg))
+	bullet.setup(data, aim_angle, muzzle)
 	bullet.add_to_group(&"world_bullet")
 	host.add_child(bullet)
 	bullet.global_position = muzzle

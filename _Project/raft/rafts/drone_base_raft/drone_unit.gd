@@ -16,6 +16,8 @@ const FOLLOW_RADIUS: float = 64.0
 var _fire_left: float = 0.0
 var _retry_left: float = 0.0
 var _target: Node2D = null
+## 放出它的无人机基站模块；用来判断是否能吃“武器类模块”的职业/传家宝加成
+var owner_raft: Raft = null
 
 
 func _create_stats() -> ShipStats:
@@ -95,9 +97,6 @@ func _attack() -> void:
 		return
 	data = data.duplicate(true) as BulletData
 	data.faction = faction
-	var bullet := BULLET_SCENE.instantiate() as Bullet
-	if bullet == null:
-		return
 	var host: Node = null
 	var tree := get_tree()
 	if tree != null:
@@ -105,14 +104,33 @@ func _attack() -> void:
 	if host == null:
 		host = get_parent()
 	if host == null:
-		bullet.free()
 		return
-	bullet.setup(data, offset.angle(), global_position)
-	bullet.add_to_group(&"world_bullet")
-	host.add_child(bullet)
-	bullet.global_position = global_position
-	_fire_left = FIRE_INTERVAL
+
+	# 无人机基站是“武器”分类模块：吃职业/传家宝的武器伤害、攻击速度和子弹袋加成
+	var weapon_owner := _is_weapon_owner()
+	var extra_projectiles := 0
+	if weapon_owner:
+		data.energy *= RunModifiers.weapon_damage_multiplier() * owner_raft.module_damage_multiplier()
+		extra_projectiles = RunModifiers.extra_weapon_projectiles()
+	for _i in 1 + extra_projectiles:
+		var bullet := BULLET_SCENE.instantiate() as Bullet
+		if bullet == null:
+			break
+		# 额外子弹按完整单发伤害结算（data 与主子弹相同）
+		bullet.setup(data.duplicate(true) as BulletData, offset.angle(), global_position)
+		bullet.add_to_group(&"world_bullet")
+		host.add_child(bullet)
+		bullet.global_position = global_position
+	var interval := FIRE_INTERVAL
+	if weapon_owner:
+		interval *= RunModifiers.weapon_attack_interval_factor() * owner_raft.module_cooldown_multiplier()
+	_fire_left = maxf(interval, 0.02)
 	AudioManager.play_sfx(&"drone_fire", -22.0)
+
+
+func _is_weapon_owner() -> bool:
+	return owner_raft != null and is_instance_valid(owner_raft) \
+		and RunModifiers.is_weapon_module(owner_raft.config)
 
 
 func _draw() -> void:

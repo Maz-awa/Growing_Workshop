@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeirloomConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://_Project/research/heirloom_config.gd" id="1"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/heirlooms/coin_flip.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "coin_flip"
+display_name = "概率与抉择"
+tier = 3
+texture = ExtResource("2")
+description = "传家宝：概率与抉择（3 阶）。击败敌人时获得的金币有 50% 概率翻倍、50% 概率变为 0。"
+sort_order = 4

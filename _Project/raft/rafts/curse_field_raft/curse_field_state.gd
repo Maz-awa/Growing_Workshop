@@ -64,7 +64,7 @@ func _physics_update(delta: float) -> void:
 		return
 	if _activate(target):
 		_stored_energy -= CHARGE_PER_ACTIVATION
-		_cooldown_left = COOLDOWN
+		_cooldown_left = COOLDOWN * raft.module_cooldown_multiplier()
 
 
 ## 远程锁定：找最近的、可被禁言的敌人（BOSS 不算；不限距离）
@@ -143,3 +143,15 @@ func get_field() -> Node2D:
 
 func get_target() -> Node2D:
 	return _target
+
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	return _stored_energy
+
+
+## 外部加能量（生物发电电池）
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	_stored_energy = minf(_stored_energy + p_amount, 9999.0)

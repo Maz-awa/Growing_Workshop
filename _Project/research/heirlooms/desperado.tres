@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeirloomConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://_Project/research/heirloom_config.gd" id="1"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/heirlooms/desperado.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "desperado"
+display_name = "亡命之徒"
+tier = 5
+texture = ExtResource("2")
+description = "传家宝：亡命之徒（5 阶）。按已装载的超级武器数量生效：至少 1 个时，每 1 个使武器散射角 -5%；至少 3 个时，每 1 个使武器攻击速度 +5%；至少 5 个时，每 1 个使武器攻击伤害 +10%。"
+sort_order = 1

@@ -11,3 +11,14 @@ var raft: Raft
 ## 基类默认行为：按所有出口各送一份
 func output(data: BulletData, _in_dir: int) -> void:
 	raft._send_all(data)
+
+
+## 模块当前可用于“第一类永动机”的储能；没有储能池的模块返回 0
+func get_heirloom_energy() -> float:
+	return 0.0
+
+
+## “生物发电电池”等外部加能量入口：有储能池的模块在子类里覆盖；
+## 加能量必须走各模块自己的充能/转发数逻辑，不能只改一个不消费的变量
+func add_heirloom_energy(_p_amount: float) -> void:
+	pass

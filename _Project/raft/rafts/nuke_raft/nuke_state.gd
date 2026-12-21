@@ -54,3 +54,18 @@ func get_status_lines() -> Array[String]:
 	lines.append("储能：%.2f / %.0f" % [_charge, CHARGE_PER_SHOT])
 	lines.append("下一发：能量 %.0f　破甲 %.0f　弹速 %.0f　爆炸半径 %.0f" % [SHOT_DATA.energy * 1.5, SHOT_DATA.armor_break * 1.5, SHOT_DATA.move_speed, SHOT_DATA.splash_radius])
 	return lines
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	# 当前余量 + 已攒好待发的发数都算模块拥有的储能
+	return _charge + float(_pending_shots) * CHARGE_PER_SHOT
+
+
+## 外部加能量（生物发电电池）：按本模块的充能门槛折算成待发数
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	_charge += p_amount
+	while _charge >= CHARGE_PER_SHOT:
+		_charge -= CHARGE_PER_SHOT
+		_pending_shots += 1

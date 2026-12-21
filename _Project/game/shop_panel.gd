@@ -1,22 +1,26 @@
 class_name ShopPanel
 extends Control
-## 模块商店：全屏覆盖面板，按分类栏筛选所有 price > 0 的模块
+## 模块商店：全屏覆盖面板，一次上架 10 个随机模块
 ##
 ## 与 ThrusterKeyPanel 同一个套路：全屏遮罩、外部注入数据、关闭时回调。
-## **不做随机货架**：一次性列全列表更简单，随机货架要先定义「什么时候刷新」，
-## 那是另一个设计问题
+## 货架与刷新次数存在 RunData（shop_offers / shop_refresh_count），
+## 跨场景、读档都不丢：每次正常波次清场由 VoyageScene 免费自动刷新一次；
+## 玩家也可以点「刷新」花 X*2+15 金币重抽（X = 已手动刷新次数，首次 15）。
 ##
 ## 分类来自各模块 .tres 的 `category`（见 CATEGORIES / CATEGORY_HINTS），
-## 分类栏只负责筛选，不改变商品本身；新加模块只要在 .tres 里写上分类和说明
+## 分类栏只负责筛选**当前货架这 10 件**，不改变商品本身；新加模块只要在 .tres 里
+## 写上分类和说明就能进随机池
 ##
 ## **买来的模块只进 bag，不自动摆上船**：铺垫与「开局送 3 块」同一口径，
 ## 摆放是玩家的动作。自动塞进 layout 还得算空位，算错了就是叠在一起的模块
+## **买走一格会售罄**：该槽位置空，直到手动刷新或波次清场补货；
+## 这样才能让「10 件随机货架」真的有限，而不是换个方式无限进货
 
 ## 分类栏的顺序；「全部」是筛选项，不是模块自己的分类
 const CATEGORIES: Array[String] = ["全部", "武器", "超级武器", "功能", "护盾", "推进"]
 ## 分类栏下方的一行提示
 const CATEGORY_HINTS := {
-	"全部": "所有模块 · 点分类栏筛选",
+	"全部": "本轮随机货架 · 点分类栏筛选",
 	"武器": "负责开火：发射、强化或改造弹药",
 	"超级武器": "昂贵的大杀器：吃大量弹药，一次放出一整套大范围攻击（每船最多装 3 种、每种限 1 个）",
 	"功能": "改变弹药的路径、数量，或把弹药换成金币",
@@ -25,13 +29,21 @@ const CATEGORY_HINTS := {
 }
 ## 模块没写分类（或写了未知分类）时归到这一类
 const FALLBACK_CATEGORY := "功能"
+## 教程要求买的两件模块必须出现在货架里，否则新档教程会卡死在「买小推进器 + 普通」
+## 那一句（教程判据只是手上 2 件，文案却明确写了这两件）。
+## 只保证「初始抽」与「教程期手动刷新」，波次自动刷新发生在教程结束后
+const TUTORIAL_REQUIRED_OFFERS: Array[String] = [
+	"res://_Project/raft/rafts/small_thruster_raft/small_thruster_raft_config.tres",
+	"res://_Project/raft/rafts/basic_raft/basic_raft_config.tres",
+]
 
 ## 每格卡片的尺寸与间距（宽度由 GridContainer 均分）
 const SLOT_SIZE := Vector2(180.0, 196.0)
 ## 卡片里模块预览视口的尺寸
 const PREVIEW_SIZE := Vector2i(160, 70)
 const SLOT_GAP: float = 10.0
-const COLUMNS: int = 4
+## 10 格货架排成两行（面板内宽约 954，5×180 + 4×10 = 940 放得下）
+const COLUMNS: int = 5
 ## 面板框占屏幕的比例
 const FRAME_WIDTH_RATIO: float = 0.86
 const FRAME_HEIGHT_RATIO: float = 0.86
@@ -75,6 +87,7 @@ var _grid: GridContainer
 var _gold_label: Label
 var _hint_label: Label
 var _count_label: Label
+var _refresh_button: Button
 ## 商品区的滚动容器。翻页靠它：滚轮、右侧滚动条，**以及按住面板空白处上下拖**
 var _scroll: ScrollContainer
 ## 面板框在本地坐标里的矩形：用来区分「点在框外 = 关闭」和「点在框内 = 拖拽滚动」
@@ -93,6 +106,9 @@ func _ready() -> void:
 
 func open() -> void:
 	visible = true
+	# 新档 / 旧档没有货架时在这里补一次初始 10 件；初始抽免费，不算手动刷新次数
+	if run_data != null and run_data.ensure_shop_offers(configs, _tutorial_required_paths()):
+		SaveManager.write(run_data.to_dict())
 	_rebuild(true)
 	UiAnim.pop_in(_frame)
 
@@ -170,6 +186,15 @@ func _build_ui() -> void:
 	_gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	header.add_child(_gold_label)
+
+	_refresh_button = Button.new()
+	_refresh_button.focus_mode = Control.FOCUS_NONE
+	_refresh_button.custom_minimum_size = Vector2(168.0, 32.0)
+	_refresh_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_refresh_button.add_theme_font_size_override("font_size", 15)
+	_refresh_button.tooltip_text = "刷新随机模块"
+	_refresh_button.pressed.connect(_refresh)
+	header.add_child(_refresh_button)
 
 	var close_button := Button.new()
 	close_button.text = "关闭"
@@ -309,37 +334,56 @@ func _rebuild(p_reset_scroll: bool = false) -> void:
 	_gold_label.text = "金币 %d" % int(RunData.gold)
 	_sync_tabs()
 
+	# 当前货架（有效且未售出的槽位）。**只遍历这 10 格，不再遍历整个 configs**：
+	# 货架以外的东西本轮商店不卖
+	var offered: Array[RaftConfig] = _offered_configs()
 	var counts := {}
-	var total := 0
-	for config in configs:
-		if config == null or config.price <= 0.0:
-			continue
-		total += 1
+	for config in offered:
 		var cat := _category_of(config)
 		counts[cat] = int(counts.get(cat, 0)) + 1
 	for cat in CATEGORIES:
 		var tab: Button = _tab_buttons.get(cat)
 		if tab == null:
 			continue
-		var n := total if cat == "全部" else int(counts.get(cat, 0))
+		var n := offered.size() if cat == "全部" else int(counts.get(cat, 0))
 		tab.text = "%s %d" % [cat, n]
 
 	var items: Array[RaftConfig] = []
-	for config in configs:
-		if config == null or config.price <= 0.0:
-			continue
+	for config in offered:
 		if _category == "全部" or _category_of(config) == _category:
 			items.append(config)
 
-	_hint_label.text = str(CATEGORY_HINTS.get(_category, ""))
-	_count_label.text = "共 %d 件" % items.size()
+	if _category == "超级武器":
+		_hint_label.text = "昂贵的大杀器：吃大量弹药，一次放出一整套大范围攻击（每船最多装 %d 个、每种限 1 个）" % RunModifiers.superweapon_limit()
+	else:
+		_hint_label.text = str(CATEGORY_HINTS.get(_category, ""))
+	_count_label.text = "共 %d 件" % items.size() if run_data != null else ""
+
+	if _refresh_button != null:
+		if run_data != null:
+			var refresh_cost := run_data.shop_refresh_cost()
+			var offer_count := RunModifiers.shop_offer_count()
+			var free_refreshes := maxi(run_data.shop_free_refreshes, 0)
+			var can_refresh := free_refreshes > 0 or RunData.gold >= refresh_cost
+			if free_refreshes > 0:
+				_refresh_button.text = "免费刷新 ×%d" % free_refreshes
+			else:
+				_refresh_button.text = "刷新 ¥%d" % refresh_cost
+			_refresh_button.disabled = not can_refresh
+			_refresh_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_refresh \
+				else Control.CURSOR_ARROW
+			_refresh_button.tooltip_text = "刷新 %d 个随机模块（免费刷新剩余 %d；付费刷新 %d 金币，已手动刷新 %d 次）" \
+				% [offer_count, free_refreshes, refresh_cost, run_data.shop_refresh_count]
+		else:
+			_refresh_button.text = "刷新"
+			_refresh_button.disabled = true
 
 	for config in items:
 		_grid.add_child(_make_card(config))
 
 	if items.is_empty():
 		var empty := Label.new()
-		empty.text = "这个分类下暂时没有商品"
+		empty.text = "货架已空，刷新可补货" if offered.is_empty() else "这个分类下暂时没有商品"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.add_theme_font_size_override("font_size", 15)
 		empty.add_theme_color_override("font_color", COLOR_MUTED)
@@ -352,9 +396,33 @@ func _rebuild(p_reset_scroll: bool = false) -> void:
 		_scroll.scroll_vertical = 0
 
 
+## 把 RunData.shop_offers 的路径槽位映射成当前目录里的 RaftConfig。
+## 空串（已售出）和当前目录不存在的路径直接跳过；顺序与货架一致
+func _offered_configs() -> Array[RaftConfig]:
+	var result: Array[RaftConfig] = []
+	if run_data == null:
+		return result
+	var by_path := {}
+	for config in configs:
+		if config != null and config.price > 0.0:
+			by_path[config.resource_path] = config
+	for path in run_data.shop_offers:
+		if by_path.has(path):
+			result.append(by_path[path])
+	return result
+
+
+## 教程还没看完时，货架必须含小推进器 + 普通，避免教程卡在「买小推进器 + 普通」这一句
+func _tutorial_required_paths() -> Array[String]:
+	if run_data == null or run_data.tutorial_done:
+		return []
+	return TUTORIAL_REQUIRED_OFFERS
+
+
 ## 一张商品卡片：名称 + 价格 / 电力与尺寸 / 一行说明
 func _make_card(p_config: RaftConfig) -> Button:
-	var affordable := RunData.gold >= p_config.price
+	var price := RunModifiers.module_price(p_config)
+	var affordable := RunData.gold >= price
 
 	var button := Button.new()
 	button.custom_minimum_size = SLOT_SIZE
@@ -403,7 +471,7 @@ func _make_card(p_config: RaftConfig) -> Button:
 	head.add_child(name_label)
 
 	var price_label := _make_label(
-		"¥%d" % int(p_config.price),
+		"¥%d" % price,
 		15,
 		COLOR_PRICE if affordable else COLOR_MUTED
 	)
@@ -513,16 +581,44 @@ func _make_card_style(p_bg: Color, p_border: Color) -> StyleBoxFlat:
 func _buy(p_config: RaftConfig) -> void:
 	if run_data == null or p_config == null or p_config.price <= 0.0:
 		return
-	if not RunData.spend_gold(p_config.price):
+	var price := RunModifiers.module_price(p_config)
+	if price <= 0 or not RunData.spend_gold(float(price)):
 		return
 
 	run_data.bag.append(p_config)
+	# 买走当前货架上的这一格：置空占位，直到刷新/波次清场补货。
+	# **不要 erase**：erase 会让数组长度变短，全买光后重开商店会被 ensure 误判为未初始化
+	for i in range(run_data.shop_offers.size()):
+		if run_data.shop_offers[i] == p_config.resource_path:
+			run_data.shop_offers[i] = ""
+			break
 	# 立刻落盘：买了东西没存，退出就白花钱，而玩家会以为存档坏了
 	SaveManager.write(run_data.to_dict())
 
 	_rebuild()
 	if on_changed.is_valid():
 		on_changed.call()
+
+
+## 刷新：优先消耗随机奖励装置给的免费次数；没有免费次数才花金币并增加手动刷新计数。
+## 刷新不改变背包，所以不调 on_changed（那会走 refresh_bag_display，顺手把背包朝向清成 UP）
+func _refresh() -> void:
+	if run_data == null:
+		return
+	if run_data.shop_free_refreshes > 0:
+		run_data.shop_free_refreshes -= 1
+	else:
+		var cost := run_data.shop_refresh_cost()
+		if not RunData.spend_gold(cost):
+			return
+		run_data.shop_refresh_count += 1
+
+	run_data.roll_shop_offers(configs, _tutorial_required_paths())
+	# 立刻落盘：不存的话退出游戏再进，钱少了货架还是旧的
+	SaveManager.write(run_data.to_dict())
+	# 新货架可能一件都不在当前分类里，回「全部」并滚到顶部让玩家看到新货架
+	_category = "全部"
+	_rebuild(true)
 
 
 ## 面板级输入：**框外点一下 = 关闭**，**框内按住拖动 = 上下滚商品列表**

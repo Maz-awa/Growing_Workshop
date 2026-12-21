@@ -20,6 +20,7 @@ config/icon="res://_Project/Arts/icon.svg"
 PoolManager="*res://_Project/autoload/pool_manager.gd"
 AudioManager="*res://_Project/autoload/audio_manager.gd"
 SaveManager="*res://_Project/autoload/save_manager.gd"
+ResearchManager="*res://_Project/autoload/research_manager.gd"
 
 [display]
 

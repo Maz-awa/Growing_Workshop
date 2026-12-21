@@ -12,7 +12,7 @@ ports = {
 }
 display_name = "转化"
 category = "功能"
-description = "把经过的弹药换成金币（四面皆入口）"
+description = "把经过的弹药换成金币（每 10 点能量换 1 金币，四面皆入口）"
 auto_tick = false
 behavior_script = ExtResource("1_convert")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

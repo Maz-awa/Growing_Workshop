@@ -35,6 +35,11 @@ const BOSS_CONFIG_KEY: StringName = &"boss"
 ## 本体条，黄色，在下面
 @onready var _body_bar: ColorRect = $HealthBar/BodyBar
 
+## 蜘蛛网：受伤后 5 秒内把本帧实际位移压到 90%（各敌人状态不用各自改速度）
+const WEB_SLOW_DURATION: float = 5.0
+const WEB_SLOW_FACTOR: float = 0.9
+var _web_slow_left: float = 0.0
+
 
 ## 每帧：刷新瞄准点 → 护盾回充 → 跑行为状态机
 ## **回盾放在行为之前**：同一帧内先回盾再判定，玩家看到的血条是回完的那一版
@@ -46,10 +51,32 @@ func _physics_process(delta: float) -> void:
 	if enemy_stats != null:
 		enemy_stats.tick_regen(delta)
 	
+	var previous_position := global_position
 	if behavior != null:
 		behavior.physics_update(delta)
 		
 	_clamp_to_combat_bounds()
+	# 蜘蛛网：本帧行为移动了多少，就只保留 90%（对任何敌人行为都生效）
+	if _web_slow_left > 0.0:
+		var moved := global_position - previous_position
+		global_position = previous_position + moved * WEB_SLOW_FACTOR
+		_web_slow_left = maxf(_web_slow_left - delta, 0.0)
+
+
+## 受到伤害（子弹/炮弹）；带蜘蛛网时刷新 5 秒减速
+func take_damage(damage: Damage) -> float:
+	var applied := super.take_damage(damage)
+	if applied > 0.0 and RunModifiers.has_heirloom(RunModifiers.HEIRLOOM_SPIDER_WEB):
+		_web_slow_left = WEB_SLOW_DURATION
+	return applied
+
+
+## 受到真实伤害（激光等）；同样触发蜘蛛网
+func take_true_damage(p_energy: float) -> float:
+	var applied := super.take_true_damage(p_energy)
+	if applied > 0.0 and RunModifiers.has_heirloom(RunModifiers.HEIRLOOM_SPIDER_WEB):
+		_web_slow_left = WEB_SLOW_DURATION
+	return applied
 
 
 ## 把敌人限制在以玩家为中心的战斗区内，防止跑到屏幕外

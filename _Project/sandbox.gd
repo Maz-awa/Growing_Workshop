@@ -59,9 +59,11 @@ func _ready() -> void:
 	_maybe_start_tutorial()
 
 
-## 新档（教程还没看完）就把 BGM 锁成教程曲；老档什么都不做，
+## 教程模式（教程还没看完）就把 BGM 锁成教程曲；正常游戏什么都不做，
 ## 让血量分档在 PlayerShip 建立时自己放开局曲
 func _lock_tutorial_bgm_before_load() -> void:
+	if not SaveManager.is_tutorial_mode():
+		return
 	if run_data == null or run_data.tutorial_done:
 		return
 	AudioManager.set_bgm_override(TUTORIAL_BGM)
@@ -135,6 +137,7 @@ func load_scene(p_key: StringName) -> StageScene:
 ## 玩家自己决定第一块买什么——拼船是这个游戏的第一步，
 ## 送几块反而先替他做了一次选择
 func _load_run_data() -> RunData:
+	var tutorial_mode := SaveManager.is_tutorial_mode()
 	var data := SaveManager.read()
 	if data.is_empty():
 		var fresh := RunData.new()
@@ -144,16 +147,30 @@ func _load_run_data() -> RunData:
 		RunData.gold = RunData.STARTER_GOLD
 		# 增益也是 static，新档必须清空，免得上一条命选的增益残留
 		RunData.buffs.clear()
+		# 教程/未预写的新档没有职业与传家宝；正式新游戏的职业由标题界面预先写入存档
+		RunData.profession = ""
+		RunData.carried_heirlooms.clear()
+		RunData.spent_gold = 0.0
+		RunData.current_wave_number = 1
+		# 教程已改为主界面独立入口：正常开始新游戏直接跳过教程；
+		# 只有进入教程模式的新档才把 tutorial_done 置 false 从第 0 句开始
+		fresh.tutorial_done = not tutorial_mode
 		SaveManager.write(fresh.to_dict())
 		return fresh
 
 	# 老档原样读回。**不再补发推进器**：与新档同一口径（背包空开始），
 	# 否则老玩家每次进游戏都白拿四块，等于反复撤销他的拆除操作
 	var loaded := RunData.from_dict(data)
+	var needs_write := int(data.get("version", 0)) != RunData.CURRENT_VERSION
+	# 教程独立后，正常存档里残留的 tutorial_done=false（旧版教程中途档）不再续播教程：
+	# 直接按「已看完」处理，否则 VoyageScene 的教程门禁会挡住正常波次
+	if not tutorial_mode and not loaded.tutorial_done:
+		loaded.tutorial_done = true
+		needs_write = true
 	# ⚠️ **迁移后必须落盘**：`from_dict()` 会就地补金币、把 version 写成当前版本，
 	# 这些**只在内存里**。不写回去的话每次启动都重跑一遍迁移 —— 迁移幂等所以看不出错，
 	# 但存档里永远停在旧版本号，排查时会以为迁移没生效（本次实踩）
-	if int(data.get("version", 0)) != RunData.CURRENT_VERSION:
+	if needs_write:
 		SaveManager.write(loaded.to_dict())
 	return loaded
 
@@ -279,8 +296,10 @@ var _tutorial_fight_cleared: bool = false
 var _egg_step: int = -1
 
 
-## 新档开局把教程拉起来；已看完教程的档什么都不做
+## 教程模式开局把教程拉起来；正常游戏 / 读档不会走到这里启动
 func _maybe_start_tutorial() -> void:
+	if not SaveManager.is_tutorial_mode():
+		return
 	if run_data == null or run_data.tutorial_done:
 		return
 
@@ -538,23 +557,16 @@ func _show_egg_line(p_index: int) -> void:
 	_tutorial_naming.visible = false
 
 
-## 彩蛋推进：第一句 → 第二句；第二句 → 清档并强制回到开始界面
+## 彩蛋推进：第一句 → 第二句；第二句 → 清掉教程存档并强制回到开始界面
 func _advance_egg() -> void:
 	if _egg_step == 0:
 		_show_egg_line(1)
 		return
 
 	_egg_step = -1
-	_tutorial_active = false
-	# 本局作废：清档后回标题，等于让玩家从头再来一遍（正是那句台词的意思）
-	SaveManager.clear()
-	print("[教程] 格林线：清空存档并回到开始界面")
-
-	# 回标题前把教程 BGM 收掉：标题界面不放音乐
-	AudioManager.set_bgm_override("")
-	AudioManager.stop_bgm()
-
-	get_tree().change_scene_to_file(TITLE_SCENE)
+	# 教程是独立存档，这里 clear 的只是 tutorial_save.json；主存档不受影响
+	print("[教程] 格林线：清空教程存档并回到开始界面")
+	_leave_tutorial_to_title()
 
 
 ## 显示用的玩家名：没填过就退到兜底称呼
@@ -571,23 +583,29 @@ func _resolved_ship_name() -> String:
 	return TUTORIAL_DEFAULT_SHIP_NAME
 
 
-## 教程结束：收起对话框、解除临时曲目、把标记落盘
+## 教程结束/跳过：收起对话框、清掉教程存档并回主界面。
+## 教程已改为独立入口，**不再把本局接到正常波次**，也不会写主存档
 func _finish_tutorial() -> void:
-	_tutorial_active = false
-
-	if run_data != null and not run_data.tutorial_done:
-		run_data.tutorial_done = true
-		SaveManager.write(run_data.to_dict())
-
 	if _tutorial_panel != null and is_instance_valid(_tutorial_panel):
 		_tutorial_panel.visible = false
+	_leave_tutorial_to_title()
 
-	# 解除教程曲，回到「按血量分档」那套
-	AudioManager.clear_bgm_override()
 
-	# 在航行里就把正常波次接上：不然玩家得再切一次场景才会开始刷怪
-	if _is_in_scene(&"voyage"):
-		active_scene.begin_normal_waves()
+## 从教程返回开始界面。当前 SaveManager 在教程模式下只清 tutorial_save.json，
+## 清完立刻切回主存档路径；主 save.json 从头到尾没被碰过
+func _leave_tutorial_to_title() -> void:
+	_tutorial_active = false
+	if SaveManager.is_tutorial_mode():
+		SaveManager.clear()
+		SaveManager.set_tutorial_mode(false)
+
+	# 回标题前把教程 BGM 收掉：标题界面不放音乐
+	AudioManager.set_bgm_override("")
+	AudioManager.stop_bgm()
+
+	var error := get_tree().change_scene_to_file(TITLE_SCENE)
+	if error != OK:
+		push_error("教程：返回开始界面失败（%s），错误码 %d" % [TITLE_SCENE, error])
 
 
 ## 搭对话框：左下角一块半透明面板

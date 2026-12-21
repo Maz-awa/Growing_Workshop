@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeirloomConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://_Project/research/heirloom_config.gd" id="1"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/heirlooms/blood_pack.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "blood_pack"
+display_name = "采血包"
+tier = 3
+texture = ExtResource("2")
+description = "传家宝：采血包（3 阶）。通过波次时恢复 10% 最大生命。"
+sort_order = 2

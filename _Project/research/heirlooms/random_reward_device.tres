@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeirloomConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://_Project/research/heirloom_config.gd" id="1"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/heirlooms/random_reward_device.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "random_reward_device"
+display_name = "随机奖励装置"
+tier = 5
+texture = ExtResource("2")
+description = "传家宝：随机奖励装置（5 阶）。商店货架 +2 格；每波次开始时，每持有 200 金币获得 1 次免费刷新次数（向下取整）。"
+sort_order = 11

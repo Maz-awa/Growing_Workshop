@@ -8,12 +8,12 @@ extends RaftState
 ## 核心四出口、转化四入口，两者天然是一对镜像
 
 
-## 换算系数：一点 energy 折多少金币
-##
+## 换算系数：一点 energy 折多少金币。
+## 用户要求提高赚钱所需能量：10 能量 = 1 金币，所以系数从 1.0 降到 0.1。
 ## 第一版只按 energy 算，其余维度（armor_break / speed）等实测再加。
 ## **这个数就是 21.9b 里那个待定的 `GOLD_PER_ENERGY`**，
 ## 它与推进器「一份弹药折多少能量」互相牵制（同一份弹药既换钱也换推力）
-const GOLD_PER_ENERGY: float = 1.0
+const GOLD_PER_ENERGY: float = 0.1
 
 ## 待结算缓冲。**收与算分两个阶段**（21.12）
 ##

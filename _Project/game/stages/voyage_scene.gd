@@ -88,6 +88,8 @@ var _countdown_caption: Label
 var _is_boss_wave: bool = false
 ## 是否已经进胜利画面：之后这一层什么都不做，只等按键退出
 var _is_victory: bool = false
+## 本局科研点是否已经结算过。死亡与 BOSS 通关共用一份，防止重复发奖
+var _research_settled: bool = false
 
 ## 是否正在战斗中（含开波倒计时与敌人阶段）。战斗期间禁止进组装
 var _battle_active: bool = false
@@ -103,6 +105,9 @@ var _start_wave_button: Button
 var _buff_root: Control
 var _buff_cards: HBoxContainer
 var _buff_content: VBoxContainer
+
+## 商人职业的红色叉形标记管理器（每波开始刷新 3 个）
+var _merchant_marks: MerchantMarkManager
 
 @onready var player_ship: PlayerShip = %PlayerShip
 @onready var camera: Camera2D = %Camera2D
@@ -178,7 +183,40 @@ func _bind_health_hud() -> void:
 		return
 	player_ship.stats.hp_changed.connect(_on_health_changed)
 	player_ship.stats.shield_changed.connect(_on_health_changed)
+	# 玩家死亡 = 本局结束，结算科研点。stats 每次进场新建，所以不需要解绑旧的
+	if not player_ship.stats.died.is_connected(_on_player_died):
+		player_ship.stats.died.connect(_on_player_died)
 	_refresh_health_label()
+
+
+## 玩家死亡（ShipStats.died）：结算本局科研点。
+## 注意 PlayerShip._on_death 也会收到同一个信号并清档；科研进度走
+## ResearchManager 的独立文件，不依赖主存档是否还在。
+func _on_player_died(_p_death_cause: Variant) -> void:
+	_settle_research(false)
+
+
+## 结算本局科研点。p_boss_killed 只在 BOSS 通关时为 true；教程不计。
+func _settle_research(p_boss_killed: bool) -> void:
+	if _research_settled:
+		return
+	_research_settled = true
+	if SaveManager.is_tutorial_mode():
+		# 教学关不算正式对局，不发放科研点
+		return
+	var waves := 0
+	if run_data != null:
+		# wave_index = 已经打完的普通波次数；BOSS 通关时它正好等于全部普通波数
+		waves = maxi(run_data.wave_index, 0)
+		# 死亡时把“正在进行的这一波普通波”也算进去：
+		# 否则死在尚未清掉的第 1 波时 waves=0，若金币也不足 1000，结算奖励就是 0，
+		# 看起来就像死亡没有结算科研点。
+		if not p_boss_killed and not _is_boss_wave and _battle_active and not _in_tutorial:
+			waves = maxi(waves, mini(current_wave_index + 1, wave_configs.size()))
+	var reward := ResearchManager.award_run_reward(waves, RunData.gold, p_boss_killed)
+	if reward > 0:
+		print("[科研] 本局结算：波次 %d，金币 %.0f，击败 BOSS %s → 科研点 +%d"
+			% [waves, RunData.gold, str(p_boss_killed), reward])
 
 
 ## 两个信号共用一个回调：读数是一次性拼全的，分开刷只会多写一遍
@@ -352,6 +390,15 @@ func _start_enemies() -> void:
 	enemy_manager.despawn_bounds = get_bullet_despawn_bounds(Bounds.THICKNESS * 2.0)
 	_sync_enemy_view_half_size(VOYAGE_ZOOM)
 
+	# 商人标记管理器：非商人职业下 refresh 会直接清空
+	if _merchant_marks == null or not is_instance_valid(_merchant_marks):
+		_merchant_marks = MerchantMarkManager.new()
+		add_child(_merchant_marks)
+	_merchant_marks.setup(
+		player_ship,
+		get_play_area_world_rect().grow(-60.0)
+	)
+
 	wave_configs = _load_wave_configs()
 
 	# 信号先接上：教程波与正常波都要靠它推进
@@ -440,6 +487,8 @@ func _on_wave_cleared() -> void:
 
 	# BOSS 倒下 = 通关。**不再开下一波**，直接进胜利画面
 	if _is_boss_wave:
+		var boss_wave_number := wave_configs.size() + 1
+		_apply_wave_clear_bonuses(boss_wave_number)
 		_is_boss_wave = false
 		_show_victory()
 		return
@@ -449,11 +498,67 @@ func _on_wave_cleared() -> void:
 
 	# 清场：进波间准备 + 三选一增益。波次进度落盘，
 	# 从组装回来会接着打下一波（不会回到第 1 波）
+	var cleared_wave_number := current_wave_index + 1
+	_apply_wave_clear_bonuses(cleared_wave_number)
 	current_wave_index += 1
 	if run_data != null:
 		run_data.wave_index = current_wave_index
+		# 每次正常波次清场免费自动刷新商店货架（不增加手动刷新次数 X）。
+		# 买走的一格会置空，这里一并补满 6 格，玩家进组装打开商店就是新货
+		run_data.roll_shop_offers(raft_configs)
 		save_now()
 	_begin_intermission(true)
+
+
+## 通过波次后的职业/传家宝奖励：领航员/懒惰金币、采血包回血。
+## 只在正常波次与 Boss 波结算；教程波不调用（教程没有职业）。
+func _apply_wave_clear_bonuses(p_wave_number: int) -> void:
+	RunData.current_wave_number = p_wave_number
+	# 波次结束就清掉未拾取的商人标记；下一波开始时再随机刷满 3 个
+	if _merchant_marks != null and is_instance_valid(_merchant_marks):
+		_merchant_marks.clear_marks()
+	var bonus_gold := RunModifiers.wave_clear_gold(p_wave_number)
+	if bonus_gold > 0:
+		RunData.add_gold(float(bonus_gold))
+	var heal_fraction := RunModifiers.wave_clear_heal_fraction()
+	if heal_fraction > 0.0 and is_instance_valid(player_ship) and player_ship.stats != null:
+		player_ship.stats.heal_fraction(heal_fraction)
+	# 充能力场：每波结束恢复 50% 护盾（按护盾上限）
+	var shield_fraction := RunModifiers.wave_clear_shield_fraction()
+	if shield_fraction > 0.0 and is_instance_valid(player_ship) and player_ship.stats != null:
+		player_ship.stats.restore_shield_fraction(shield_fraction)
+	# 摸金上校：通过波次有概率获得一件已解锁且尚未携带的传家宝
+	_grant_gold_colonel_heirloom(p_wave_number)
+
+
+## 摸金上校：概率 = 波次数 × 7.5%；候选只取科研已解锁且当前未携带的传家宝
+func _grant_gold_colonel_heirloom(p_wave_number: int) -> void:
+	var chance := RunModifiers.gold_colonel_heirloom_chance(p_wave_number)
+	if chance <= 0.0:
+		return
+	var candidates: Array[String] = []
+	for heirloom_id in ResearchManager.get_owned_heirlooms():
+		if not RunData.carried_heirlooms.has(heirloom_id):
+			candidates.append(heirloom_id)
+	if candidates.is_empty():
+		return
+	if randf() >= chance:
+		return
+	var chosen: String = candidates[randi() % candidates.size()]
+	RunData.carried_heirlooms.append(chosen)
+	var cfg := ResearchManager.get_heirloom(chosen)
+	var display_name := cfg.display_name if cfg != null else chosen
+	print("[摸金上校] 通过第 %d 波，获得传家宝：%s" % [p_wave_number, display_name])
+	# 充能力场等会改上限的传家宝需要立刻同步到当前船
+	if is_instance_valid(player_ship):
+		player_ship.apply_buff_stats()
+
+
+## 当前波次号（1-based；Boss 波 = 普通波数 + 1）
+func _current_wave_number() -> int:
+	if _is_boss_wave:
+		return wave_configs.size() + 1
+	return current_wave_index + 1
 
 
 ## 请求开一波：**先倒计时，不立刻刷**。所有开波路径都走这里，
@@ -538,8 +643,31 @@ func _start_pending_wave() -> void:
 	_hide_countdown()
 	if _pending_wave == null:
 		return
+	# 本波号供击杀金币/商人标记等奖励读取；教程波没有职业也不会有这些奖励
+	RunData.current_wave_number = _current_wave_number()
+	# 随机奖励装置：如果本波还没发过免费刷新（例如没有经过波间准备直接开波），这里补发一次
+	_grant_random_reward_free_refreshes(RunData.current_wave_number)
+	if _merchant_marks != null and is_instance_valid(_merchant_marks):
+		_merchant_marks.refresh_for_wave()
 	enemy_manager.start_wave(_pending_wave)
 	_pending_wave = null
+
+
+## 随机奖励装置：每波次开始时按当前金币每 200 金币 +1 次免费刷新。
+## 每波只发一次（由 run_data.free_refresh_granted_wave 去重），波间准备阶段就发，
+## 这样玩家在开打前的商店里就能用；同时兼容不经准备直接开波的路径。
+func _grant_random_reward_free_refreshes(p_wave_number: int) -> void:
+	if run_data == null or p_wave_number <= 0:
+		return
+	if run_data.free_refresh_granted_wave == p_wave_number:
+		return
+	var free_refreshes := RunModifiers.free_shop_refreshes_on_wave_start(RunData.gold)
+	if free_refreshes <= 0:
+		return
+	run_data.shop_free_refreshes = maxi(run_data.shop_free_refreshes, 0) + free_refreshes
+	run_data.free_refresh_granted_wave = p_wave_number
+	print("[随机奖励装置] 第 %d 波开始，免费刷新 +%d（当前 %d）"
+		% [p_wave_number, free_refreshes, run_data.shop_free_refreshes])
 
 
 ## 搭倒计时 UI。**放在上半屏**：屏幕正中间是玩家的船，挡住会看不见自己在干嘛
@@ -595,6 +723,8 @@ func _show_victory() -> void:
 	if _is_victory:
 		return
 	_is_victory = true
+	# 击败 BOSS 通关也结算科研点（+200）；必须在可能退出游戏之前落盘
+	_settle_research(true)
 
 	player_ship.is_movement_enabled = false
 	player_ship.velocity = Vector2.ZERO
@@ -807,6 +937,10 @@ func _begin_intermission(p_offer_buff: bool) -> void:
 	_battle_active = false
 	_cancel_pending_wave()
 	_refresh_assemble_button()
+	# 随机奖励装置：波间准备阶段就按当前金币发放下一波的免费刷新，供开打前商店使用
+	_grant_random_reward_free_refreshes(
+		mini(current_wave_index + 1, wave_configs.size() + 1)
+	)
 	if p_offer_buff:
 		_show_buff_choice()
 	else:

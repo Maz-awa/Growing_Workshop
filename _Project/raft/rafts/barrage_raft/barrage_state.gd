@@ -68,7 +68,7 @@ func _physics_update(delta: float) -> void:
 			# 敌人已全灭：停止继续投放，已飞出的炮弹交给清弹逻辑处理
 			_salvo_active = false
 			_salvo_spawned = SALVO_SIZE
-			_cooldown_left = AFTER_COOLDOWN
+			_cooldown_left = AFTER_COOLDOWN * raft.module_cooldown_multiplier()
 			return
 		_salvo_timer += delta
 		var progress := clampf(_salvo_timer / SALVO_DURATION, 0.0, 1.0)
@@ -81,7 +81,7 @@ func _physics_update(delta: float) -> void:
 				_spawn_shell()
 				_salvo_spawned += 1
 			_salvo_active = false
-			_cooldown_left = AFTER_COOLDOWN
+			_cooldown_left = AFTER_COOLDOWN * raft.module_cooldown_multiplier()
 		return
 
 	if _pending_shots > 0 and _cooldown_left <= 0.0:
@@ -147,7 +147,7 @@ func _spawn_shell() -> void:
 		var ship := raft.call(&"get_owner_ship") as Ship
 		if ship != null:
 			faction = int(ship.faction)
-	var energy := SHELL_ENERGY * SCATTER_DAMAGE_BONUS * RunBuffs.damage_multiplier()
+	var energy := SHELL_ENERGY * SCATTER_DAMAGE_BONUS * RunBuffs.damage_multiplier() * raft.module_damage_multiplier()
 	var armor := SHELL_ARMOR_BREAK * SCATTER_DAMAGE_BONUS
 	host.add_child(shell)
 	shell.call(&"setup", start, land, energy, armor, SHELL_SPLASH_RADIUS, faction, SHELL_SPEED, SHELL_COLOR)
@@ -175,3 +175,18 @@ func get_status_lines() -> Array[String]:
 	lines.append("储能：%.2f / %.0f　冷却：%.1f 秒" % [_charge, CHARGE_PER_SHOT, _cooldown_left])
 	lines.append("齐射：%d 发 / %.1f 秒，散布 %.0f，落地半径 %.0f" % [SALVO_SIZE, SALVO_DURATION, SALVO_SPREAD_RADIUS, SHELL_SPLASH_RADIUS])
 	return lines
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	# 当前余量 + 已攒好待发的发数都算模块拥有的储能
+	return _charge + float(_pending_shots) * CHARGE_PER_SHOT
+
+
+## 外部加能量（生物发电电池）：按本模块的充能门槛折算成待发数
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	_charge += p_amount
+	while _charge >= CHARGE_PER_SHOT:
+		_charge -= CHARGE_PER_SHOT
+		_pending_shots += 1

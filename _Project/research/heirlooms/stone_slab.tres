@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeirloomConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://_Project/research/heirloom_config.gd" id="1"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/heirlooms/stone_slab.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "stone_slab"
+display_name = "石板"
+tier = 5
+texture = ExtResource("2")
+description = "传家宝：石板（5 阶）。击杀敌人后恢复 5% 最大生命。"
+sort_order = 7

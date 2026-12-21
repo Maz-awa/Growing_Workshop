@@ -97,7 +97,12 @@ func _get_cooldown() -> float:
 	var interval := 1.0
 	if raft != null and raft.config != null:
 		interval = raft.config.fire_interval
-	return maxf(interval - CHARGE_TIME, 0.0)
+	# 激光炮属于武器类模块：职业攻速会缩短发射周期；冷却缩减只作用在蓄能结束后的冷却上
+	interval *= RunModifiers.weapon_attack_interval_factor()
+	var cooldown := maxf(interval - CHARGE_TIME, 0.0)
+	if raft != null and is_instance_valid(raft):
+		cooldown *= raft.module_cooldown_multiplier()
+	return cooldown
 
 
 func _set_muzzle_charge(p_ratio: float) -> void:
@@ -120,3 +125,18 @@ func get_status_lines() -> Array[String]:
 	lines.append("冷却：%.2f 秒　激光持续 %.2f 秒　伤害：%.2f/能量" % [_cooldown_left, 1.2 - CHARGE_TIME, DAMAGE_PER_ENERGY])
 	lines.append("蓄力时长 %.2f 秒，攒够 %.0f 能量后自动发射" % [CHARGE_TIME, CHARGE_PER_SHOT])
 	return lines
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	# 当前余量 + 已攒好待发的发数都算模块拥有的储能
+	return _charge + float(_pending_shots) * CHARGE_PER_SHOT
+
+
+## 外部加能量（生物发电电池）：按本模块的充能门槛折算成待发数
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	_charge += p_amount
+	while _charge >= CHARGE_PER_SHOT:
+		_charge -= CHARGE_PER_SHOT
+		_pending_shots += 1

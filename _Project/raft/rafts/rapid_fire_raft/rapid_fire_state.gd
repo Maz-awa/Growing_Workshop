@@ -13,8 +13,8 @@ const ENERGY_PER_SHOT: float = 0.4
 const SLOW_INTERVAL: float = 1.6
 ## 满储能时的射击间隔（秒）：0.05（20 发/秒），Raft 的发射节拍下限已改为 1 物理帧
 const FAST_INTERVAL: float = 0.05
-## 每发随机散布角（度，± 范围）
-const SPREAD_DEGREES: float = 5.0
+## 每发随机散布角（度，± 范围）。原为 5°，用户要求速射炮再加 5° → 10°
+const SPREAD_DEGREES: float = 10.0
 
 ## 储存的能量
 var _stored_energy: float = 0.0
@@ -54,7 +54,11 @@ func _physics_update(delta: float) -> void:
 func _get_interval() -> float:
 	var ratio := clampf(_stored_energy / ENERGY_FOR_MAX_RATE, 0.0, 1.0)
 	var base := lerpf(SLOW_INTERVAL, FAST_INTERVAL, ratio)
-	return maxf(base * RunBuffs.fire_rate_multiplier(), FAST_INTERVAL)
+	var cooldown_multiplier := raft.module_cooldown_multiplier() if raft != null and is_instance_valid(raft) else 1.0
+	return maxf(
+		base * RunBuffs.fire_rate_multiplier() * RunModifiers.weapon_attack_interval_factor() * cooldown_multiplier,
+		FAST_INTERVAL
+	)
 
 
 ## 供测试读取
@@ -73,3 +77,15 @@ func get_status_lines() -> Array[String]:
 	lines.append("射击间隔：%.2f 秒　每发耗能：%.2f" % [_get_interval(), ENERGY_PER_SHOT])
 	lines.append("单发：能量 0.6×1.5＝0.9　破甲 0.5×1.5＝0.75　散布 ±%.0f°" % SPREAD_DEGREES)
 	return lines
+
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	return _stored_energy
+
+
+## 外部加能量（生物发电电池）
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	_stored_energy = minf(_stored_energy + p_amount, 9999.0)

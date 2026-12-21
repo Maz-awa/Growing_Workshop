@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HeirloomConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://_Project/research/heirloom_config.gd" id="1"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/heirlooms/empty_birdcage.webp" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "empty_birdcage"
+display_name = "空荡的鸟笼"
+tier = 4
+texture = ExtResource("2")
+description = "传家宝：空荡的鸟笼（4 阶）。无人机平台的无人机上限 +1。"
+sort_order = 6

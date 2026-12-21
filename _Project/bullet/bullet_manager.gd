@@ -57,9 +57,28 @@ var _transit_root: Node2D
 var _transit_counts: Dictionary = {}
 
 
-## 请求发射一颗真实子弹，本帧末尾统一发射
-func request_launch(p_data: BulletData, p_angle: float, p_position: Vector2) -> void:
-	_pending_launches.append({"data": p_data, "angle": p_angle, "position": p_position})
+## 请求发射一颗真实子弹，本帧末尾统一发射。
+## p_damage_multiplier：职业/传家宝带来的武器伤害倍率（默认 1.0），在切完弹丸数之后
+## 乘到总伤害上，保证霰弹的「按总能量分装弹丸数」不被改变。
+## p_scatter_multiplier：武器散射倍率（默认 1.0），作用在多弹丸扇形张角上；
+## 单发炮塔的散射已经在 Raft 算方向时乘过。
+## p_extra_projectiles：子弹袋带来的额外弹丸数（每次开火额外发射，按完整单发伤害结算）。
+func request_launch(
+		p_data: BulletData,
+		p_angle: float,
+		p_position: Vector2,
+		p_damage_multiplier: float = 1.0,
+		p_scatter_multiplier: float = 1.0,
+		p_extra_projectiles: int = 0
+) -> void:
+	_pending_launches.append({
+		"data": p_data,
+		"angle": p_angle,
+		"position": p_position,
+		"damage_multiplier": maxf(p_damage_multiplier, 0.0),
+		"scatter_multiplier": maxf(p_scatter_multiplier, 0.0),
+		"extra_projectiles": maxi(p_extra_projectiles, 0),
+	})
 	
 	
 ## 清掉全部真实子弹
@@ -178,10 +197,20 @@ func _physics_process(_delta: float) -> void:
 			entry["data"] as BulletData,
 			entry["angle"] as float,
 			entry["position"] as Vector2,
+			entry.get("damage_multiplier", 1.0) as float,
+			entry.get("scatter_multiplier", 1.0) as float,
+			int(entry.get("extra_projectiles", 0)),
 		)
 	
 	
-func _launch_now(p_data: BulletData, p_angle: float, p_position: Vector2) -> void:
+func _launch_now(
+		p_data: BulletData,
+		p_angle: float,
+		p_position: Vector2,
+		p_damage_multiplier: float = 1.0,
+		p_scatter_multiplier: float = 1.0,
+		p_extra_projectiles: int = 0
+) -> void:
 	if p_data == null:
 		return
 	
@@ -197,20 +226,28 @@ func _launch_now(p_data: BulletData, p_angle: float, p_position: Vector2) -> voi
 	if p_data.pellet_energy > 0.0:
 		count = maxi(int(floor(p_data.energy / p_data.pellet_energy)), 1)
 		total_energy = p_data.pellet_energy * float(count)
+	# 职业/传家宝伤害倍率在弹丸数 / 分装算完之后再乘：只改伤害，不改弹数
+	total_energy *= p_damage_multiplier
 	
 	if count <= 1:
 		_spawn_one(p_data.duplicate(true) as BulletData, p_angle, p_position, parent, total_energy, total_armor)
+		# 子弹袋：额外发射的子弹按完整单发伤害结算（单发武器即再来一颗同样的子弹）
+		for _i in p_extra_projectiles:
+			_spawn_one(p_data.duplicate(true) as BulletData, p_angle, p_position, parent, total_energy, total_armor)
 		return
 		
 	# 多弹丸：以原方向为中心把 SCATTER_TOTAL_DEGREE 均分开，按 count 分
 	# 除数用 count 而不是 count - 1：这样最外两颗只到 ±(160 × (n-1) / n / 2)，
 	# 弹数越多总张角越小（2 颗 ±40°、3 颗 ±53.3°、8 颗 ±70°），
 	# 比「不管几颗都铺满 160°」更收得住，弹幕不会宽到贴船身横飞
-	var step := deg_to_rad(SCATTER_TOTAL_DEGREE) / float(count)
+	var step := deg_to_rad(SCATTER_TOTAL_DEGREE) * p_scatter_multiplier / float(count)
 	for i in count:
 		# 让扇形关于 p_angle 对称：以中心为原点均匀左右铺开
 		var offset := step * (float(i) - float(count - 1) * 0.5)
 		_spawn_one(p_data.duplicate(true) as BulletData, p_angle + offset, p_position, parent, total_energy / count, total_armor / count)
+	# 子弹袋：多弹丸武器额外补一颗同样单发伤害的弹丸（沿中心方向）
+	for _i in p_extra_projectiles:
+		_spawn_one(p_data.duplicate(true) as BulletData, p_angle, p_position, parent, total_energy / count, total_armor / count)
 		
 		
 ## 造一颗真实子弹并挂到场上，伤害按传入的数值覆盖

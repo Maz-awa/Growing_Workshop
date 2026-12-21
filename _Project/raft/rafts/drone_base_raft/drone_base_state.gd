@@ -4,7 +4,7 @@ extends RaftState
 ## 无人机被击毁后，基站要等 12 秒补充冷却，并消耗 8 点储能补充 1 架（逐架补充）。
 ## 不往外发送弹药（output 只收不发）。
 
-## 最多同时存在的无人机数量
+## 基础最多同时存在的无人机数量；空荡的鸟笼传家宝会再加 1
 const MAX_DRONES: int = 3
 ## 首次放出每架无人机消耗的能量
 const DEPLOY_ENERGY: float = 3.0
@@ -54,19 +54,36 @@ func _physics_update(delta: float) -> void:
 	_prune_drones()
 	_rebuild_left = maxf(_rebuild_left - delta, 0.0)
 
-	# 首次放出：每架 3 能量，有能量就尽快放满 3 架；有无人机等待补充时不再走首次放出价
-	while _pending_rebuilds == 0 and _drones.size() < MAX_DRONES and _stored_energy >= DEPLOY_ENERGY:
+	# 首次放出：每架 3 能量，有能量就尽快放满上限；有无人机等待补充时不再走首次放出价
+	while _pending_rebuilds == 0 and _drones.size() < _max_drones() and _stored_energy >= DEPLOY_ENERGY:
 		if not _spawn_drone():
 			break
 		_stored_energy -= DEPLOY_ENERGY
 
-	# 补充：冷却结束 + 储能足够才补 1 架，补完重新进入冷却
-	if _pending_rebuilds > 0 and _rebuild_left <= 0.0 and _drones.size() < MAX_DRONES:
-		if _stored_energy >= REBUILD_ENERGY and _spawn_drone(true):
+	# 补充：冷却结束 + 储能足够时按“每次可补架数”补（安息使每次多补 1 架）
+	if _pending_rebuilds > 0 and _rebuild_left <= 0.0 and _drones.size() < _max_drones():
+		var per_cycle := 1 + RunModifiers.drone_replenish_bonus()
+		var spawned := 0
+		while _pending_rebuilds > 0 and spawned < per_cycle and _drones.size() < _max_drones():
+			if _stored_energy < REBUILD_ENERGY or not _spawn_drone(true):
+				break
 			_stored_energy -= REBUILD_ENERGY
 			_pending_rebuilds -= 1
-			if _pending_rebuilds > 0:
-				_rebuild_left = REBUILD_COOLDOWN
+			spawned += 1
+		if spawned > 0 and _pending_rebuilds > 0:
+			_rebuild_left = _rebuild_cooldown_seconds()
+
+
+## 当前上限：基础 3 + 空荡的鸟笼（+1）+ 安息（+1）
+func _max_drones() -> int:
+	return MAX_DRONES + RunModifiers.drone_capacity_bonus()
+
+
+## 补充无人机的冷却：吃魔鬼所享/第一类永动机的冷却缩减
+func _rebuild_cooldown_seconds() -> float:
+	if raft != null and is_instance_valid(raft):
+		return REBUILD_COOLDOWN * raft.module_cooldown_multiplier()
+	return REBUILD_COOLDOWN
 
 
 func _prune_drones() -> void:
@@ -93,8 +110,10 @@ func _spawn_drone(p_rebuild: bool = false) -> bool:
 		return false
 	var owner_ship := raft.get_owner_ship()
 	drone.faction = owner_ship.faction if owner_ship != null else BulletData.Factions.PLAYER
+	# 让无人机能查到基站模块是否属于“武器”分类，从而吃职业/传家宝的攻速、伤害与子弹袋加成
+	drone.set(&"owner_raft", raft)
 	var index := _drones.size()
-	var angle := -PI * 0.5 + TAU * float(index) / float(MAX_DRONES)
+	var angle := -PI * 0.5 + TAU * float(index) / float(maxi(_max_drones(), 1))
 	var spawn_pos := raft.global_position + Vector2.from_angle(angle) * SPAWN_RADIUS
 	host.add_child(drone)
 	drone.global_position = spawn_pos
@@ -109,14 +128,14 @@ func _on_drone_died(_p_death_cause: Variant, p_drone: Node) -> void:
 	_drones.erase(p_drone)
 	_pending_rebuilds += 1
 	if _rebuild_left <= 0.0:
-		_rebuild_left = REBUILD_COOLDOWN
+		_rebuild_left = _rebuild_cooldown_seconds()
 
 
 func get_status_lines() -> Array[String]:
 	var lines: Array[String] = []
-	lines.append("无人机：%d/%d　储能：%.2f" % [_drones.size(), MAX_DRONES, _stored_energy])
+	lines.append("无人机：%d/%d　储能：%.2f" % [_drones.size(), _max_drones(), _stored_energy])
 	lines.append("待补充：%d　补充冷却：%.1f 秒" % [_pending_rebuilds, _rebuild_left])
-	lines.append("首次放出 %.0f 能量/架；补充 %.0f 能量 + %.0f 秒冷却" % [DEPLOY_ENERGY, REBUILD_ENERGY, REBUILD_COOLDOWN])
+	lines.append("首次放出 %.0f 能量/架；补充 %.0f 能量 ×最多 %d 架 + %.2f 秒冷却" % [DEPLOY_ENERGY, REBUILD_ENERGY, 1 + RunModifiers.drone_replenish_bonus(), _rebuild_cooldown_seconds()])
 	return lines
 
 
@@ -135,3 +154,15 @@ func get_rebuild_left() -> float:
 
 func get_pending_rebuilds() -> int:
 	return _pending_rebuilds
+
+
+## 供“第一类永动机”读取当前储能
+func get_heirloom_energy() -> float:
+	return _stored_energy
+
+
+## 外部加能量（生物发电电池）
+func add_heirloom_energy(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	_stored_energy = minf(_stored_energy + p_amount, 9999.0)

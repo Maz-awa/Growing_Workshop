@@ -43,6 +43,8 @@ const BUILD_ZOOM_MAX: float = 6.0
 ## 缩放下限：船撑满放置区时最多拉远到这个倍率
 const BUILD_ZOOM_MIN: float = 1.0
 const BAG_SLOT_SCENE := preload("res://_Project/raft/prefabs/bag_slot.tscn")
+## 返回主界面的目标场景。与 Sandbox.TITLE_SCENE / PlayerShip.TITLE_SCENE 相同路径
+const TITLE_SCENE := "res://_Project/Scenes/main.tscn"
 
 ## 背包里所有模块的配置，顺序即显示顺序
 var candidates: Array[RaftConfig] = []
@@ -56,6 +58,10 @@ var selected_index: int = -1
 var slot_first_index: Array[int] = []
 
 var _started: bool = false
+## 游戏内音量选项面板（与主界面共用 OptionsPanel 组件）
+var _options_panel: OptionsPanel = null
+## 返回主界面前的「是否保存」确认层
+var _save_prompt_overlay: Control = null
 
 @onready var player_ship: PlayerShip = %PlayerShip
 @onready var camera: Camera2D = %Camera2D
@@ -68,6 +74,8 @@ var _started: bool = false
 @onready var clear_orphans_button: Button = %ClearOrphansButton
 @onready var shop_button: Button = %ShopButton
 @onready var voyage_button: Button = %VoyageButton
+@onready var options_button: Button = %OptionsButton
+@onready var return_title_button: Button = %ReturnTitleButton
 @onready var gold_label: Label = %GoldLabel
 @onready var shop_panel: ShopPanel = %ShopPanel
 @onready var thruster_key_panel: ThrusterKeyPanel = %ThrusterKeyPanel
@@ -80,10 +88,13 @@ func _ready() -> void:
 	clear_orphans_button.pressed.connect(_on_clear_orphans_pressed)
 	shop_button.pressed.connect(_on_shop_pressed)
 	voyage_button.pressed.connect(_on_voyage_pressed)
+	options_button.pressed.connect(_on_options_pressed)
+	return_title_button.pressed.connect(_on_return_title_pressed)
+
+	var ui_layer := get_node_or_null("UILayer") as CanvasLayer
 
 	# 模块悬停提示（鼠标指向船上模块时显示名字/储能/冷却等状态）
 	var tooltip := ModuleTooltip.new()
-	var ui_layer := get_node_or_null("UILayer") as CanvasLayer
 	if ui_layer != null:
 		ui_layer.add_child(tooltip)
 	else:
@@ -91,6 +102,17 @@ func _ready() -> void:
 	tooltip.setup(player_ship)
 	if shop_panel != null:
 		tooltip.set_blocker(shop_panel)
+
+	# 音量选项面板与主界面共用同一组件；关闭时恢复拼船输入
+	_options_panel = OptionsPanel.new()
+	_options_panel.closed.connect(_on_options_closed)
+	if ui_layer != null:
+		ui_layer.add_child(_options_panel)
+	else:
+		add_child(_options_panel)
+
+	# 返回主界面前的保存确认层
+	_build_save_prompt(ui_layer)
 
 	# 星空视差背景（组装场景也用同一套 4 层星盘）
 	var starfield := preload("res://_Project/game/starfield_background.gd").new()
@@ -115,13 +137,18 @@ func _physics_process(_delta: float) -> void:
 ## 走 _unhandled_input 而不是 _physics_process：喷口按键面板在自己的 _input 里
 ## 先吃掉 ESC（取消监听/关面板并 set_input_as_handled），被吃掉的 ESC 不能再切场景
 func _unhandled_input(p_event: InputEvent) -> void:
-	if p_event.is_action_pressed(&"ui_cancel"):
-		# 先标记已处理：切场景会把本节点从树里摘掉，之后再 get_viewport() 就是 null
-		get_viewport().set_input_as_handled()
-		if shop_panel.visible:
-			shop_panel.close()
-		else:
-			_on_voyage_pressed()
+	if not p_event.is_action_pressed(&"ui_cancel"):
+		return
+	# 先标记已处理：切场景会把本节点从树里摘掉，之后再 get_viewport() 就是 null
+	get_viewport().set_input_as_handled()
+	# 保存确认层优先：Esc = 取消，不返回航行
+	if _save_prompt_overlay != null and _save_prompt_overlay.visible:
+		_close_save_prompt()
+		return
+	if shop_panel.visible:
+		shop_panel.close()
+	else:
+		_on_voyage_pressed()
 
 
 ## 进场：船归零、恢复布局、清浮空、建图、算相机，最后放开输入
@@ -621,7 +648,7 @@ func _on_shop_pressed() -> void:
 	shop_panel.on_changed = _on_shop_changed
 	shop_panel.preview_factory = instantiate_prefab
 	shop_panel.open()
-	interaction.set_active(false)
+	_refresh_interaction_active()
 
 
 ## 商店买完 / 关掉面板：金币变了，背包内容也可能变了（买来的只进 bag）
@@ -630,7 +657,7 @@ func _on_shop_pressed() -> void:
 ## 不重读的话玩家花完钱回到组装面板，背包里什么都没有 —— 钱扣了、货没到
 func _on_shop_changed() -> void:
 	refresh_bag_display()
-	interaction.set_active(not shop_panel.visible)
+	_refresh_interaction_active()
 	_refresh_status_labels()
 
 
@@ -643,7 +670,7 @@ func _on_thruster_key_pressed() -> void:
 	thruster_key_panel.camera = get_camera()
 	thruster_key_panel.on_closed = _on_thruster_key_closed
 	thruster_key_panel.open()
-	interaction.set_active(false)
+	_refresh_interaction_active()
 
 
 func _on_thruster_key_closed() -> void:
@@ -653,7 +680,151 @@ func _on_thruster_key_closed() -> void:
 	# 以前直接 Write(run_data.to_dict())，run_data.layout 还是旧的（空），
 	# 等于把拼好的船从存档里抹掉，重开游戏就只剩核心
 	save_now()
-	interaction.set_active(true)
+	_refresh_interaction_active()
+
+
+## 拼船输入是否可用：任一全屏面板（商店 / 喷口按键 / 选项 / 保存确认）打开时都要停，
+## 否则在面板上点一下，后面的场景也会同时拿起模块
+func _refresh_interaction_active() -> void:
+	if interaction == null:
+		return
+	var blocked := shop_panel.visible or thruster_key_panel.visible \
+		or (_options_panel != null and _options_panel.visible) \
+		or (_save_prompt_overlay != null and _save_prompt_overlay.visible)
+	interaction.set_active(not blocked)
+
+
+## 打开游戏内选项（音量面板与主界面共用 OptionsPanel）
+func _on_options_pressed() -> void:
+	if shop_panel.visible or thruster_key_panel.visible:
+		return
+	_options_panel.open()
+	_refresh_interaction_active()
+
+
+func _on_options_closed() -> void:
+	_refresh_interaction_active()
+
+
+## 返回主界面：先弹「是否保存当前进度？」（保存走 build_scene.save_now：只写 layout 等，
+## 不会覆盖 core_position / ship_rotation）。教程模式是独立流程，直接退出教程，不询问保存
+func _on_return_title_pressed() -> void:
+	# 持物中不能走：手里的模块已经从船上/背包取出，直接存会把这块吃掉
+	# （与「返回航行」同一道保护）
+	if interaction.is_holding:
+		_flash_button(return_title_button, "先放下模块")
+		return
+	if SaveManager.is_tutorial_mode():
+		_return_to_title(false)
+		return
+	if _save_prompt_overlay == null:
+		_return_to_title(false)
+		return
+	_save_prompt_overlay.visible = true
+	_refresh_interaction_active()
+
+
+func _close_save_prompt() -> void:
+	if _save_prompt_overlay == null:
+		return
+	_save_prompt_overlay.visible = false
+	_refresh_interaction_active()
+
+
+func _on_save_and_return_pressed() -> void:
+	_return_to_title(true)
+
+
+func _on_discard_and_return_pressed() -> void:
+	_return_to_title(false)
+
+
+## p_save=true：先落盘；p_save=false：直接丢下当前未保存改动返回。
+## 教程模式无论哪种都只清教程存档，主存档从头到尾不碰
+func _return_to_title(p_save: bool) -> void:
+	if p_save:
+		save_now()
+	if SaveManager.is_tutorial_mode():
+		SaveManager.clear()
+		SaveManager.set_tutorial_mode(false)
+	AudioManager.set_bgm_override("")
+	AudioManager.stop_bgm()
+	var error := get_tree().change_scene_to_file(TITLE_SCENE)
+	if error != OK:
+		push_error("组装界面：返回开始界面失败（%s），错误码 %d" % [TITLE_SCENE, error])
+
+
+## 搭「是否保存当前进度？」确认层。教程/普通共用的面板样式与标题询问层一致，但按钮多一个「取消」
+func _build_save_prompt(p_parent_node: Node) -> void:
+	var overlay := Control.new()
+	overlay.name = "SavePromptOverlay"
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.visible = false
+	overlay.z_index = 210
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	if p_parent_node != null:
+		p_parent_node.add_child(overlay)
+	else:
+		add_child(overlay)
+	_save_prompt_overlay = overlay
+
+	var dim := ColorRect.new()
+	dim.color = Color(0.0, 0.0, 0.0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.add_child(dim)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(660.0, 0.0)
+	center.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 48)
+	margin.add_theme_constant_override("margin_right", 48)
+	margin.add_theme_constant_override("margin_top", 32)
+	margin.add_theme_constant_override("margin_bottom", 32)
+	panel.add_child(margin)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 22)
+	margin.add_child(column)
+
+	var heading := Label.new()
+	heading.text = "是否保存当前进度？"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 30)
+	column.add_child(heading)
+
+	var desc := Label.new()
+	desc.text = "返回主界面后，未保存的改动将丢失。"
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.add_theme_font_size_override("font_size", 17)
+	desc.add_theme_color_override("font_color", Color(0.8, 0.82, 0.9, 1.0))
+	column.add_child(desc)
+
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 16)
+	column.add_child(buttons)
+	buttons.add_child(_make_save_prompt_button("保存并返回", _on_save_and_return_pressed))
+	buttons.add_child(_make_save_prompt_button("不保存返回", _on_discard_and_return_pressed))
+	buttons.add_child(_make_save_prompt_button("取消", _close_save_prompt))
+
+
+func _make_save_prompt_button(p_text: String, p_callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = p_text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(168.0, 44.0)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.pressed.connect(p_callback)
+	return button
 
 
 ## 按钮文字临时改一下再改回来。用 await 的计时器，不强依赖进程存活

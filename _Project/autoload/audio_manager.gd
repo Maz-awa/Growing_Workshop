@@ -41,6 +41,16 @@ const BGM_EXTENSIONS: Array[String] = [".mp3", ".ogg", ".wav"]
 ## 与命中/放模块同音量会把那些反馈盖掉
 const BGM_VOLUME_DB: float = -10.0
 
+# ---- 全局音量设置 ----
+#
+# 音乐 / 音效各走一条独立总线：play_bgm 与 play_sfx 里的 volume_db 是单次播放的
+# 基准音量，**不能被全局设置覆盖**；总线音量才是玩家在选项里调的全局倍率
+const MUSIC_BUS := &"Music"
+const SFX_BUS := &"SFX"
+## 音量设置文件。**与游戏存档分开**：死亡 / 开始新游戏清 save.json 时不会把音量也清掉
+const SETTINGS_PATH := "user://audio_settings.cfg"
+const SETTINGS_SECTION := "audio"
+
 ## 血量分段 → 曲目。**从低到高排**，取第一个 `ratio <= max_ratio` 的项；
 ## 最后一项的 1.0 是满血兜底，永远命中。
 ## 改分段/改曲子只动这张表，不要改下面的判断逻辑。
@@ -72,6 +82,10 @@ var _bgm_file: String = ""
 ## 血量分档换曲的唯一驱动
 var _health: ShipStats
 
+## 音乐 / 音效全局音量（线性 0~1），选项面板调节的就是这两个值
+var _music_volume: float = 1.0
+var _sfx_volume: float = 1.0
+
 ## 临时指定的曲目（教程、剧情这类「无视血量分档」的场合）
 ## 非空时血量分档完全不参与选曲，免得玩家一掉血就被切走
 var _bgm_override: String = ""
@@ -83,7 +97,12 @@ var _last_frame: Dictionary = {}
 
 ## 启动时扫描音效根目录，把 key -> AudioStream 装进 sfx_map
 func _ready() -> void:
+	# 顺序不能反：总线必须先于任何播放器创建。播放器创建时把 bus 设成
+	# Music / SFX，总线不存在会静默落到 Master，之后拖音量滑块就没反应了
 	_load_sfx(SFX_ROOT)
+	_ensure_bus(MUSIC_BUS)
+	_ensure_bus(SFX_BUS)
+	_load_volume_settings()
 	
 	
 ## 播放一个音效。key 不存在时静默返回，方便素材还没到位时先接调用点
@@ -102,6 +121,7 @@ func play_sfx(p_key: StringName, p_volume_db: float = 0.0, p_force: bool = false
 		player = AudioStreamPlayer.new()
 		player.stream = stream
 		player.max_polyphony = MAX_POLYPHONY
+		player.bus = SFX_BUS
 		add_child(player)
 		_player_map[p_key] = player
 		
@@ -159,6 +179,11 @@ func play_bgm(p_file_name: String = BGM_START, p_volume_db: float = BGM_VOLUME_D
 	if _bgm_player == null:
 		_bgm_player = AudioStreamPlayer.new()
 		_bgm_player.name = "BGMPlayer"
+		_bgm_player.bus = MUSIC_BUS
+		# **BGM 不随 SceneTree.paused 暂停**：死亡画面会暂停整棵场景树，
+		# 默认 INHERIT 会让关羽之歌在暂停瞬间停住；这里固定 ALWAYS，
+		# 回到标题或需要静音的场合由 stop_bgm() 显式停
+		_bgm_player.process_mode = Node.PROCESS_MODE_ALWAYS
 		# **循环靠 finished 重播，不改 stream.loop**：
 		# load() 拿到的是全局缓存的那一份资源，改它的属性会连带影响
 		# 以后任何地方用同一个文件的场合（比如拿它当音效）
@@ -272,3 +297,75 @@ func _bgm_file_for_ratio(p_ratio: float) -> String:
 		if p_ratio <= float(tier["max_ratio"]):
 			return String(tier["file"])
 	return ""
+
+
+# ---- 全局音量设置 ----
+
+## 设置音乐音量（线性 0~1），立即生效并写入设置文件
+func set_music_volume(p_volume: float) -> void:
+	_music_volume = clampf(p_volume, 0.0, 1.0)
+	_apply_bus_volume(MUSIC_BUS, _music_volume)
+	_save_volume_settings()
+
+
+func get_music_volume() -> float:
+	return _music_volume
+
+
+## 设置音效音量（线性 0~1），立即生效并写入设置文件
+func set_sfx_volume(p_volume: float) -> void:
+	_sfx_volume = clampf(p_volume, 0.0, 1.0)
+	_apply_bus_volume(SFX_BUS, _sfx_volume)
+	_save_volume_settings()
+
+
+func get_sfx_volume() -> float:
+	return _sfx_volume
+
+
+## 确保总线存在并接到 Master。返回总线索引
+## **总线是运行期创建，不依赖 default_bus_layout.tres**：本工程没有单独的
+## 总线布局资源，不在这里补建的话导出包里只有 Master，音乐/音效会混在一起
+func _ensure_bus(p_bus_name: StringName) -> int:
+	var index := AudioServer.get_bus_index(p_bus_name)
+	if index == -1:
+		AudioServer.add_bus()
+		index = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, p_bus_name)
+		AudioServer.set_bus_send(index, &"Master")
+	return index
+
+
+## 把线性音量应用到总线上。0 用 mute 实现，避免 linear_to_db(0) 的 -inf 进总线
+func _apply_bus_volume(p_bus_name: StringName, p_linear: float) -> void:
+	var index := AudioServer.get_bus_index(p_bus_name)
+	if index == -1:
+		return
+	if p_linear <= 0.0001:
+		AudioServer.set_bus_mute(index, true)
+		AudioServer.set_bus_volume_db(index, -80.0)
+	else:
+		AudioServer.set_bus_mute(index, false)
+		AudioServer.set_bus_volume_db(index, linear_to_db(p_linear))
+
+
+## 启动时读回音量设置；没有设置文件就保持默认 100%
+## 读失败/损坏不告警也不阻塞启动：音量退回默认比游戏起不来轻得多
+func _load_volume_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) == OK:
+		_music_volume = clampf(float(config.get_value(SETTINGS_SECTION, "music_volume", 1.0)), 0.0, 1.0)
+		_sfx_volume = clampf(float(config.get_value(SETTINGS_SECTION, "sfx_volume", 1.0)), 0.0, 1.0)
+	_apply_bus_volume(MUSIC_BUS, _music_volume)
+	_apply_bus_volume(SFX_BUS, _sfx_volume)
+
+
+## 写入音量设置文件；失败只告警，不打断游戏
+## 每次滑块值变化都会调用：文件只有几十字节，不做防抖，避免拖动中退出丢设置
+func _save_volume_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value(SETTINGS_SECTION, "music_volume", _music_volume)
+	config.set_value(SETTINGS_SECTION, "sfx_volume", _sfx_volume)
+	var error := config.save(SETTINGS_PATH)
+	if error != OK:
+		push_warning("AudioManager：无法保存音量设置，错误码 %d" % error)

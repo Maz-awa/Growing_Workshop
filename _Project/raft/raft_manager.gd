@@ -527,10 +527,12 @@ func can_restore_placement(p_placement: RaftPlacement, p_installed_counts: Dicti
 		return false
 	var cfg := p_placement.config
 	var key := install_key(cfg)
+	if not RunModifiers.can_install_category(cfg.category):
+		return false
 	if cfg.max_install > 0 and int(p_installed_counts.get(key, 0)) >= cfg.max_install:
 		return false
 	if cfg.category == SUPER_WEAPON_CATEGORY \
-			and int(p_installed_counts.get(_SUPER_COUNT_KEY, 0)) >= MAX_SUPER_WEAPONS:
+			and int(p_installed_counts.get(_SUPER_COUNT_KEY, 0)) >= RunModifiers.superweapon_limit():
 		return false
 	var cells := Raft.occupied_cells(p_placement.cell, cfg.size, p_placement.raft_rot)
 	if not is_area_free(cells):
