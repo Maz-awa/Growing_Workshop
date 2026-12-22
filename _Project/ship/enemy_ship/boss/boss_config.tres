@@ -7,6 +7,7 @@
 script = ExtResource("1_cfg")
 max_hp = 640.0
 max_shield = 280.0
+attackInterval = 3.0
 shield_regen_delay = 0.0
 shield_regen_rate = 0.0
 key = &"boss"

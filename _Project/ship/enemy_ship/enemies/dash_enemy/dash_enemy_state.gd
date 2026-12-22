@@ -5,12 +5,10 @@ extends EnemyState
 const DASH_SPEED: float = 190.0
 ## 每隔多久掉头，秒
 const FLIP_TIME: float = 0.42
-const ATTACK_INTERVAL: float = 1.0
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 
 var _direction: float = 1.0
 var _flip_timer: float
-var _attack_timer: float
 
 
 func _init() -> void:
@@ -20,7 +18,6 @@ func _init() -> void:
 func _on_enter() -> void:
 	_direction = 1.0 if randf() < 0.5 else -1.0
 	_flip_timer = FLIP_TIME
-	_attack_timer = ATTACK_INTERVAL
 
 
 func _physics_update(delta: float) -> void:
@@ -44,7 +41,6 @@ func _physics_update(delta: float) -> void:
 
 	enemy_ship.global_position = pos
 
-	_attack_timer -= delta
-	if _attack_timer <= 0.0:
-		enemy_ship.fire_at(enemy_ship.get_target_position(), BULLET_DATA)
-		_attack_timer = ATTACK_INTERVAL
+
+func _attack() -> void:
+	enemy_ship.fire_at(enemy_ship.get_target_position(), BULLET_DATA)

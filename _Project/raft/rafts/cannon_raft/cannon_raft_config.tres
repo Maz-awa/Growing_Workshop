@@ -1,22 +1,23 @@
-[gd_resource type="Resource" script_class="RaftConfig" format=3]
+[gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://cead6234ne6ef"]
 
-[ext_resource type="Script" path="res://_Project/raft/rafts/cannon_raft/cannon_state.gd" id="2_state"]
+[ext_resource type="Script" uid="uid://c6w171us8jebm" path="res://_Project/raft/rafts/cannon_raft/cannon_state.gd" id="2_state"]
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="3_cfg"]
 [ext_resource type="PackedScene" path="res://_Project/raft/prefabs/cannon_raft.tscn" id="3_prefab"]
 
 [resource]
 script = ExtResource("3_cfg")
-prefab_scene = ExtResource("3_prefab")
+display_name = "重炮"
+level = 2
+category = "武器"
+description = "吸收弹药充能，攒满 5 点打出重炮；命中后爆炸，溅射周围敌人"
 ports = {
 4: 1
 }
-display_name = "重炮"
-fire_sfx = &"fire_cannon"
-category = "武器"
-description = "吸收弹药充能，攒满 5 点打出重炮；命中后爆炸，溅射周围敌人"
 can_fire = true
-behavior_script = ExtResource("2_state")
 has_turret = true
 turret_turn_speed = 2.5
-metadata/_custom_type_script = "uid://cgxm206o6gy6p"
+fire_sfx = &"fire_cannon"
 price = 30
+prefab_scene = ExtResource("3_prefab")
+behavior_script = ExtResource("2_state")
+metadata/_custom_type_script = "uid://cgxm206o6gy6p"

@@ -1,36 +1,30 @@
-[gd_resource type="Resource" script_class="RaftConfig" format=3]
+[gd_resource type="Resource" script_class="RaftConfig" format=3 uid="uid://dndjckpnqm7l"]
 
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
 [ext_resource type="PackedScene" path="res://_Project/raft/prefabs/barrage_raft.tscn" id="2_prefab"]
-[ext_resource type="Script" path="res://_Project/raft/rafts/barrage_raft/barrage_state.gd" id="3_state"]
+[ext_resource type="Script" uid="uid://bjqund73wdwr" path="res://_Project/raft/rafts/barrage_raft/barrage_state.gd" id="3_state"]
 
 [resource]
 script = ExtResource("1_cfg")
-prefab_scene = ExtResource("2_prefab")
-ports = {
-1: 1, 2: 1, 4: 1, 8: 1
-}
 display_name = "火雨覆盖炮"
-fire_sfx = &"fire_barrage"
+level = 3
 category = "超级武器"
+description = "超级武器：攒 10 点能量后在 1.6 秒内朝最近敌人周围连续落下 16 发炮弹，每发落地爆炸，形成一片火力覆盖（每船限装 1 个）"
 size = Vector2i(2, 2)
 max_install = 1
-description = "超级武器：攒 10 点能量后在 1.6 秒内朝最近敌人周围连续落下 16 发炮弹，每发落地爆炸，形成一片火力覆盖（每船限装 1 个）"
-run_interval = 0.5
+ports = {
+1: 1,
+2: 1,
+4: 1,
+8: 1
+}
 fire_interval = 2.0
-auto_tick = false
-is_core = false
-generates_ammo = false
 can_fire = true
 has_turret = true
 turret_turn_speed = 3.0
 turret_muzzle_ratio = 0.85
-energy_ratio = 1.0
-armor_break_ratio = 1.0
-speed_ratio = 1.0
-pellet_count_delta = 0
-pellet_energy = 0.0
-ricochet_delta = 0
+fire_sfx = &"fire_barrage"
 price = 110
+prefab_scene = ExtResource("2_prefab")
 behavior_script = ExtResource("3_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

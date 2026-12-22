@@ -8,6 +8,7 @@
 script = ExtResource("1_cfg")
 max_hp = 20.0
 max_shield = 14.0
+attackInterval = 1.4
 key = &"kiter"
 behavior_script = ExtResource("2_state")
 sprite_texture = ExtResource("3_tex")

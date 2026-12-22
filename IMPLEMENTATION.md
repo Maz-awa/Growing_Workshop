@@ -241,6 +241,10 @@ price  prefab_scene  visual_state_script  behavior_script  state_scripts
 - `fire_at(target_pos, data)`：复制一份 `BulletData`、设 `faction`、挂到 `current_scene`。
 - 血条是 `HealthBar/ShieldBar` + `HealthBar/BodyBar`，宽度由 `@export bar_width` 控制（BOSS 用 120）。
 - `EnemyStats` 在 `ShipStats` 之上加「护盾延迟回充」；`tick_regen()` 由 `EnemyShip._physics_process` 驱动。
+- 敌人攻击冷却统一由 `EnemyState` 基类管理：时长取 `EnemyConfig.attackInterval`（<= 0 视为不攻击），
+  状态进入时重置，`physics_update()` 先跑子类 `_physics_update()` 再倒计时，到点调用 `_attack()` 并重新计时。
+  子类只覆写 `_attack()`，不要再保存 `_attack_timer` / `ATTACK_INTERVAL`。
+  `EnemyState.on_enter()` 覆写了实函数，但只负责重置冷却，再调 `super()` 走原来的 `_on_enter()` 钩子。
 
 ### `EnemyManager`
 
@@ -324,6 +328,10 @@ price  prefab_scene  visual_state_script  behavior_script  state_scripts
   - 音乐：单独一个播放器；`BGM_HP_TIERS` 按血量比例选曲；`set_bgm_override()` / `clear_bgm_override()`
 	用于教程与 BOSS；循环靠 `finished` 重播（不改 `stream.loop`）。
 - `SaveManager`：`user://save.json`，只读写 JSON；比当前版本**新**的档拒收，旧的读进来靠 `from_dict()` 迁移。
+- `DevMenu`（autoload）：全局开发者菜单。标题界面「开发者」按钮或游戏内 **F2** 打开 / 关闭（Esc 关闭）；
+  「无敌模式」开关只存在本次进程里，不写存档。`god_mode` 为 true 时
+  `PlayerShip.take_damage()` / `take_true_damage()` 直接返回 0（木筏受击也转投到玩家船，一并免疫）。
+  菜单挂在 CanvasLayer 300，压过标题、场景 UI、商店与死亡 / 胜利层。
 
 ---
 

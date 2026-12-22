@@ -2,35 +2,24 @@ extends EnemyState
 
 
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/big_enemy/big_enemy_bullet_data.tres")
-## 两轮之间的秒数
-const ATTACK_INTERVAL: float = 1.6
-## 每轮发射的子弹数量
-const BULLET_COUNT: int = 32
+## 每轮发射的子弹数量（原 32，减半以降低弹幕峰值和性能压力）
+const BULLET_COUNT: int = 16
 ## 环上取目标点用的半径，只影响朝向，不影响子弹落点
 const RING_RADIUS: float = 100.0
-
-var _timer: float = 0.0
 
 
 func _init() -> void:
 	state_name = &"attack"
 	
 	
-## 进入立刻打一发再起计时：出场第一轮弹幕不等 2 秒，压迫感来自这里
-func _on_enter() -> void:
-	# 进入立刻打一发
-	_fire_ring()
-	_timer = ATTACK_INTERVAL
+## 本状态没有移动逻辑；环形弹幕由基类按配置冷却自动触发
+func _physics_update(_delta: float) -> void:
+	pass
 	
 	
-## 按 ATTACK_INTERVAL 循环打环形弹幕。本状态没有出口，进入后不会自己退出
-func _physics_update(delta: float) -> void:
-	_timer -= delta
-	if _timer > 0.0:
-		return
-		
+## 一次攻击：以自身为圆心均匀打一圈
+func _attack() -> void:
 	_fire_ring()
-	_timer = ATTACK_INTERVAL
 	
 	
 ## 以自身为圆心均匀打一圈，每颗子弹朝环上的一个点飞

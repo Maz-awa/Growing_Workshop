@@ -4,18 +4,11 @@ extends EnemyState
 
 const MOVE_SPEED: float = 150.0
 const STOP_DISTANCE: float = 70.0
-const ATTACK_INTERVAL: float = 1.0
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
-
-var _attack_timer: float
 
 
 func _init() -> void:
 	state_name = &"shard"
-
-
-func _on_enter() -> void:
-	_attack_timer = 0.6
 
 
 func _physics_update(delta: float) -> void:
@@ -24,7 +17,6 @@ func _physics_update(delta: float) -> void:
 	if to_target.length() > STOP_DISTANCE:
 		enemy_ship.global_position += to_target.normalized() * MOVE_SPEED * delta
 
-	_attack_timer -= delta
-	if _attack_timer <= 0.0:
-		enemy_ship.fire_at(target_pos, BULLET_DATA)
-		_attack_timer = ATTACK_INTERVAL
+
+func _attack() -> void:
+	enemy_ship.fire_at(enemy_ship.get_target_position(), BULLET_DATA)

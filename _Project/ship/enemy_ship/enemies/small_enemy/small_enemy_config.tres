@@ -8,6 +8,7 @@
 script = ExtResource("1_cfg")
 max_hp = 10.0
 max_shield = 16.0
+attackInterval = 0.3
 key = &"small"
 scale = 0.6
 behavior_script = ExtResource("2_state")

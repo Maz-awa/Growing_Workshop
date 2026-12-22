@@ -6,6 +6,7 @@
 
 [resource]
 script = ExtResource("3_cfg")
+level = 2
 prefab_scene = ExtResource("3_prefab")
 size = Vector2i(2, 2)
 ports = {

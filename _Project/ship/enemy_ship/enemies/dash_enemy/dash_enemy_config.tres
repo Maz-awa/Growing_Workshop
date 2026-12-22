@@ -8,6 +8,7 @@
 script = ExtResource("1_cfg")
 max_hp = 16.0
 max_shield = 12.0
+attackInterval = 1.0
 key = &"dash"
 behavior_script = ExtResource("2_state")
 sprite_texture = ExtResource("3_tex")

@@ -193,7 +193,15 @@ func fire_at(p_target_position: Vector2, p_data: BulletData) -> void:
 	bullet.add_to_group(&"world_bullet")
 	get_tree().current_scene.add_child(bullet)
 	bullet.global_position = global_position
-	bullet.despawn_bounds = despawn_bounds
+	# 敌人子弹以玩家视野外扩后的战斗区作为出界范围，飞出即销毁；
+	# 地图边界 despawn_bounds 仍作为没有战斗区数据时的兜底（玩家子弹不受影响）
+	var bullet_bounds: Rect2 = despawn_bounds
+	var combat_bounds: Variant = extra_data.get(&"play_bounds")
+	if combat_bounds is Rect2:
+		var rect: Rect2 = combat_bounds
+		if rect.has_area():
+			bullet_bounds = rect
+	bullet.despawn_bounds = bullet_bounds
 	
 	
 ## 取 EnemyStats 视图。基类 `stats` 是 ShipStats，强转失败时报出来

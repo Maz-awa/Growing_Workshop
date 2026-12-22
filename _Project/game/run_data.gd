@@ -29,8 +29,10 @@ extends Resource
 ## v16：商店货架从 6 格扩到 10 格（旧档里 6 格货架会在下次打开商店时重抽并补满）
 ## v17：开始新游戏时选择职业与携带传家宝；记录本局累计花费金币（商人加成）
 ## v18：随机奖励装置引入商店免费刷新次数 shop_free_refreshes；货架槽位数可随传家宝 +2
+## v19：商店等级 shop_level（默认 1）；按等级刷新概率与槽位成长
+## v20：商店升级费用 currentShopUpgradeCost
 ## 旧版存档没有背包概念，升级后按新档重开，起始候选由 Sandbox 发
-const CURRENT_VERSION: int = 18
+const CURRENT_VERSION: int = 20
 
 @export var version: int = CURRENT_VERSION
 ## 玩家放在船上的木筏，不含核心木筏（核心永远由 PlayerShip 的初始布局生成）
@@ -91,9 +93,11 @@ const CURRENT_VERSION: int = 18
 ## 达到 `wave_configs.size()` 表示普通波全清完，下一场是 BOSS 战
 @export var wave_index: int = 0
 
-## 商店本轮随机货架：固定 SHOP_OFFER_COUNT 个槽位，存 RaftConfig.resource_path。
-## 空串 = 该槽已售出，等下次刷新补货。**长度固定为 10**：旧档缺字段是 []，
-## 而全卖光的档是 10 个空串，两者靠长度区分，不会把卖空误判成未初始化重新白送一轮
+## 商店等级，默认 1。升级后刷新概率与货架槽位数一起成长
+@export var shop_level: int = 1
+## 商店本轮随机货架：槽位数由商店等级（与随机奖励装置）决定，存 RaftConfig.resource_path。
+## 空串 = 该槽已售出，等下次刷新补货。**长度必须等于当前货架槽位数**：旧档缺字段是 []，
+## 而全卖光的档是等长空串，两者靠长度区分，不会把卖空误判成未初始化重新白送一轮
 @export var shop_offers: Array[String] = []
 ## 玩家手动刷新商店的次数（X）。下次手动刷新费用 = X * 2 + 15；
 ## 波次结束的自动刷新免费，不增加这里
@@ -126,15 +130,24 @@ static var current_wave_number: int = 1
 static var level_scale: float = 1.0
 
 ## 商店随机货架的槽位数与手动刷新价格公式：
-## 第 X+1 次手动刷新价格 = X * 2 + 15（X = 已手动刷新次数），即 15 / 17 / 19...
-const SHOP_OFFER_COUNT: int = 10
-const SHOP_REFRESH_BASE_COST: int = 15
-const SHOP_REFRESH_COST_STEP: int = 2
-
+## 每次刷新价格都涨1.5倍
+const SHOP_OFFER_COUNT: int = 3
+const SHOP_REFRESH_BASE_COST: int = 10
+const SHOP_REFRESH_COST_STEP: float = 1.5
+var currentShopRefreshCost: int = SHOP_REFRESH_BASE_COST
+## 商店升级费用：初始 50；之后每次升级费用 = 上一级费用 × 1.2 + 10
+const SHOP_UPGRADE_BASE_COST: int = 50
+const SHOP_UPGRADE_COST_MULTIPLIER: float = 1.2
+const SHOP_UPGRADE_COST_ADD: int = 10
+var currentShopUpgradeCost: int = SHOP_UPGRADE_BASE_COST
+## 商店升级时，低等级模块概率的缩减比例（相对当前概率）
+const SHOP_LEVEL_REDUCTION_RATIO: float = 0.4
+## 概率再分配的三个目标：当前等级-2、当前等级-1、当前等级，权重 4:3:2
+const SHOP_LEVEL_DISTRIBUTE_WEIGHTS: Array[int] = [4, 3, 2]
 ## 新档起始金币。**不能给 0**：0 金币开局等于「一块模块都买不起」、
 ## 玩家第一眼看到的就是什么都做不了，而界面不会报任何错。
 ## 1000 够买几件基础模块，但不足以把整条船铺满，需要取舍和刷新
-const STARTER_GOLD: float = 1000.0
+const STARTER_GOLD: float = 100.0
 
 ## 本局已获得的金币，唯一货币。原料弹药只是中间产物，不落盘
 ##
@@ -166,17 +179,96 @@ static func spend_gold(p_amount: float) -> bool:
 	return true
 
 
-## 下一次手动刷新要花的金币。X = 已手动刷新次数：首次 X=0 → 15，之后每刷一次 +2
-func shop_refresh_cost() -> int:
-	return SHOP_REFRESH_BASE_COST + shop_refresh_count * SHOP_REFRESH_COST_STEP
+## 下一次手动刷新要花的金币。
+func shop_refresh_cost() -> int:	
+	return (int)(currentShopRefreshCost * SHOP_REFRESH_COST_STEP+5)
 
 
-## 随机刷新货架：从所有 price > 0 的模块里不重复抽当前货架槽位数个
-## （基础 10 格，随机奖励装置 +2）。p_required 里的路径优先放进货架
-## （教程要保证小推进器/普通必出），再从其余池子随机补齐；
-## 池子不足时用空串补满槽位，保证数组长度恒定
+## 当前商店等级对应的货架槽位数
+func get_shop_offer_count() -> int:
+	return RunModifiers.shop_offer_count(shop_level)
+
+
+## 当前这一次商店升级需要的金币
+func shop_upgrade_cost() -> int:
+	return maxi(currentShopUpgradeCost, 0)
+
+
+## 升级商店等级并扣费；金币不足返回 false。
+## 升级只改变等级、概率和槽位数，**不会重新抽取当前货架**；
+## 已有货架槽位保持不变，新增槽位用空串占位，等下次刷新/波次清场时补货。
+func upgrade_shop_level() -> bool:
+	var cost := shop_upgrade_cost()
+	if not spend_gold(float(cost)):
+		return false
+	shop_level = maxi(shop_level, 1) + 1
+	currentShopUpgradeCost = int(round(
+		float(cost) * SHOP_UPGRADE_COST_MULTIPLIER + float(SHOP_UPGRADE_COST_ADD)
+	))
+	# 已生成过货架时只扩展槽位，保留原有商品；空货架留给 ensure_shop_offers 首次抽取
+	if not shop_offers.is_empty():
+		var offer_count := get_shop_offer_count()
+		while shop_offers.size() < offer_count:
+			shop_offers.append("")
+	return true
+
+
+## 计算当前商店等级下各等级的出货概率。
+## 返回数组下标 0 对应 1 级模块，下标 1 对应 2 级，以此类推，和恒为 1。
+##
+## 升级到 X 级时：
+## 1. X-2 及以下等级的现有概率各自缩减 40%（相对各自当前概率）；
+## 2. 若没有符合条件的等级，则缩减 1 级概率的 40%；
+## 3. 减少的总概率按 4:3:2 分给 X-2、X-1、X 级；
+## 4. 1 级永远不参与分配；目标等级小于 1 或等于 1 时，
+##    把它的权重去掉后按剩余权重比例分给其他目标。
+func get_shop_level_probabilities() -> Array[float]:
+	var probs: Array[float] = [1.0]
+	for level in range(2, maxi(shop_level, 1) + 1):
+		probs.resize(level)
+		var freed := 0.0
+		var had_eligible := false
+		# 低于当前等级两级及以上：1 级到 (level-2) 级
+		for index in range(level - 2):
+			if probs[index] <= 0.0:
+				continue
+			var reduction := probs[index] * SHOP_LEVEL_REDUCTION_RATIO
+			probs[index] -= reduction
+			freed += reduction
+			had_eligible = true
+		if not had_eligible:
+			var reduction := probs[0] * SHOP_LEVEL_REDUCTION_RATIO
+			probs[0] -= reduction
+			freed += reduction
+
+		var target_indices: Array[int] = []
+		var target_weights: Array[float] = []
+		var total_weight := 0.0
+		var first_target_level := level - 2
+		for offset in range(SHOP_LEVEL_DISTRIBUTE_WEIGHTS.size()):
+			var target_level := first_target_level + offset
+			# 1 级永远不参与分配；0 级及以下同样无意义
+			if target_level <= 1:
+				continue
+			var weight := float(SHOP_LEVEL_DISTRIBUTE_WEIGHTS[offset])
+			target_indices.append(target_level - 1)
+			target_weights.append(weight)
+			total_weight += weight
+
+		if total_weight <= 0.0:
+			continue
+		for i in target_indices.size():
+			probs[target_indices[i]] += freed * target_weights[i] / total_weight
+	return probs
+
+
+## 随机刷新货架：从所有 price > 0 的模块里不重复抽当前货架槽位数个。
+## 槽位数 = 基础槽位 + 商店等级成长 + 随机奖励装置 +2；
+## 先按商店等级概率抽取等级，再在该等级剩余模块中随机取一个；
+## p_required 里的路径优先放进货架（教程要保证小推进器/普通必出）。
+## 池子不足时用空串补满槽位，保证数组长度恒定。
 func roll_shop_offers(p_configs: Array[RaftConfig], p_required: Array[String] = []) -> void:
-	var offer_count := RunModifiers.shop_offer_count()
+	var offer_count := get_shop_offer_count()
 	var pool: Array[RaftConfig] = []
 	for config in p_configs:
 		if config != null and config.price > 0.0 \
@@ -188,15 +280,44 @@ func roll_shop_offers(p_configs: Array[RaftConfig], p_required: Array[String] = 
 			if config.resource_path == required_path and not picked.has(config):
 				picked.append(config)
 				break
-	var rest: Array[RaftConfig] = []
+	var remaining: Array[RaftConfig] = []
 	for config in pool:
 		if not picked.has(config):
-			rest.append(config)
-	rest.shuffle()
-	for config in rest:
-		if picked.size() >= offer_count:
-			break
-		picked.append(config)
+			remaining.append(config)
+	remaining.shuffle()
+	var probabilities := get_shop_level_probabilities()
+	while picked.size() < offer_count and not remaining.is_empty():
+		# 只统计“还有剩余模块”的等级；等级超过商店等级或者概率为 0 的等级权重为 0
+		var level_weights: Dictionary = {}
+		for config in remaining:
+			var lvl := maxi(config.level, 1)
+			if lvl <= probabilities.size():
+				level_weights[lvl] = probabilities[lvl - 1]
+		var total_weight := 0.0
+		for weight in level_weights.values():
+			total_weight += float(weight)
+
+		var chosen_level := -1
+		if total_weight > 0.0:
+			var roll := randf() * total_weight
+			var accumulated := 0.0
+			for lvl in level_weights.keys():
+				accumulated += float(level_weights[lvl])
+				if roll < accumulated:
+					chosen_level = int(lvl)
+					break
+		var chosen_index := -1
+		if chosen_level >= 1:
+			for i in remaining.size():
+				if maxi(remaining[i].level, 1) == chosen_level:
+					chosen_index = i
+					break
+		# 概率兜底：没有可用的等级权重时，从剩余池随机取
+		if chosen_index < 0:
+			chosen_index = randi() % remaining.size()
+		picked.append(remaining[chosen_index])
+		remaining.remove_at(chosen_index)
+
 	shop_offers.clear()
 	for i in mini(picked.size(), offer_count):
 		shop_offers.append(picked[i].resource_path)
@@ -207,7 +328,7 @@ func roll_shop_offers(p_configs: Array[RaftConfig], p_required: Array[String] = 
 ## 打开商店时补一次初始货架：新档/旧档没有足够槽位，或槽里路径在当前目录里不存在时重抽。
 ## **全部空串（售罄）不算未初始化**：不能因为重开面板就白送一轮
 func ensure_shop_offers(p_configs: Array[RaftConfig], p_required: Array[String] = []) -> bool:
-	var offer_count := RunModifiers.shop_offer_count()
+	var offer_count := get_shop_offer_count()
 	var valid_paths := {}
 	for config in p_configs:
 		if config != null and config.price > 0.0 \
@@ -283,8 +404,11 @@ func to_dict() -> Dictionary:
 		"wave_index": wave_index,
 		"buffs": _buffs_to_array(),
 		# 商店货架与手动刷新次数（v15）
+		"shop_level": shop_level,
 		"shop_offers": shop_offers,
 		"shop_refresh_count": shop_refresh_count,
+		"currentShopRefreshCost": currentShopRefreshCost,
+		"currentShopUpgradeCost": currentShopUpgradeCost,
 		"shop_free_refreshes": shop_free_refreshes,
 		"free_refresh_granted_wave": free_refresh_granted_wave,
 		# 职业、携带传家宝与累计花费（v17）
@@ -434,6 +558,11 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 
 	# 商店货架与手动刷新次数（v15）。缺字段 = 尚未生成货架，第一次打开商店时再随机抽；
 	# 这里原样保留空串槽位（已售出），「全部售罄」与「未初始化」靠数组长度区分
+	var raw_shop_level: Variant = p_dict.get("shop_level", 1)
+	if raw_shop_level is float or raw_shop_level is int:
+		data.shop_level = maxi(int(raw_shop_level), 1)
+	else:
+		data.shop_level = 1
 	var raw_offers: Variant = p_dict.get("shop_offers", [])
 	if raw_offers is Array:
 		for entry in raw_offers as Array:
@@ -443,6 +572,16 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 		data.shop_refresh_count = maxi(int(raw_refresh_count), 0)
 	else:
 		data.shop_refresh_count = 0
+	var rawCurrentRefreshCost: Variant = p_dict.get("currentShopRefreshCost", SHOP_REFRESH_BASE_COST)
+	if rawCurrentRefreshCost is float or rawCurrentRefreshCost is int:
+		data.currentShopRefreshCost = maxi(int(rawCurrentRefreshCost), 0)
+	else:
+		data.currentShopRefreshCost = SHOP_REFRESH_BASE_COST
+	var raw_upgrade_cost: Variant = p_dict.get("currentShopUpgradeCost", SHOP_UPGRADE_BASE_COST)
+	if raw_upgrade_cost is float or raw_upgrade_cost is int:
+		data.currentShopUpgradeCost = maxi(int(raw_upgrade_cost), 0)
+	else:
+		data.currentShopUpgradeCost = SHOP_UPGRADE_BASE_COST
 	var raw_free_refreshes: Variant = p_dict.get("shop_free_refreshes", 0)
 	if raw_free_refreshes is float or raw_free_refreshes is int:
 		data.shop_free_refreshes = maxi(int(raw_free_refreshes), 0)

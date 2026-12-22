@@ -7,8 +7,6 @@ const KEEP_DISTANCE: float = 120.0
 const DISTANCE_BUFFER: float = 40.0
 const RETREAT_SPEED: float = 110.0
 const APPROACH_SPEED: float = 90.0
-## 两轮三连发之间的间隔，秒
-const ATTACK_INTERVAL: float = 1.4
 const BULLET_DATA: BulletData = preload("res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres")
 ## 相邻两发之间的角度偏移，度
 const SPREAD_DEGREE: float = 8.0
@@ -16,15 +14,9 @@ const SPREAD_OFFSETS: Array[float] = [-SPREAD_DEGREE, 0.0, SPREAD_DEGREE]
 ## 取瞄准点用的半径，只影响朝向，不影响落点
 const AIM_RADIUS: float = 100.0
 
-var attack_timer: float
-
 
 func _init() -> void:
 	state_name = &"kiter"
-
-
-func _on_enter() -> void:
-	attack_timer = ATTACK_INTERVAL
 
 
 ## 距离小于 KEEP_DISTANCE 就沿反方向退，超过 KEEP_DISTANCE + 60 再靠近；
@@ -46,10 +38,9 @@ func _physics_update(delta: float) -> void:
 	if bounds.size.x > 0.0 and bounds.size.y > 0.0:
 		enemy_ship.global_position = enemy_ship.global_position.clamp(bounds.position, bounds.end)
 
-	attack_timer -= delta
-	if attack_timer <= 0.0:
-		_fire_spread(target_pos)
-		attack_timer = ATTACK_INTERVAL
+
+func _attack() -> void:
+	_fire_spread(enemy_ship.get_target_position())
 
 
 func _fire_spread(p_target_pos: Vector2) -> void:

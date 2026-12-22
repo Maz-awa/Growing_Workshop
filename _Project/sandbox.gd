@@ -42,6 +42,9 @@ var raft_configs: Array[RaftConfig] = []
 func _ready() -> void:
 	_load_raft_configs()
 	run_data = _load_run_data()
+	var initRaftIndex = raft_configs.find_custom(func(n): return n.display_name == "普通")
+	if(initRaftIndex != -1):
+		run_data.bag.append(raft_configs[initRaftIndex])
 	# 推进器的动作名是运行时注册的，InputMap 的改动不落盘。
 	# **必须在场景创建之前重建**：动作不存在时 is_action_pressed
 	# 会每帧刷警告，而且推进器表现为「按不动」，与「压根没配」一模一样

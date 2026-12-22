@@ -169,11 +169,11 @@ static func heirloom_capacity() -> int:
 
 
 ## 所有职业通过普通波次时的保底波次金币：
-## 第 1~5 波：波次 × 200；第 6~8 波：波次 × 350；Boss 波不套用这条。
+## 第 1~10 波：波次 × 200；第 11~16 波：波次 × 350；Boss 波不套用这条。
 static func base_wave_clear_gold(p_wave_number: int) -> int:
-	if p_wave_number <= 0 or p_wave_number > 8:
+	if p_wave_number <= 0 or p_wave_number > 16:
 		return 0
-	if p_wave_number <= 5:
+	if p_wave_number <= 10:
 		return p_wave_number * WAVE_GOLD_EARLY
 	return p_wave_number * WAVE_GOLD_LATE
 
@@ -182,9 +182,9 @@ static func base_wave_clear_gold(p_wave_number: int) -> int:
 static func wave_clear_gold(p_wave_number: int) -> int:
 	var amount := base_wave_clear_gold(p_wave_number)
 	if has_profession(ProfessionCatalog.NAVIGATOR):
-		amount += p_wave_number * 100
+		amount += p_wave_number * 8+25
 	if has_profession(ProfessionCatalog.LAZY):
-		amount += p_wave_number * 20
+		amount += p_wave_number * 5+25
 	return amount
 
 
@@ -204,8 +204,12 @@ static func devil_feast_cooldown_reduction() -> float:
 
 
 ## 随机奖励装置：商店货架 +2 格
-static func shop_offer_count() -> int:
+## 商店升级成长：1 级 0；2 级（首次升级）+2；之后每级再 +1（3 级 +3、4 级 +4……）
+static func shop_offer_count(p_shop_level: int = 1) -> int:
 	var count := RunData.SHOP_OFFER_COUNT
+	var level := maxi(p_shop_level, 1)
+	if level >= 2:
+		count += level
 	if has_heirloom(HEIRLOOM_RANDOM_REWARD):
 		count += RANDOM_REWARD_EXTRA_SHOP_SLOTS
 	return count

@@ -114,7 +114,7 @@ State            实函数管 is_alive 门禁，生命周期拆成 _on_enter / _
 2. 写状态（`extends EnemyState`），`_init` 里声明 `state_name`
 3. 写 `<名字>_config.tres`（`EnemyConfig`），填 `key` / 血量 / `behavior_script`
 
-`EnemyShip` 只提供 `get_target_position()` / `get_aim_position()` / `get_stats()` / `fire_at()` 和 `extra_data` 字典。移动速度、攻击间隔这类数值全写在状态里，配置类不存。
+`EnemyShip` 只提供 `get_target_position()` / `get_aim_position()` / `get_stats()` / `fire_at()` 和 `extra_data` 字典。移动速度这类数值写在状态里；攻击冷却统一读 `EnemyConfig.attackInterval`，由 `EnemyState` 基类每帧倒计时并自动调用子类覆写的 `_attack()`，状态里不要再自己写攻击计时器。
 
 需要外部参数时，往 `enemy.extra_data[&"你的key"]` 塞，状态自己读。`EnemyShip` 不为任何子类预留具体字段。
 

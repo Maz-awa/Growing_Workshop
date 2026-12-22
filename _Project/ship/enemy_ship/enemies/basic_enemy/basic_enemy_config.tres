@@ -2,16 +2,17 @@
 
 [ext_resource type="Script" uid="uid://bivtppqao5wf7" path="res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_state.gd" id="1_piv84"]
 [ext_resource type="Script" uid="uid://cele08cot6kyx" path="res://_Project/ship/enemy_ship/data/enemy_config.gd" id="2_piv84"]
-[ext_resource type="Texture2D" path="res://_Project/Arts/enemies/basic_enemy.png" id="3_tex"]
+[ext_resource type="Texture2D" uid="uid://7bd402co6j08" path="res://_Project/Arts/enemies/basic_enemy.png" id="3_tex"]
 
 [resource]
 script = ExtResource("2_piv84")
-max_hp = 30.0
-max_shield = 28.0
+max_hp = 10.0
+max_shield = 3.0
+attackInterval = 3.0
+shield_regen_delay = 5.0
+shield_regen_rate = 0.2
 key = &"basic"
 behavior_script = ExtResource("1_piv84")
 sprite_texture = ExtResource("3_tex")
 gold_chance = 0.3
-gold_min = 1
-gold_max = 2
 metadata/_custom_type_script = "uid://cele08cot6kyx"

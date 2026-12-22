@@ -1,5 +1,5 @@
 extends Control
-## 开始界面：教程 / 开始新游戏 / 科研 / 选项 / 读取存档 / 退出 六个文字按钮，左下角竖排
+## 开始界面：教程 / 开始新游戏 / 科研 / 选项 / 开发者 / 读取存档 / 退出 七个文字按钮，左下角竖排
 ##
 ## **只负责「选哪个」**：游戏本体仍然是 `sandbox.tscn`，选完就
 ## `change_scene_to_file` 切过去，Sandbox 的 `_ready()` 会照常读档、建场景。
@@ -25,13 +25,14 @@ const BUTTONS: Array[Dictionary] = [
 	{ "text": "开始新游戏", "action": &"new_game" },
 	{ "text": "科研", "action": &"research" },
 	{ "text": "选项", "action": &"options" },
+	{ "text": "开发者", "action": &"developer" },
 	{ "text": "读取存档", "action": &"continue" },
 	{ "text": "退出", "action": &"exit" },
 ]
 const SANDBOX_SCENE := "res://_Project/sandbox.tscn"
 
-## 六个按钮统一尺寸，保证左下角竖排时左边缘对齐。
-## 尺寸/字号按用户要求缩到原来的一半左右，间距也收紧，六个按钮排成一列仍然紧凑
+## 七个按钮统一尺寸，保证左下角竖排时左边缘对齐。
+## 尺寸/字号按用户要求缩到原来的一半左右，间距也收紧，七个按钮排成一列仍然紧凑
 const BUTTON_WIDTH: float = 180.0
 const BUTTON_HEIGHT: float = 48.0
 ## 按钮之间的竖直间距
@@ -323,6 +324,9 @@ func _on_pressed(p_action: StringName) -> void:
 		&"options":
 			# 不退出/不切场景，只弹设置面板（与游戏内共用 OptionsPanel）
 			_options_panel.open()
+		&"developer":
+			# 全局开发者菜单（autoload）：里面有无敌模式开关；游戏内按 F2 也能打开
+			DevMenu.open()
 		&"continue":
 			_start_game()
 		&"exit":
@@ -344,7 +348,7 @@ func _on_class_confirmed(p_profession: String, p_heirlooms: Array) -> void:
 		if not heirloom_id.is_empty() and not RunData.carried_heirlooms.has(heirloom_id):
 			RunData.carried_heirlooms.append(heirloom_id)
 	RunData.spent_gold = 0.0
-	RunData.current_wave_number = 1
+	RunData.current_wave_number = 1	
 	var fresh := RunData.new()
 	fresh.tutorial_done = true
 	SaveManager.write(fresh.to_dict())

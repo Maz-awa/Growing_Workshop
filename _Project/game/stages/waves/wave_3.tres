@@ -6,8 +6,9 @@
 [ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/big_enemy/big_enemy_config.tres" id="4_big"]
 [ext_resource type="Script" path="res://_Project/game/stages/waves/wave_3_state.gd" id="5_state"]
 [ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/rusher_enemy/rusher_enemy_config.tres" id="6_rusher"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/dash_enemy/dash_enemy_config.tres" id="7_dash"]
 
 [resource]
 script = ExtResource("1_cfg")
-enemy_configs = Array[ExtResource("2_type")]([ExtResource("3_basic"), ExtResource("4_big"), ExtResource("6_rusher")])
+enemy_configs = Array[ExtResource("2_type")]([ExtResource("3_basic"), ExtResource("4_big"), ExtResource("6_rusher"), ExtResource("7_dash")])
 behavior_script = ExtResource("5_state")

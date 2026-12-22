@@ -6,14 +6,11 @@ extends EnemyState
 
 ## 像素/秒
 const MOVE_SPEED: float = 16.0
-## 弹幕间隔（秒）
-const VOLLEY_INTERVAL: float = 3.0
 ## 每轮弹幕数量
 const VOLLEY_COUNT: int = 12
 ## 弹幕子弹模板（普通敌人子弹：2.0 能量 / 1.5 破甲 / 弹速 160）
 const VOLLEY_BULLET_PATH := "res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_bullet_data.tres"
 
-var _volley_timer: float = 0.0
 var _volley_bullet: BulletData
 
 
@@ -22,7 +19,6 @@ func _init() -> void:
 
 
 func _on_enter() -> void:
-	_volley_timer = 0.0
 	_volley_bullet = load(VOLLEY_BULLET_PATH) as BulletData
 
 
@@ -33,10 +29,10 @@ func _physics_update(delta: float) -> void:
 	if to_target.length() >= 1.0:
 		enemy_ship.global_position += to_target.normalized() * MOVE_SPEED * delta
 
-	_volley_timer += delta
-	if _volley_timer >= VOLLEY_INTERVAL:
-		_volley_timer = 0.0
-		_fire_volley(target)
+
+## 一次攻击：放一圈放射弹幕
+func _attack() -> void:
+	_fire_volley(enemy_ship.get_target_position())
 
 
 func _fire_volley(p_target: Vector2) -> void:

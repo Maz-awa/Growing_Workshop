@@ -3,7 +3,7 @@ extends Resource
 
 @export var max_hp: float = 3.0
 @export var max_shield: float = 5.0
-
+@export var attackInterval: float = 1.6
 ## 护盾自动恢复：距上次挨打多少秒后开始回盾，<= 0 表示从不恢复
 ## 有延迟才叫「护盾」而不是「第二条血条」：玩家打一轮爆发能压住它，
 ## 但停下来磨嘴皮就会看到它回满，逼玩家在窗口期内把输出打足

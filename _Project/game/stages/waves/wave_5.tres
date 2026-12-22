@@ -10,8 +10,9 @@
 [ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/splitter_enemy/shard_enemy_config.tres" id="8_shard"]
 [ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/healer_enemy/healer_enemy_config.tres" id="9_healer"]
 [ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/shield_enemy/shield_enemy_config.tres" id="10_shield"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/rusher_enemy/rusher_enemy_config.tres" id="11_rusher"]
 
 [resource]
 script = ExtResource("1_cfg")
-enemy_configs = Array[ExtResource("2_type")]([ExtResource("3_basic"), ExtResource("4_small"), ExtResource("5_big"), ExtResource("7_splitter"), ExtResource("8_shard"), ExtResource("9_healer"), ExtResource("10_shield")])
+enemy_configs = Array[ExtResource("2_type")]([ExtResource("3_basic"), ExtResource("4_small"), ExtResource("5_big"), ExtResource("7_splitter"), ExtResource("8_shard"), ExtResource("9_healer"), ExtResource("10_shield"), ExtResource("11_rusher")])
 behavior_script = ExtResource("6_state")

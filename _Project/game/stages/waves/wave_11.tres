@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EnemyWaveConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/game/data/enemy_wave_config.gd" id="1_cfg"]
+[ext_resource type="Script" path="res://_Project/ship/enemy_ship/data/enemy_config.gd" id="2_type"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/basic_enemy/basic_enemy_config.tres" id="3_basic"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/small_enemy/small_enemy_config.tres" id="4_small"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/big_enemy/big_enemy_config.tres" id="5_big"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/dash_enemy/dash_enemy_config.tres" id="6_dash"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/kiter_enemy/kiter_enemy_config.tres" id="7_kiter"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/rusher_enemy/rusher_enemy_config.tres" id="8_rusher"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/splitter_enemy/splitter_enemy_config.tres" id="9_splitter"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/splitter_enemy/shard_enemy_config.tres" id="10_shard"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/healer_enemy/healer_enemy_config.tres" id="11_healer"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/shield_enemy/shield_enemy_config.tres" id="12_shield"]
+[ext_resource type="Script" path="res://_Project/game/stages/waves/wave_11_state.gd" id="20_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+enemy_configs = Array[ExtResource("2_type")]([ExtResource("3_basic"), ExtResource("4_small"), ExtResource("5_big"), ExtResource("6_dash"), ExtResource("7_kiter"), ExtResource("8_rusher"), ExtResource("9_splitter"), ExtResource("10_shard"), ExtResource("11_healer"), ExtResource("12_shield")])
+behavior_script = ExtResource("20_state")

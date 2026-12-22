@@ -150,6 +150,21 @@ func _sync_geometry_center() -> void:
 		geometry_center.position = target
 
 
+## 开发者菜单的「无敌模式」开启时吸收全部普通伤害。
+## 木筏受击最终也转投到这里（Raft.take_damage → ship.take_damage），所以一并覆盖
+func take_damage(damage: Damage) -> float:
+	if DevMenu.god_mode:
+		return 0.0
+	return super.take_damage(damage)
+
+
+## 真实伤害（光束等无视护盾的伤害）同样在无敌模式下吸收
+func take_true_damage(p_energy: float) -> float:
+	if DevMenu.god_mode:
+		return 0.0
+	return super.take_true_damage(p_energy)
+
+
 ## 数值从 @export 灌进 stats，Ship._ready 在创建时就调用
 ## **关卡制已删除，血量不再乘 level_scale**：没有难度成长也就没有成长的理由，
 ## 血量固定为基础值

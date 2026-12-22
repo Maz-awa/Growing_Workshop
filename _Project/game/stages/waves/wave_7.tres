@@ -10,8 +10,10 @@
 [ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/healer_enemy/healer_enemy_config.tres" id="8_healer"]
 [ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/shield_enemy/shield_enemy_config.tres" id="9_shield"]
 [ext_resource type="Script" path="res://_Project/game/stages/waves/wave_7_state.gd" id="10_state"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/small_enemy/small_enemy_config.tres" id="11_small"]
+[ext_resource type="Resource" path="res://_Project/ship/enemy_ship/enemies/kiter_enemy/kiter_enemy_config.tres" id="12_kiter"]
 
 [resource]
 script = ExtResource("1_cfg")
-enemy_configs = Array[ExtResource("2_type")]([ExtResource("3_basic"), ExtResource("4_dash"), ExtResource("5_rusher"), ExtResource("6_splitter"), ExtResource("7_shard"), ExtResource("8_healer"), ExtResource("9_shield")])
+enemy_configs = Array[ExtResource("2_type")]([ExtResource("3_basic"), ExtResource("4_dash"), ExtResource("5_rusher"), ExtResource("6_splitter"), ExtResource("7_shard"), ExtResource("8_healer"), ExtResource("9_shield"), ExtResource("11_small"), ExtResource("12_kiter")])
 behavior_script = ExtResource("10_state")

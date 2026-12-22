@@ -5,6 +5,8 @@ extends Resource
 
 ## 显示名，拼船候选池里用
 @export var display_name: String = ""
+#等級,决定多高等级的商店可以刷出
+@export var level: int = 1
 ## 商店分类。取值见 ShopPanel.CATEGORIES（「武器」「功能」「护盾」「推进」）；
 ## 留空或写错时商店统一归到「功能」
 @export var category: String = ""

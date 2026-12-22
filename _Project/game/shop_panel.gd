@@ -1,14 +1,15 @@
 class_name ShopPanel
 extends Control
-## 模块商店：全屏覆盖面板，一次上架 10 个随机模块
+## 模块商店：全屏覆盖面板，货架槽位数由商店等级与随机奖励装置决定
 ##
 ## 与 ThrusterKeyPanel 同一个套路：全屏遮罩、外部注入数据、关闭时回调。
 ## 货架与刷新次数存在 RunData（shop_offers / shop_refresh_count），
 ## 跨场景、读档都不丢：每次正常波次清场由 VoyageScene 免费自动刷新一次；
-## 玩家也可以点「刷新」花 X*2+15 金币重抽（X = 已手动刷新次数，首次 15）。
+## 玩家也可以点「刷新」重抽。
+## 商店等级 shop_level 默认 1：右侧边栏升级，顶部显示各等级木筏刷新概率。
 ##
 ## 分类来自各模块 .tres 的 `category`（见 CATEGORIES / CATEGORY_HINTS），
-## 分类栏只负责筛选**当前货架这 10 件**，不改变商品本身；新加模块只要在 .tres 里
+## 分类栏只负责筛选**当前货架**，不改变商品本身；新加模块只要在 .tres 里
 ## 写上分类和说明就能进随机池
 ##
 ## **买来的模块只进 bag，不自动摆上船**：铺垫与「开局送 3 块」同一口径，
@@ -42,8 +43,10 @@ const SLOT_SIZE := Vector2(180.0, 196.0)
 ## 卡片里模块预览视口的尺寸
 const PREVIEW_SIZE := Vector2i(160, 70)
 const SLOT_GAP: float = 10.0
-## 10 格货架排成两行（面板内宽约 954，5×180 + 4×10 = 940 放得下）
-const COLUMNS: int = 5
+## 商品网格列数（右侧有升级边栏，4×180 + 3×10 = 750，刚好放进左侧内容区）
+const COLUMNS: int = 4
+## 右侧升级边栏宽度
+const SIDEBAR_WIDTH: float = 170.0
 ## 面板框占屏幕的比例
 const FRAME_WIDTH_RATIO: float = 0.86
 const FRAME_HEIGHT_RATIO: float = 0.86
@@ -88,6 +91,10 @@ var _gold_label: Label
 var _hint_label: Label
 var _count_label: Label
 var _refresh_button: Button
+var _prob_label: Label
+var _shop_level_label: Label
+var _upgrade_info_label: Label
+var _upgrade_button: Button
 ## 商品区的滚动容器。翻页靠它：滚轮、右侧滚动条，**以及按住面板空白处上下拖**
 var _scroll: ScrollContainer
 ## 面板框在本地坐标里的矩形：用来区分「点在框外 = 关闭」和「点在框内 = 拖拽滚动」
@@ -164,10 +171,18 @@ func _build_ui() -> void:
 	margin.mouse_filter = Control.MOUSE_FILTER_PASS
 	frame.add_child(margin)
 
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.mouse_filter = Control.MOUSE_FILTER_PASS
+	margin.add_child(body)
+
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.mouse_filter = Control.MOUSE_FILTER_PASS
-	margin.add_child(column)
+	body.add_child(column)
 
 	# ---- 标题行 ----
 	var header := HBoxContainer.new()
@@ -202,6 +217,15 @@ func _build_ui() -> void:
 	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.pressed.connect(close)
 	header.add_child(close_button)
+
+	# ---- 顶部：各等级刷新概率 ----
+	_prob_label = Label.new()
+	_prob_label.add_theme_font_size_override("font_size", 13)
+	_prob_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.55, 1.0))
+	_prob_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prob_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_prob_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_prob_label)
 
 	# ---- 分类栏 ----
 	var tab_group := ButtonGroup.new()
@@ -271,6 +295,81 @@ func _build_ui() -> void:
 	_grid.mouse_filter = Control.MOUSE_FILTER_PASS
 	scroll.add_child(_grid)
 
+	_build_sidebar(body)
+
+
+## 右侧升级边栏：当前等级、下一级货架格数、升级按钮
+func _build_sidebar(p_parent: Container) -> void:
+	var sidebar := PanelContainer.new()
+	sidebar.custom_minimum_size = Vector2(SIDEBAR_WIDTH, 0.0)
+	sidebar.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sidebar.mouse_filter = Control.MOUSE_FILTER_STOP
+	sidebar.add_theme_stylebox_override("panel", _make_sidebar_style())
+	p_parent.add_child(sidebar)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	sidebar.add_child(margin)
+
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	margin.add_child(column)
+
+	var heading := Label.new()
+	heading.text = "商店升级"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 18)
+	heading.add_theme_color_override("font_color", COLOR_TEXT)
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(heading)
+
+	_shop_level_label = Label.new()
+	_shop_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shop_level_label.add_theme_font_size_override("font_size", 16)
+	_shop_level_label.add_theme_color_override("font_color", COLOR_PRICE)
+	_shop_level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_shop_level_label)
+
+	_upgrade_info_label = Label.new()
+	_upgrade_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_upgrade_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_upgrade_info_label.custom_minimum_size = Vector2(SIDEBAR_WIDTH - 24.0, 0.0)
+	_upgrade_info_label.add_theme_font_size_override("font_size", 13)
+	_upgrade_info_label.add_theme_color_override("font_color", COLOR_MUTED)
+	_upgrade_info_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_upgrade_info_label)
+
+	_upgrade_button = Button.new()
+	_upgrade_button.text = "升级商店"
+	_upgrade_button.focus_mode = Control.FOCUS_NONE
+	_upgrade_button.custom_minimum_size = Vector2(0.0, 44.0)
+	_upgrade_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_upgrade_button.add_theme_font_size_override("font_size", 16)
+	_upgrade_button.pressed.connect(_on_upgrade_pressed)
+	column.add_child(_upgrade_button)
+
+	var hint := Label.new()
+	hint.text = "首次升级：货架 +2\n此后每次升级：货架 +1"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(SIDEBAR_WIDTH - 24.0, 0.0)
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color(0.55, 0.58, 0.66, 1.0))
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(hint)
+
+
+func _make_sidebar_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.10, 0.11, 0.14, 0.98)
+	style.border_color = COLOR_TAB_BORDER
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(5)
+	return style
+
 
 func _make_frame_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -320,6 +419,54 @@ func _category_of(p_config: RaftConfig) -> String:
 	return cat
 
 
+## 刷新顶部概率文本与右侧升级信息
+func _refresh_shop_level_ui() -> void:
+	if run_data == null:
+		if _prob_label != null:
+			_prob_label.text = "当前刷新概率：-"
+		if _shop_level_label != null:
+			_shop_level_label.text = "当前等级：-"
+		if _upgrade_info_label != null:
+			_upgrade_info_label.text = ""
+		if _upgrade_button != null:
+			_upgrade_button.disabled = true
+		return
+
+	var probabilities := run_data.get_shop_level_probabilities()
+	var parts: Array[String] = []
+	for i in probabilities.size():
+		parts.append("%d级 %.1f%%" % [i + 1, probabilities[i] * 100.0])
+	if _prob_label != null:
+		_prob_label.text = "当前刷新概率：%s" % "　".join(parts)
+
+	if _shop_level_label != null:
+		_shop_level_label.text = "当前等级：Lv.%d" % run_data.shop_level
+	var upgrade_cost := run_data.shop_upgrade_cost()
+	if _upgrade_info_label != null:
+		var next_level := run_data.shop_level + 1
+		_upgrade_info_label.text = "升级到 Lv.%d：货架 %d 格" % [
+			next_level,
+			RunModifiers.shop_offer_count(next_level),
+		]
+	if _upgrade_button != null:
+		var can_upgrade := RunData.gold >= upgrade_cost
+		_upgrade_button.text = "升级商店 ¥%d" % upgrade_cost
+		_upgrade_button.disabled = not can_upgrade
+		_upgrade_button.mouse_default_cursor_shape = (
+			Control.CURSOR_POINTING_HAND if can_upgrade else Control.CURSOR_ARROW
+		)
+
+
+## 点击升级：扣费并提升商店等级；不重新抽取当前货架，随后落盘
+func _on_upgrade_pressed() -> void:
+	if run_data == null:
+		return
+	if not run_data.upgrade_shop_level():
+		return
+	SaveManager.write(run_data.to_dict())
+	_rebuild(false)
+
+
 ## 重建分类计数与当前分类的商品网格。**每次重建都按当前金币重算按钮可用状态**：
 ## 只在打开时算一次不够——面板开着的时候转化模块每物理帧都在结算金币，
 ## 玩家看到的按钮状态会和真实金币脱节
@@ -333,8 +480,9 @@ func _rebuild(p_reset_scroll: bool = false) -> void:
 
 	_gold_label.text = "金币 %d" % int(RunData.gold)
 	_sync_tabs()
+	_refresh_shop_level_ui()
 
-	# 当前货架（有效且未售出的槽位）。**只遍历这 10 格，不再遍历整个 configs**：
+	# 当前货架（有效且未售出的槽位）。**只遍历当前货架，不再遍历整个 configs**：
 	# 货架以外的东西本轮商店不卖
 	var offered: Array[RaftConfig] = _offered_configs()
 	var counts := {}
@@ -361,19 +509,18 @@ func _rebuild(p_reset_scroll: bool = false) -> void:
 
 	if _refresh_button != null:
 		if run_data != null:
-			var refresh_cost := run_data.shop_refresh_cost()
-			var offer_count := RunModifiers.shop_offer_count()
+			var offer_count := run_data.get_shop_offer_count()
 			var free_refreshes := maxi(run_data.shop_free_refreshes, 0)
-			var can_refresh := free_refreshes > 0 or RunData.gold >= refresh_cost
+			var can_refresh := free_refreshes > 0 or RunData.gold >= run_data.currentShopRefreshCost;
 			if free_refreshes > 0:
 				_refresh_button.text = "免费刷新 ×%d" % free_refreshes
 			else:
-				_refresh_button.text = "刷新 ¥%d" % refresh_cost
+				_refresh_button.text = "刷新 ¥%d" %  run_data.currentShopRefreshCost
 			_refresh_button.disabled = not can_refresh
 			_refresh_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_refresh \
 				else Control.CURSOR_ARROW
 			_refresh_button.tooltip_text = "刷新 %d 个随机模块（免费刷新剩余 %d；付费刷新 %d 金币，已手动刷新 %d 次）" \
-				% [offer_count, free_refreshes, refresh_cost, run_data.shop_refresh_count]
+				% [offer_count, free_refreshes,  run_data.currentShopRefreshCost, run_data.shop_refresh_count]
 		else:
 			_refresh_button.text = "刷新"
 			_refresh_button.disabled = true
@@ -608,11 +755,10 @@ func _refresh() -> void:
 	if run_data.shop_free_refreshes > 0:
 		run_data.shop_free_refreshes -= 1
 	else:
-		var cost := run_data.shop_refresh_cost()
-		if not RunData.spend_gold(cost):
+		if not RunData.spend_gold(run_data.currentShopRefreshCost):
 			return
 		run_data.shop_refresh_count += 1
-
+		run_data.currentShopRefreshCost = run_data.shop_refresh_cost()
 	run_data.roll_shop_offers(configs, _tutorial_required_paths())
 	# 立刻落盘：不存的话退出游戏再进，钱少了货架还是旧的
 	SaveManager.write(run_data.to_dict())

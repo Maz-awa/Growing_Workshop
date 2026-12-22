@@ -8,6 +8,7 @@
 script = ExtResource("1_cfg")
 max_hp = 26.0
 max_shield = 16.0
+attackInterval = 1.1
 key = &"rusher"
 behavior_script = ExtResource("2_state")
 sprite_texture = ExtResource("3_tex")

@@ -8,6 +8,7 @@
 script = ExtResource("1_cfg")
 max_hp = 24.0
 max_shield = 14.0
+attackInterval = 1.9
 key = &"splitter"
 behavior_script = ExtResource("2_state")
 sprite_texture = ExtResource("3_tex")

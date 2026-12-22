@@ -12,7 +12,7 @@ config_version=5
 
 config/name="第三棒接力"
 run/main_scene="uid://bca5ghctvddee"
-config/features=PackedStringArray("4.7", "Forward Plus")
+config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://_Project/Arts/icon.svg"
 
 [autoload]
@@ -21,6 +21,7 @@ PoolManager="*res://_Project/autoload/pool_manager.gd"
 AudioManager="*res://_Project/autoload/audio_manager.gd"
 SaveManager="*res://_Project/autoload/save_manager.gd"
 ResearchManager="*res://_Project/autoload/research_manager.gd"
+DevMenu="*res://_Project/autoload/dev_menu.gd"
 
 [display]
 

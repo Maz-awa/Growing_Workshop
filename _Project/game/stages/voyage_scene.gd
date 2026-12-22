@@ -506,6 +506,7 @@ func _on_wave_cleared() -> void:
 		# 每次正常波次清场免费自动刷新商店货架（不增加手动刷新次数 X）。
 		# 买走的一格会置空，这里一并补满 6 格，玩家进组装打开商店就是新货
 		run_data.roll_shop_offers(raft_configs)
+		run_data.currentShopRefreshCost = RunData.SHOP_REFRESH_BASE_COST
 		save_now()
 	_begin_intermission(true)
 
