@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/fusion_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/fusion_raft/fusion_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 2
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 2, 2: 1, 8: 1
+}
+display_name = "融合器"
+category = "功能"
+description = "左=1号输入、右=2号输入、上=输出。双标签弹药直接输出；单标签弹药两侧配对，数值叠加、标签合并；两个不同单标签合成双标签时能量额外×1.5"
+price = 30
+behavior_script = ExtResource("3_state")

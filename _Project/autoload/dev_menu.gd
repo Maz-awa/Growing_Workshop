@@ -268,7 +268,10 @@ func _refresh_module_picker() -> void:
 	if raw_configs is Array:
 		for item in raw_configs:
 			if item is RaftConfig:
-				_module_options.append(item as RaftConfig)
+				var config := item as RaftConfig
+				# 传送带等 price = 0 的模块不可购买，不进入开发者菜单的添加列表
+				if config.price > 0.0:
+					_module_options.append(config)
 	_module_options.sort_custom(Callable(self, &"_sort_module_options"))
 
 	for config in _module_options:

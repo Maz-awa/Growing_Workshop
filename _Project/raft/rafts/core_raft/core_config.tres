@@ -10,7 +10,10 @@ prefab_scene = ExtResource("3_prefab")
 ports = {
 1: 2, 2: 2, 4: 2, 8: 2
 }
-run_interval = 1.0
+display_name = "核心"
+description = "四向开口；每 2 秒产出 1 次，单发能量 2"
+run_interval = 2.0
 auto_tick = true
 is_core = true
 generates_ammo = true
+energy_ratio = 2.0

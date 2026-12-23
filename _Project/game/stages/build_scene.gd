@@ -273,8 +273,10 @@ func _restore_layout() -> void:
 		if placement == null or placement.config == null:
 			continue
 		# 尺寸 / 安装上限改动后，老档布局可能放不下：不合法就退回背包，不硬塞进 grid
+		# 传送带不可回收，不合法时直接丢弃，不能塞进背包
 		if not manager.can_restore_placement(placement, installed_counts):
-			run_data.bag.append(placement.config)
+			if not placement.config.resource_path.contains("/belt_"):
+				run_data.bag.append(placement.config)
 			continue
 		var raft := manager.spawn_raft(placement)
 		# 补上的模块也得是停的，否则「组装时模块不跑」只在切换那一刻成立
@@ -409,7 +411,7 @@ func _candidates_from_bag() -> void:
 	if run_data == null:
 		return
 	for config in run_data.bag:
-		if config != null:
+		if config != null and not config.resource_path.contains("/belt_"):
 			candidates.append(config)
 			bag_rots.append(Direction.UP)
 	selected_index = 0 if not candidates.is_empty() else -1
@@ -536,6 +538,9 @@ func _relayout_slot(p_inner: Control, p_raft: Raft, p_label: Label, p_badge: Lab
 ## bag 是存档真相，另外两个只是它的显示副本，漏一处就会「退出重进又变回来」
 func add_candidate(p_config: RaftConfig, p_rot: int) -> void:
 	if p_config == null:
+		return
+	# 传送带不可购买、不可回收，任何路径都不应把它塞进背包
+	if p_config.resource_path.contains("/belt_"):
 		return
 	set_config_rot(p_config, p_rot)
 	candidates.append(p_config)

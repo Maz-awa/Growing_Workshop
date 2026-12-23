@@ -14,7 +14,7 @@ enum Factions {
 ## 能量与破甲的下界，模块倍率再怎么叠也不会低于这个值
 ## 归零会让这颗弹完全不产生效果：打不动护盾也扣不掉血，命中后只是白飞一趟。
 ## 留一个下限，代价类模块就只能「削弱」而不能「废掉」一发弹药
-const MIN_VALUE: float = 0.5
+const MIN_VALUE: float = 0.25
 
 ## 子弹阵营
 @export var faction: Factions = Factions.PLAYER
@@ -58,6 +58,10 @@ const MIN_VALUE: float = 0.5
 
 ## 子弹类型，决定行为与外观；为空时子弹走内置直线移动
 @export var bullet_type: BulletType
+## 附加在弹药数据上的特殊标签。
+## 生产模块把标签写在 BulletType.specialFlags 上；融合器跨类型合并时写到这里，
+## 这样即使下游模块改写了 bullet_type，合并得到的标签也不会丢。
+@export var special_flags: Array[BulletType.SpecialFlags] = []
 
 ## 累积染色，仅用于表现，不参与任何伤害计算
 ## **只在没有子弹类型时才有意义**：有类型就一律显示类型色，
@@ -94,10 +98,25 @@ func make_damage() -> Damage:
 ## Battery 标签只在“吸收”这一步生效，命中敌人时仍用原始 energy。
 func get_absorbed_energy() -> float:
 	var result := energy
-	if bullet_type != null and bullet_type.has_special_flag(BulletType.SpecialFlags.Battery):
+	if has_special_flag(BulletType.SpecialFlags.Battery):
 		result *= 2.0
 	return maxf(result, 0.0)
 
 
 func has_special_flag(p_flag: BulletType.SpecialFlags) -> bool:
+	if special_flags.has(p_flag):
+		return true
 	return bullet_type != null and bullet_type.has_special_flag(p_flag)
+
+
+## 返回子弹当前的完整标签集合（类型上的标签 + 数据上附加的标签），去重
+func get_special_flags() -> Array[BulletType.SpecialFlags]:
+	var result: Array[BulletType.SpecialFlags] = []
+	if bullet_type != null:
+		for flag in bullet_type.specialFlags:
+			if not result.has(flag):
+				result.append(flag)
+	for flag in special_flags:
+		if not result.has(flag):
+			result.append(flag)
+	return result

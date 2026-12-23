@@ -29,6 +29,27 @@ const BAD_LINE := Color(1.0, 0.35, 0.35, 0.9)
 const REGION_FILL := Color(0.35, 1.0, 0.5, 0.16)
 const REGION_LINE := Color(0.35, 1.0, 0.5, 0.5)
 
+## 传送带配置。传送带不是商店商品（price = 0），只能用 F 进入特殊放置模式
+const BELT_STRAIGHT_CONFIG: RaftConfig = preload("res://_Project/raft/rafts/belt_straight_raft/belt_straight_config.tres")
+const BELT_CORNER_CONFIG: RaftConfig = preload("res://_Project/raft/rafts/belt_corner_raft/belt_corner_config.tres")
+const BELT_CORNER_MIRROR_CONFIG: RaftConfig = preload("res://_Project/raft/rafts/belt_corner_raft/belt_corner_mirror_config.tres")
+
+## 传送带模式：不是普通持物，mouse 按下就立刻放置，拖拽继续铺路
+var belt_mode: bool = false
+## F 切换的当前手选形状：false = 直线，true = 转角
+var belt_corner_mode: bool = false
+var _belt_preview: Raft
+var _belt_chain_active: bool = false
+var _last_belt_cell: Vector2i = Vector2i.ZERO
+var _last_belt_input_dir: int = Direction.NONE
+var _last_belt_has_predecessor: bool = false
+## 当前拖拽链的格子顺序与每节输入方向，用于鼠标回拖时撤回传送带
+var _belt_chain_cells: Array[Vector2i] = []
+var _belt_chain_inputs: Array[int] = []
+## Q/E 旋转后的传送带手选朝向；F 切换直线/转角时保留这个朝向
+var belt_hand_rot: int = Direction.UP
+var _prev_f_down: bool = false
+
 var is_holding: bool = false
 ## 手上这一块的配置与朝向
 var held_config: RaftConfig
@@ -66,8 +87,17 @@ var _prev_right_down: bool = false
 func _physics_process(_delta: float) -> void:
 	if not _active:
 		return
-		
-	if is_holding:
+
+	# F 是传送带专用键：持物时先把手里的模块放回背包，再进入传送带模式；
+	# 已经在传送带模式时，再按 F 在直线 / 转角之间切换。
+	var f_down := Input.is_physical_key_pressed(KEY_F)
+	if f_down and not _prev_f_down:
+		_on_f_pressed()
+	_prev_f_down = f_down
+
+	if belt_mode:
+		_update_belt_mode()
+	elif is_holding:
 		_update_holding()
 	else:
 		_update_idle()
@@ -91,6 +121,9 @@ func set_active(p_active: bool) -> void:
 	if not p_active:
 		_prev_left_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		_prev_right_down = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		_prev_f_down = Input.is_physical_key_pressed(KEY_F)
+		if belt_mode:
+			_exit_belt_mode()
 	
 	
 # ---- 未持物：选候选、旋转、拿起、右键拆除 ----
@@ -138,6 +171,10 @@ func _begin_hold() -> void:
 		if index < 0:
 			return
 		held_config = scene.candidates[index]
+		# 传送带不进背包；万一旧存档或异常路径把它塞进来了，也不允许拿起
+		if _is_belt_config(held_config):
+			held_config = null
+			return
 		held_rot = scene.bag_rots[index]
 		held_source = Source.BAG
 		held_index = index
@@ -151,6 +188,13 @@ func _begin_hold() -> void:
 	# 核心不能拿起：它既是整条船的基准，也没有配置以外的意义
 	# 判 is_core 而不是 auto_tick：弹射模块也定时输出，但它是可拿起的普通模块
 	if raft.config != null and raft.config.is_core:
+		return
+	# 传送带不可回收：点到的瞬间直接拆掉，不进入背包/手中
+	if _is_belt_config(raft.config):
+		_manager().remove_raft(_target_cell)
+		refresh_orphan_marks()
+		scene.refit_camera()
+		AudioManager.play_sfx(&"remove", -12.0)
 		return
 		
 	held_config = raft.config
@@ -578,13 +622,369 @@ func _send_back(p_raft: Raft) -> void:
 	var cell: Vector2i = p_raft.cell
 	# 先摘表再回收：queue_free 之后本帧节点还在，但不能再依赖表格
 	_manager().remove_raft(cell)
+	if _is_belt_config(config):
+		return
 	scene.add_candidate(config, rot)
-	
-	
+
+
+# ---- 传送带模式 ----
+
+func _is_belt_config(p_config: RaftConfig) -> bool:
+	return p_config != null and p_config.resource_path.contains("/belt_")
+
+
+func _belt_configs() -> Array[RaftConfig]:
+	return [BELT_STRAIGHT_CONFIG, BELT_CORNER_CONFIG, BELT_CORNER_MIRROR_CONFIG]
+
+
+func _belt_hand_config() -> RaftConfig:
+	return BELT_CORNER_CONFIG if belt_corner_mode else BELT_STRAIGHT_CONFIG
+
+
+## 本地端口方向：传送带只有一个输入、一个输出
+func _belt_local_ports(p_config: RaftConfig) -> Dictionary:
+	var input_dir := Direction.NONE
+	var output_dir := Direction.NONE
+	for dir in Direction.DIRECTIONS:
+		var kind: int = p_config.get_port_kind(dir)
+		if kind == PortKind.INPUT:
+			input_dir = dir
+		elif kind == PortKind.OUTPUT:
+			output_dir = dir
+	return {"input": input_dir, "output": output_dir}
+
+
+func _belt_world_input(p_config: RaftConfig, p_rot: int) -> int:
+	var local: Dictionary = _belt_local_ports(p_config)
+	return Direction.dir_rotate(int(local.get("input", Direction.NONE)), p_rot)
+
+
+func _belt_world_output(p_config: RaftConfig, p_rot: int) -> int:
+	var local: Dictionary = _belt_local_ports(p_config)
+	return Direction.dir_rotate(int(local.get("output", Direction.NONE)), p_rot)
+
+
+## 在候选配置里找一块满足“世界输入 + 世界输出”约束的传送带。
+## p_input / p_output 传 Direction.NONE 表示这一侧不约束。
+func _find_belt_choice(p_input: int, p_output: int, p_only_config: RaftConfig = null) -> Dictionary:
+	var configs: Array[RaftConfig] = []
+	if p_only_config != null:
+		configs.append(p_only_config)
+	else:
+		configs = _belt_configs()
+
+	for config in configs:
+		var local: Dictionary = _belt_local_ports(config)
+		for rot in Direction.DIRECTIONS:
+			var world_in := Direction.dir_rotate(int(local.get("input", Direction.NONE)), rot)
+			var world_out := Direction.dir_rotate(int(local.get("output", Direction.NONE)), rot)
+			if p_input != Direction.NONE and world_in != p_input:
+				continue
+			if p_output != Direction.NONE and world_out != p_output:
+				continue
+			return {"config": config, "rot": rot}
+	return {}
+
+
+func _step_to_dir(p_step: Vector2i) -> int:
+	if p_step.x > 0:
+		return Direction.RIGHT
+	if p_step.x < 0:
+		return Direction.LEFT
+	if p_step.y > 0:
+		return Direction.DOWN
+	if p_step.y < 0:
+		return Direction.UP
+	return Direction.NONE
+
+
+func _on_f_pressed() -> void:
+	if belt_mode:
+		belt_corner_mode = not belt_corner_mode
+		_update_belt_preview()
+		queue_redraw()
+		return
+
+	if is_holding:
+		_return_to_bag()
+		_release_hold()
+
+	belt_mode = true
+	belt_corner_mode = false
+	belt_hand_rot = Direction.UP
+	_belt_chain_active = false
+	_last_belt_has_predecessor = false
+	_last_belt_input_dir = Direction.NONE
+	_belt_chain_cells.clear()
+	_belt_chain_inputs.clear()
+	_create_belt_preview()
+	_update_belt_mode()
+
+
+func _exit_belt_mode() -> void:
+	belt_mode = false
+	belt_corner_mode = false
+	belt_hand_rot = Direction.UP
+	_belt_chain_active = false
+	_last_belt_has_predecessor = false
+	_last_belt_input_dir = Direction.NONE
+	_belt_chain_cells.clear()
+	_belt_chain_inputs.clear()
+	_release_belt_preview()
+	queue_redraw()
+
+
+func _update_belt_mode() -> void:
+	if not belt_mode:
+		return
+
+	# Q/E（以及空格，与持物时一致）旋转手上的传送带
+	if Input.is_action_just_pressed(&"rotate_left"):
+		_rotate_belt_hand(-1)
+	elif Input.is_action_just_pressed(&"rotate_right") or Input.is_action_just_pressed(&"ui_accept"):
+		_rotate_belt_hand(1)
+
+	var screen := get_viewport().get_mouse_position()
+	_target_cell = scene.world_to_cell(scene.get_global_mouse_position())
+	_target_ok = _can_attach(_target_cell, _belt_hand_config(), belt_hand_rot)
+
+	var left_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var right_down := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+
+	if scene.is_in_bag_area(screen):
+		if left_down and not _prev_left_down:
+			_exit_belt_mode()
+			_begin_hold()
+			return
+		_belt_chain_active = false
+		_update_belt_preview()
+		queue_redraw()
+		return
+
+	if right_down and not _prev_right_down:
+		_exit_belt_mode()
+		return
+
+	if left_down and not _prev_left_down:
+		_begin_belt_chain(_target_cell)
+	elif left_down and _belt_chain_active:
+		# 鼠标回拖到链上已有格子：把后面的传送带全部收回
+		var chain_index := _belt_chain_cells.find(_target_cell)
+		if chain_index >= 0:
+			if chain_index < _belt_chain_cells.size() - 1:
+				_retract_belt_chain_to(chain_index)
+		else:
+			_extend_belt_chain_to(_target_cell)
+	elif not left_down:
+		if _prev_left_down:
+			refresh_orphan_marks()
+		_belt_chain_active = false
+
+	_update_belt_preview()
+	queue_redraw()
+
+
+func _rotate_belt_hand(p_step: int) -> void:
+	if p_step == 0:
+		return
+	var delta := Direction.RIGHT if p_step > 0 else Direction.LEFT
+	belt_hand_rot = Direction.dir_rotate(belt_hand_rot, delta)
+	if _belt_preview != null and is_instance_valid(_belt_preview):
+		_belt_preview.raft_rot = belt_hand_rot
+	queue_redraw()
+
+
+func _begin_belt_chain(p_cell: Vector2i) -> void:
+	var config := _belt_hand_config()
+	if not _place_belt_at(p_cell, config, belt_hand_rot):
+		return
+	_last_belt_cell = p_cell
+	_last_belt_input_dir = _belt_world_input(config, belt_hand_rot)
+	_last_belt_has_predecessor = false
+	_belt_chain_cells.clear()
+	_belt_chain_inputs.clear()
+	_belt_chain_cells.append(p_cell)
+	_belt_chain_inputs.append(_last_belt_input_dir)
+	_belt_chain_active = true
+
+
+func _extend_belt_chain_to(p_target: Vector2i) -> void:
+	var guard := 0
+	while _last_belt_cell != p_target and guard < 256:
+		guard += 1
+		var delta := p_target - _last_belt_cell
+		var x_step := Vector2i(1 if delta.x > 0 else -1, 0) if delta.x != 0 else Vector2i.ZERO
+		var y_step := Vector2i(0, 1 if delta.y > 0 else -1) if delta.y != 0 else Vector2i.ZERO
+
+		var first := x_step
+		var second := y_step
+		if x_step == Vector2i.ZERO:
+			first = y_step
+			second = x_step
+		elif y_step != Vector2i.ZERO and absi(delta.y) > absi(delta.x):
+			first = y_step
+			second = x_step
+
+		var extended := false
+		if first != Vector2i.ZERO:
+			extended = _try_extend_one_belt(first)
+		if not extended and second != Vector2i.ZERO:
+			extended = _try_extend_one_belt(second)
+		if not extended:
+			return
+
+
+## 往相邻一格铺一节传送带：
+## 先把上一节改成“保留自身输入方向、输出朝向新格”，
+## 再给新格放一节“输入朝向上一节”的传送带，必要时自动切直线/转角/镜像转角。
+func _try_extend_one_belt(p_step: Vector2i) -> bool:
+	var last_raft := _manager().get_raft(_last_belt_cell) as Raft
+	if last_raft == null or not is_instance_valid(last_raft):
+		return false
+
+	var move_dir := _step_to_dir(p_step)
+	if move_dir == Direction.NONE:
+		return false
+
+	# 保留上一节的输入方向：即使它是链头，也不能把“左进右出”擅自改成“下进右出”。
+	# 只有链头实在无法保持输入（比如需要 180° 掉头）时，才退化成自由选择形状。
+	var last_choice := _find_belt_choice(_last_belt_input_dir, move_dir)
+	if last_choice.is_empty() and not _last_belt_has_predecessor:
+		last_choice = _find_belt_choice(Direction.NONE, move_dir, _belt_hand_config())
+	if last_choice.is_empty():
+		return false
+
+	var new_cell := _last_belt_cell + p_step
+	var new_input := Direction.opposite(move_dir)
+	var new_choice := _find_belt_choice(new_input, Direction.NONE, _belt_hand_config())
+	if new_choice.is_empty():
+		return false
+
+	var new_config := new_choice.get("config") as RaftConfig
+	var new_rot := int(new_choice.get("rot", Direction.UP))
+
+	# 即使新格不能放（越界 / 被占用 / 没接上船），上一节也要先朝向鼠标方向；
+	# 这样拖到障碍物前时，输出口仍然指着你拖拽的方向。
+	_apply_belt_choice(last_raft, last_choice)
+	var applied_config := last_choice.get("config") as RaftConfig
+	var applied_rot := int(last_choice.get("rot", Direction.UP))
+	var applied_input := _belt_world_input(applied_config, applied_rot)
+	_last_belt_input_dir = applied_input
+	if not _belt_chain_inputs.is_empty():
+		_belt_chain_inputs[_belt_chain_inputs.size() - 1] = applied_input
+	if not _can_attach(new_cell, new_config, new_rot):
+		return false
+	if not _place_belt_at(new_cell, new_config, new_rot):
+		return false
+
+	_last_belt_cell = new_cell
+	_last_belt_input_dir = new_input
+	_last_belt_has_predecessor = true
+	_belt_chain_cells.append(new_cell)
+	_belt_chain_inputs.append(new_input)
+	return true
+
+
+func _retract_belt_chain_to(p_index: int) -> void:
+	if p_index < 0 or p_index >= _belt_chain_cells.size() - 1:
+		return
+	for i in range(_belt_chain_cells.size() - 1, p_index, -1):
+		_manager().remove_raft(_belt_chain_cells[i])
+	_belt_chain_cells.resize(p_index + 1)
+	_belt_chain_inputs.resize(p_index + 1)
+	_last_belt_cell = _belt_chain_cells[p_index]
+	_last_belt_input_dir = _belt_chain_inputs[p_index]
+	_last_belt_has_predecessor = p_index > 0
+
+
+func _place_belt_at(p_cell: Vector2i, p_config: RaftConfig, p_rot: int) -> bool:
+	if not _can_attach(p_cell, p_config, p_rot):
+		return false
+	var raft := scene.instantiate_prefab(p_config) as Raft
+	if raft == null:
+		return false
+	raft.config = p_config
+	raft.raft_rot = p_rot
+	raft.logic_enabled = false
+	_manager().place_raft(raft, p_cell)
+	scene.refit_camera()
+	AudioManager.play_sfx(&"install", -10.0)
+	return true
+
+
+func _apply_belt_choice(p_raft: Raft, p_choice: Dictionary) -> void:
+	var config := p_choice.get("config") as RaftConfig
+	if config == null:
+		return
+	var rot := int(p_choice.get("rot", Direction.UP))
+	# 同一配置只转朝向；要换直线 / 转角 / 镜像转角时必须重建实例，
+	# 因为贴图和 flip_h 来自 prefab，apply_config() 不会换 prefab。
+	if p_raft.config == config:
+		p_raft.raft_rot = rot
+		p_raft.logic_enabled = false
+		_manager().mark_links_dirty()
+		return
+
+	var cell := p_raft.cell
+	_manager().remove_raft(cell)
+	var new_raft := scene.instantiate_prefab(config) as Raft
+	if new_raft == null:
+		return
+	new_raft.config = config
+	new_raft.raft_rot = rot
+	new_raft.logic_enabled = false
+	_manager().place_raft(new_raft, cell)
+	_manager().mark_links_dirty()
+
+
+func _create_belt_preview() -> void:
+	_release_belt_preview()
+	var config := _belt_hand_config()
+	var preview := scene.instantiate_prefab(config) as Raft
+	if preview == null:
+		return
+	preview.set_physics_process(false)
+	preview.logic_enabled = false
+	preview.collision_layer = 0
+	preview.collision_mask = 0
+	add_child(preview)
+	preview.remove_from_group(&"raft")
+	preview.apply_config(config)
+	preview.raft_rot = belt_hand_rot
+	_belt_preview = preview
+
+
+func _update_belt_preview() -> void:
+	if not belt_mode:
+		_release_belt_preview()
+		return
+	if _belt_preview == null or not is_instance_valid(_belt_preview):
+		_create_belt_preview()
+	if _belt_preview == null:
+		return
+
+	var config := _belt_hand_config()
+	if _belt_preview.config != config:
+		_create_belt_preview()
+		if _belt_preview == null:
+			return
+	_belt_preview.raft_rot = belt_hand_rot
+	_belt_preview.cell = _target_cell
+	_belt_preview.position = _belt_preview.get_center()
+	_belt_preview.visible = not _belt_chain_active and not scene.is_in_bag_area(get_viewport().get_mouse_position())
+	_belt_preview.modulate = Color.WHITE if _target_ok else BAD_TINT
+
+
+func _release_belt_preview() -> void:
+	if _belt_preview != null and is_instance_valid(_belt_preview):
+		_belt_preview.queue_free()
+	_belt_preview = null
+
+
 # ---- 绘制 ----
 
 func _draw() -> void:
-	if not is_holding:
+	if not is_holding and not belt_mode:
 		return
 		
 	# 失败时把能连成的整片区域画出来：绿色就是「这块只能连到这个孤岛」

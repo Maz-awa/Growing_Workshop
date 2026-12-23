@@ -9,13 +9,14 @@ script = ExtResource("1_cfg")
 level = 2
 prefab_scene = ExtResource("2_prefab")
 ports = {
-1: 2, 2: 2, 4: 2, 8: 2
+1: 2
 }
 display_name = "电池发生器"
 category = "功能"
-description = "每 2 秒生成一枚带「Battery」标签的弹药：被模块作为能量吸收时能量翻倍"
-run_interval = 2.0
+description = "单开口；每 3 秒产出 1 次，单发能量 1.5；被模块作为能量吸收时能量翻倍（Battery）"
+run_interval = 3.0
 auto_tick = true
 generates_ammo = true
+energy_ratio = 1.5
 bullet_type = ExtResource("3_type")
 price = 30

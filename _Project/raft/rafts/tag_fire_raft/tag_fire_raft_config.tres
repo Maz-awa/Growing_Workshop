@@ -9,13 +9,14 @@ script = ExtResource("1_cfg")
 level = 2
 prefab_scene = ExtResource("2_prefab")
 ports = {
-1: 2, 2: 2, 4: 2, 8: 2
+1: 2
 }
 display_name = "灼燃发生器"
 category = "功能"
-description = "每 2 秒生成一枚带「Fire」标签的弹药：命中时按能量施加灼燃"
+description = "单开口；每 2 秒产出 1 次，单发能量 1；命中时按能量施加灼燃（Fire）"
 run_interval = 2.0
 auto_tick = true
 generates_ammo = true
+energy_ratio = 1.0
 bullet_type = ExtResource("3_type")
 price = 30

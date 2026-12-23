@@ -12,9 +12,10 @@ ports = {
 }
 display_name = "聚能"
 category = "功能"
-description = "每 2 秒自动生成一枚弹药"
-run_interval = 2.0
+description = "四向开口；每 4 秒产出 1 次，单发能量 2"
+run_interval = 4.0
 auto_tick = true
 generates_ammo = true
+energy_ratio = 2.0
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 25

@@ -9,13 +9,14 @@ script = ExtResource("1_cfg")
 level = 3
 prefab_scene = ExtResource("2_prefab")
 ports = {
-1: 2, 2: 2, 4: 2, 8: 2
+1: 2
 }
 display_name = "蔓生发生器"
 category = "功能"
-description = "每 2 秒生成一枚带「Growth」标签的弹药：命中时传播或施加蔓生"
-run_interval = 2.0
+description = "单开口；每 1 秒产出 1 次，单发能量 0.5；命中时传播或施加蔓生（Growth）"
+run_interval = 1.0
 auto_tick = true
 generates_ammo = true
+energy_ratio = 0.5
 bullet_type = ExtResource("3_type")
 price = 45

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/belt_straight_raft.tscn" id="2_prefab"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 1
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 2, 4: 1
+}
+display_name = "传送带（直线）"
+category = "功能"
+description = "不可购买；组装时按 F 进入传送带放置。默认从下输入、向上输出。"
+price = 0

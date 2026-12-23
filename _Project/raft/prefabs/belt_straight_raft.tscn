@@ -1,0 +1,22 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/raft.gd" id="1_raft"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/rafts/belt_straight.png" id="2_body"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hit"]
+radius = 6.4
+
+[node name="BeltStraightRaft" type="Area2D"]
+script = ExtResource("1_raft")
+
+[node name="Body" type="Sprite2D" parent="."]
+z_index = -1
+texture = ExtResource("2_body")
+
+[node name="Center" type="Sprite2D" parent="."]
+z_index = 10
+modulate = Color(1, 1, 1, 0)
+texture = ExtResource("2_body")
+
+[node name="HitShape" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_hit")
