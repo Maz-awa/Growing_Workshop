@@ -5,8 +5,10 @@ extends Node
 ## - 标题界面左下角的「开发者」按钮；
 ## - 游戏内任意时刻按 F2（航行 / 组装都能开）。
 ##
-## 目前只有一个开关「无敌模式」：打开后玩家船不承受任何伤害。
-## 状态只保存在本次进程里，不写存档、重启即恢复关闭，避免调试完忘记关掉。
+## 目前包含：
+## - 无敌模式：打开后玩家船不承受任何伤害；
+## - 添加指定模块到背包：从当前沙盒的全部可购买模块里选择后直接放入背包。
+## 无敌状态只保存在本次进程里，不写存档、重启即恢复关闭，避免调试完忘记关掉。
 
 signal god_mode_changed(enabled: bool)
 
@@ -34,6 +36,10 @@ var _font: SystemFont
 var _panel: Control
 var _god_button: Button
 var _god_status: Label
+var _module_picker: ItemList
+var _add_module_button: Button
+var _module_status: Label
+var _module_options: Array[RaftConfig] = []
 
 
 func _ready() -> void:
@@ -65,6 +71,7 @@ func open() -> void:
 	if _panel == null:
 		return
 	_refresh_god_button()
+	_refresh_module_picker()
 	_panel.visible = true
 
 
@@ -176,6 +183,46 @@ func _build_ui() -> void:
 	_god_status.add_theme_color_override("font_color", Color(0.8, 0.84, 0.92, 1.0))
 	column.add_child(_god_status)
 
+	var module_heading := Label.new()
+	module_heading.text = "添加模块到背包"
+	module_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	module_heading.add_theme_font_override("font", _font)
+	module_heading.add_theme_font_size_override("font_size", 20)
+	column.add_child(module_heading)
+
+	var module_row := HBoxContainer.new()
+	module_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	module_row.add_theme_constant_override("separation", 12)
+	column.add_child(module_row)
+
+	# 用固定高度的 ItemList 代替 OptionButton 下拉框：
+	# 下拉框的弹出层会随条目数变高，模块一多就会超出屏幕底部；
+	# ItemList 自带滚动条，永远限制在面板内。
+	_module_picker = ItemList.new()
+	_module_picker.custom_minimum_size = Vector2(250.0, 160.0)
+	_module_picker.add_theme_font_override("font", _font)
+	_module_picker.add_theme_font_size_override("font_size", 16)
+	module_row.add_child(_module_picker)
+
+	_add_module_button = Button.new()
+	_add_module_button.text = "添加"
+	_add_module_button.flat = true
+	_add_module_button.focus_mode = Control.FOCUS_NONE
+	_add_module_button.custom_minimum_size = Vector2(90.0, 44.0)
+	_add_module_button.add_theme_font_override("font", _font)
+	_add_module_button.add_theme_font_size_override("font_size", 18)
+	_add_module_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_add_module_button.pressed.connect(_on_add_module_pressed)
+	module_row.add_child(_add_module_button)
+
+	_module_status = Label.new()
+	_module_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_module_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_module_status.add_theme_font_override("font", _font)
+	_module_status.add_theme_font_size_override("font_size", 14)
+	_module_status.add_theme_color_override("font_color", Color(0.78, 0.82, 0.9, 1.0))
+	column.add_child(_module_status)
+
 	var back := Button.new()
 	back.text = "关闭"
 	back.flat = true
@@ -189,3 +236,94 @@ func _build_ui() -> void:
 	column.add_child(back)
 
 	_refresh_god_button()
+	_refresh_module_picker()
+
+
+## 当前是否在沙盒（航行 / 组装）里；标题界面返回 null
+func _get_active_sandbox() -> Node:
+	var scene := get_tree().current_scene
+	if scene == null or not scene.has_method(&"load_scene"):
+		return null
+	return scene
+
+
+## 从沙盒扫描到的全部非核心模块中重建滚动列表
+func _refresh_module_picker() -> void:
+	if _module_picker == null or _add_module_button == null or _module_status == null:
+		return
+	_module_picker.clear()
+	_module_options.clear()
+
+	var sandbox := _get_active_sandbox()
+	if sandbox == null:
+		_add_module_button.disabled = true
+		_module_status.text = "进入游戏或组装场景后可用"
+		return
+
+	# 每次打开都重新扫描磁盘：运行期间新加入的模块配置也能立刻出现在列表里
+	if sandbox.has_method(&"_load_raft_configs"):
+		sandbox.call(&"_load_raft_configs")
+
+	var raw_configs: Variant = sandbox.get(&"raft_configs")
+	if raw_configs is Array:
+		for item in raw_configs:
+			if item is RaftConfig:
+				_module_options.append(item as RaftConfig)
+	_module_options.sort_custom(Callable(self, &"_sort_module_options"))
+
+	for config in _module_options:
+		_module_picker.add_item("%s（%d级）" % [config.display_name, config.level])
+
+	var enabled := not _module_options.is_empty()
+	_add_module_button.disabled = not enabled
+	if not enabled:
+		_module_status.text = "当前没有可用模块"
+		return
+	_module_picker.select(0)
+
+	var run_data: Variant = sandbox.get(&"run_data")
+	if run_data != null:
+		_module_status.text = "当前背包：%d 个模块（列表可滚动）" % int(run_data.bag.size())
+	else:
+		_module_status.text = "选择模块后点击「添加」（列表可滚动）"
+
+
+func _sort_module_options(p_a: RaftConfig, p_b: RaftConfig) -> bool:
+	# 标签生产模块优先置顶：列表较长时避免被排到最底部看不见
+	var a_is_tag := p_a.resource_path.contains("/tag_")
+	var b_is_tag := p_b.resource_path.contains("/tag_")
+	if a_is_tag != b_is_tag:
+		return a_is_tag
+	if p_a.level != p_b.level:
+		return p_a.level < p_b.level
+	return p_a.display_name < p_b.display_name
+
+
+func _on_add_module_pressed() -> void:
+	var sandbox := _get_active_sandbox()
+	if sandbox == null:
+		_module_status.text = "进入游戏或组装场景后才能添加模块"
+		return
+	var run_data: Variant = sandbox.get(&"run_data")
+	if run_data == null:
+		_module_status.text = "当前没有进行中的对局"
+		return
+	var selected := _module_picker.get_selected_items()
+	if selected.is_empty():
+		_module_status.text = "请先选择一个模块"
+		return
+	var index := int(selected[0])
+	if index < 0 or index >= _module_options.size():
+		_module_status.text = "请先选择一个模块"
+		return
+
+	var config := _module_options[index]
+	run_data.bag.append(config)
+	SaveManager.write(run_data.to_dict())
+
+	# 组装场景里立即刷新背包显示；航行场景下次进入组装时会读到
+	var active_scene: Variant = sandbox.get(&"active_scene")
+	if active_scene != null and active_scene.has_method(&"refresh_bag_display"):
+		active_scene.call(&"refresh_bag_display")
+
+	_module_status.text = "已添加：%s（背包共 %d 个）" % [config.display_name, int(run_data.bag.size())]

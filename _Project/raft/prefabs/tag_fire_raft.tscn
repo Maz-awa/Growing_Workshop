@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/raft.gd" id="1_raft"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/rafts/gather_raft.png" id="2_body"]
+[ext_resource type="Texture2D" path="res://_Project/Arts/rafts/gather_raft_glow.png" id="3_glow"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hit"]
+radius = 6.4
+
+[node name="FireTagRaft" type="Area2D"]
+script = ExtResource("1_raft")
+
+[node name="Body" type="Sprite2D" parent="."]
+z_index = -1
+modulate = Color(1, 0.55, 0.25, 1)
+texture = ExtResource("2_body")
+
+[node name="Center" type="Sprite2D" parent="."]
+z_index = 10
+modulate = Color(1, 0.45, 0.1, 1)
+texture = ExtResource("3_glow")
+
+[node name="HitShape" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_hit")

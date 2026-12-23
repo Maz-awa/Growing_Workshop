@@ -23,9 +23,9 @@ func _on_enter() -> void:
 
 
 func output(data: BulletData, _in_dir: int) -> void:
-	if data == null or data.energy <= 0.0:
+	if data == null or data.get_absorbed_energy() <= 0.0:
 		return
-	_charge += data.energy
+	_charge += data.get_absorbed_energy()
 	while _charge >= CHARGE_PER_SHOT:
 		_charge -= CHARGE_PER_SHOT
 		_pending_shots += 1

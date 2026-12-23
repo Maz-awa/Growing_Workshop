@@ -1,5 +1,12 @@
 class_name BulletType
 extends Resource
+enum SpecialFlags {
+	Fire,
+	Apoptosis,
+	Growth,
+	Battery,
+	Critical,
+}
 ## 子弹类型：决定一颗子弹的行为与外观
 ## 承担「怎么飞、长什么样」，以及「这种飞行方式值不值原价」
 ## 每颗子弹只能挂一个，可以整体替换，不能叠加
@@ -8,6 +15,8 @@ extends Resource
 @export var behavior_script: Script
 ## behavior_script 是状态机时，要注册的子状态脚本；为空则用状态机内部的默认
 @export var state_scripts: Array[Script] = []
+## behavior_script 是状态机时，要注册的子状态脚本；为空则用状态机内部的默认
+@export var specialFlags: Array[SpecialFlags] = []
 ## 子弹渲染颜色，与 BulletData.tint 逐通道相乘后作为最终颜色
 @export var modulate: Color = Color.WHITE
 ## 整体缩放比例，1.0 是基准大小。贴图和碰撞箱一起缩放
@@ -28,3 +37,7 @@ extends Resource
 @export var trail_width: float = 2.0
 ## 尾迹强度 0~1：越大越亮、越明显
 @export var trail_strength: float = 0.5
+
+
+func has_special_flag(p_flag: SpecialFlags) -> bool:
+	return specialFlags.has(p_flag)

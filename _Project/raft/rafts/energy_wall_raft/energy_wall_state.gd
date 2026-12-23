@@ -29,9 +29,9 @@ func _init() -> void:
 
 ## 接收弹药：按能量折算盾量，不继续传递
 func output(data: BulletData, _in_dir: int) -> void:
-	if data == null or data.energy <= 0.0:
+	if data == null or data.get_absorbed_energy() <= 0.0:
 		return
-	var gain := data.energy * ENERGY_TO_SHIELD
+	var gain := data.get_absorbed_energy() * ENERGY_TO_SHIELD
 	if gain <= 0.0:
 		return
 	_ensure_panel()

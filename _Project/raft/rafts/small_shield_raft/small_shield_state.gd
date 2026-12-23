@@ -23,7 +23,10 @@ func output(data: BulletData, _in_dir: int) -> void:
 	if taken > 0.0:
 		data.energy -= taken
 		data.data_changed.emit()
-		_grant_shield(taken)
+		var shield_gain := taken
+		if data.has_special_flag(BulletType.SpecialFlags.Battery):
+			shield_gain *= 2.0
+		_grant_shield(shield_gain)
 		
 	raft._send_all(data)
 	

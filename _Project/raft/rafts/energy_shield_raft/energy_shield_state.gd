@@ -15,7 +15,7 @@ func _init() -> void:
 	
 ## 吸收：折算成护盾，不发送。数据到此终止
 func output(data: BulletData, _in_dir: int) -> void:
-	var energy := data.energy * SHIELD_RATIO
+	var energy := data.get_absorbed_energy() * SHIELD_RATIO
 	if energy <= 0.0:
 		return
 		

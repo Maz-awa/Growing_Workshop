@@ -37,7 +37,7 @@ func _physics_update(_delta: float) -> void:
 ## 吸收：把能量攒起来，不做任何发送
 ## 所以这颗数据在这里就终止了，下游收不到，也不需要 res 之类的返回值
 func output(data: BulletData, _in_dir: int) -> void:
-	var energy := data.energy
+	var energy := data.get_absorbed_energy()
 	if energy <= 0.0:
 		return
 		

@@ -32,7 +32,7 @@ func _init() -> void:
 func output(data: BulletData, _in_dir: int) -> void:
 	if data == null:
 		return
-	_settle.append(data.energy)
+	_settle.append(data.get_absorbed_energy())
 
 
 ## 每帧把缓冲结转到全局金币

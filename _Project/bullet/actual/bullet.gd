@@ -17,6 +17,8 @@ const RICOCHET_JITTER_DEGREE: float = 20.0
 ## 是否溅射由 BulletData.splash_radius 决定（> 0 才触发）
 const SPLASH_CENTER_RATIO: float = 0.6
 const SPLASH_EDGE_RATIO: float = 0.25
+## Critical 标签的独立伤害倍率
+const CRITICAL_DAMAGE_MULTIPLIER: float = 2.0
 ## 爆炸圈表现脚本（纯表现，不参与伤害判定）
 const EXPLOSION_RING_PATH: String = "res://_Project/bullet/actual/explosion_ring.gd"
 ## 大范围冲击波特效（纯表现、无伤害）的脚本路径，由 BulletData.shockwave_radius 触发
@@ -199,6 +201,7 @@ func _on_hit(p_entity: Entity) -> void:
 	var normal := p_entity.get_hit_normal(global_position)
 	
 	_apply_damage(p_entity)
+	_apply_special_tags(p_entity)
 	
 	# 溅射：命中点周围的其他敌对目标吃衰减伤害，并画一个扩张渐淡的爆炸圈
 	if data.splash_radius > 0.0:
@@ -284,14 +287,50 @@ func _hit_sfx_volume_db() -> float:
 ## 第一步：造伤。命中即发生，与弹射无关
 ## 目标可能是 Ship（船本体/敌人）或 Raft（模块，伤害转投所属船），两者都实现 Entity.take_damage()
 func _apply_damage(p_entity: Entity) -> void:
-	var damage := data.make_damage()
+	var damage := _make_bullet_damage()
 	var applied := p_entity.take_damage(damage)
 	_show_damage_number(global_position, applied)
 	if p_entity is Ship:
 		# 只记船本体，打穿型子弹不该因为换了个模块就重复扣血
 		_hit_rids.append(p_entity.get_rid())
-	
-	
+
+
+## 按子弹标签生成伤害包；Critical 是独立乘区，只放大能量伤害
+func _make_bullet_damage() -> Damage:
+	var damage := data.make_damage()
+	if _has_special_flag(BulletType.SpecialFlags.Critical):
+		damage.energy *= CRITICAL_DAMAGE_MULTIPLIER
+	return damage
+
+
+## 命中后按特殊标签给目标附加持续效果；Battery / Critical 不在这里处理
+func _apply_special_tags(p_entity: Entity) -> void:
+	var target_ship := _get_status_target(p_entity)
+	if target_ship == null or target_ship.status == null:
+		return
+	if target_ship.stats == null or not target_ship.stats.is_alive():
+		return
+	if _has_special_flag(BulletType.SpecialFlags.Fire):
+		target_ship.status.apply_fire(data.energy)
+	if _has_special_flag(BulletType.SpecialFlags.Apoptosis):
+		target_ship.status.apply_apoptosis(data.energy)
+	if _has_special_flag(BulletType.SpecialFlags.Growth):
+		target_ship.status.apply_growth(data.energy)
+
+
+func _has_special_flag(p_flag: BulletType.SpecialFlags) -> bool:
+	return data != null and data.has_special_flag(p_flag)
+
+
+## 直接命中 Ship 时目标就是它；命中玩家模块时转给模块所属的船
+func _get_status_target(p_entity: Entity) -> Ship:
+	if p_entity is Ship:
+		return p_entity as Ship
+	if p_entity is Raft:
+		return (p_entity as Raft).get_owner_ship()
+	return null
+
+
 ## 爆炸（溅射）：在命中点画一个扩张渐淡的圈，并对半径内的其他敌对目标结算衰减伤害
 ## 判定走圆形形状查询（区域、与子弹同一 collision_mask），规则沿用 _can_interact_with；
 ## 直接命中的 p_direct 已吃过全额直击伤害，这里排除它，避免双重结算
@@ -316,7 +355,7 @@ func _explode(p_direct: Entity) -> void:
 		return
 		
 	var direct_rid: RID = p_direct.get_rid() if p_direct != null else RID()
-	var base_damage := data.make_damage()
+	var base_damage := _make_bullet_damage()
 	var seen: Array[RID] = []
 	for hit in hits:
 		var collider: Object = hit["collider"]

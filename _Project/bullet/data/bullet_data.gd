@@ -11,7 +11,6 @@ enum Factions {
 	PLAYER,
 	ENEMY,
 }
-
 ## 能量与破甲的下界，模块倍率再怎么叠也不会低于这个值
 ## 归零会让这颗弹完全不产生效果：打不动护盾也扣不掉血，命中后只是白飞一趟。
 ## 留一个下限，代价类模块就只能「削弱」而不能「废掉」一发弹药
@@ -89,3 +88,16 @@ func make_damage() -> Damage:
 	result.armor_break = armor_break
 	result.energy = energy
 	return result
+
+
+## 被模块作为能量吸收时使用的能量值。
+## Battery 标签只在“吸收”这一步生效，命中敌人时仍用原始 energy。
+func get_absorbed_energy() -> float:
+	var result := energy
+	if bullet_type != null and bullet_type.has_special_flag(BulletType.SpecialFlags.Battery):
+		result *= 2.0
+	return maxf(result, 0.0)
+
+
+func has_special_flag(p_flag: BulletType.SpecialFlags) -> bool:
+	return bullet_type != null and bullet_type.has_special_flag(p_flag)

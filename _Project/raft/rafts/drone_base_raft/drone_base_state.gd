@@ -45,7 +45,7 @@ func _on_enter() -> void:
 func output(data: BulletData, _in_dir: int) -> void:
 	if data == null:
 		return
-	_stored_energy = minf(_stored_energy + maxf(data.energy, 0.0), 9999.0)
+	_stored_energy = minf(_stored_energy + maxf(data.get_absorbed_energy(), 0.0), 9999.0)
 
 
 func _physics_update(delta: float) -> void:

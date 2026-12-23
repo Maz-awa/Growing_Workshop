@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/tag_battery_raft.tscn" id="2_prefab"]
+[ext_resource type="Resource" path="res://_Project/raft/rafts/tag_battery_raft/battery_bullet_type.tres" id="3_type"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 2
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 2, 2: 2, 4: 2, 8: 2
+}
+display_name = "电池发生器"
+category = "功能"
+description = "每 2 秒生成一枚带「Battery」标签的弹药：被模块作为能量吸收时能量翻倍"
+run_interval = 2.0
+auto_tick = true
+generates_ammo = true
+bullet_type = ExtResource("3_type")
+price = 30

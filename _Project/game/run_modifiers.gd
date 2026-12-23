@@ -37,7 +37,7 @@ const DEVIL_FEAST_COOLDOWN_REDUCTION: float = 0.25
 const GOLD_COLONEL_HEIRLOOM_CHANCE_PER_WAVE: float = 0.075
 const RANDOM_REWARD_EXTRA_SHOP_SLOTS: int = 2
 const RANDOM_REWARD_GOLD_PER_FREE_REFRESH: int = 200
-const WAVE_GOLD_EARLY: int = 200
+const WAVE_GOLD_EARLY: int = 5
 const WAVE_GOLD_LATE: int = 350
 
 
@@ -173,18 +173,16 @@ static func heirloom_capacity() -> int:
 static func base_wave_clear_gold(p_wave_number: int) -> int:
 	if p_wave_number <= 0 or p_wave_number > 16:
 		return 0
-	if p_wave_number <= 10:
-		return p_wave_number * WAVE_GOLD_EARLY
-	return p_wave_number * WAVE_GOLD_LATE
+	return p_wave_number * WAVE_GOLD_EARLY+25;
 
 
 ## 通过波次时职业/全职业保底合计的金币
 static func wave_clear_gold(p_wave_number: int) -> int:
 	var amount := base_wave_clear_gold(p_wave_number)
 	if has_profession(ProfessionCatalog.NAVIGATOR):
-		amount += p_wave_number * 8+25
+		amount += p_wave_number * 5
 	if has_profession(ProfessionCatalog.LAZY):
-		amount += p_wave_number * 5+25
+		amount += p_wave_number * 3
 	return amount
 
 

@@ -41,7 +41,7 @@ var key_action: StringName = &""
 ## 推进器也该烧得久，否则强化模块对推进器毫无意义——
 ## 而「给推进器喂强化弹」正是玩家会去试的联动
 func absorb(p_data: BulletData) -> void:
-	var gain := p_data.energy * ENERGY_PER_BULLET
+	var gain := p_data.get_absorbed_energy() * ENERGY_PER_BULLET
 	energy = minf(energy + gain, ENERGY_CAP)
 
 
