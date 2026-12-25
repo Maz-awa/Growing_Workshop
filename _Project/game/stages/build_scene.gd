@@ -60,6 +60,9 @@ var slot_first_index: Array[int] = []
 var _started: bool = false
 ## 游戏内音量选项面板（与主界面共用 OptionsPanel 组件）
 var _options_panel: OptionsPanel = null
+## 对局内图鉴面板（放在独立高层 CanvasLayer，打开时暂停拼船）
+var _codex_panel: CodexPanel = null
+var _codex_paused_tree: bool = false
 ## 返回主界面前的「是否保存」确认层
 var _save_prompt_overlay: Control = null
 
@@ -75,6 +78,7 @@ var _save_prompt_overlay: Control = null
 @onready var shop_button: Button = %ShopButton
 @onready var voyage_button: Button = %VoyageButton
 @onready var options_button: Button = %OptionsButton
+@onready var codex_button: Button = %CodexButton
 @onready var return_title_button: Button = %ReturnTitleButton
 @onready var gold_label: Label = %GoldLabel
 @onready var shop_panel: ShopPanel = %ShopPanel
@@ -85,10 +89,14 @@ func _ready() -> void:
 	rotate_left_button.pressed.connect(_on_rotate_pressed.bind(-1))
 	rotate_right_button.pressed.connect(_on_rotate_pressed.bind(1))
 	thruster_key_button.pressed.connect(_on_thruster_key_pressed)
+	# 新移动系统使用固定 WASD，旧的喷口按键绑定面板不再使用
+	thruster_key_button.visible = false
+	thruster_key_panel.visible = false
 	clear_orphans_button.pressed.connect(_on_clear_orphans_pressed)
 	shop_button.pressed.connect(_on_shop_pressed)
 	voyage_button.pressed.connect(_on_voyage_pressed)
 	options_button.pressed.connect(_on_options_pressed)
+	codex_button.pressed.connect(_on_codex_pressed)
 	return_title_button.pressed.connect(_on_return_title_pressed)
 
 	var ui_layer := get_node_or_null("UILayer") as CanvasLayer
@@ -110,6 +118,17 @@ func _ready() -> void:
 		ui_layer.add_child(_options_panel)
 	else:
 		add_child(_options_panel)
+
+	# 对局内图鉴：独立高层（压过拼船/商店/教程层，低于胜利与死亡层）
+	var codex_layer := CanvasLayer.new()
+	codex_layer.name = "CodexLayer"
+	codex_layer.layer = 110
+	codex_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(codex_layer)
+	_codex_panel = CodexPanel.new()
+	_codex_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	_codex_panel.closed.connect(_on_codex_closed)
+	codex_layer.add_child(_codex_panel)
 
 	# 返回主界面前的保存确认层
 	_build_save_prompt(ui_layer)
@@ -167,10 +186,7 @@ func _start() -> void:
 
 	_restore_layout()
 
-	# 键位必须在木筏全部摆好之后灌，调早了实例还不存在，一格都灌不上
-	if run_data != null:
-		ThrusterKeyPanel.apply_saved_keys(player_ship.raft_manager, run_data.thruster_keys)
-		ThrusterKeyPanel.refresh_marks_impl(player_ship.raft_manager)
+	# 新移动系统使用固定 WASD，不再恢复旧的推进器按键与未绑定标记
 
 	# ⚠️ **组装场景不建连接图**，只算物理量。
 	#
@@ -666,6 +682,17 @@ func _on_shop_changed() -> void:
 	_refresh_status_labels()
 
 
+## 教程用：商店面板是否打开
+func is_shop_open() -> bool:
+	return shop_panel != null and is_instance_valid(shop_panel) and shop_panel.visible
+
+
+## 教程用：金币发放后刷新商店的升级按钮/金币显示，不重抽货架
+func refresh_shop_for_tutorial() -> void:
+	if shop_panel != null and is_instance_valid(shop_panel):
+		shop_panel.refresh_tutorial_state()
+
+
 ## 打开喷口按键面板
 func _on_thruster_key_pressed() -> void:
 	if thruster_key_panel.visible:
@@ -708,6 +735,27 @@ func _on_options_pressed() -> void:
 
 
 func _on_options_closed() -> void:
+	_refresh_interaction_active()
+
+
+## 打开对局内图鉴：暂停拼船，关闭时恢复
+func _on_codex_pressed() -> void:
+	if _codex_panel == null:
+		return
+	if shop_panel.visible or thruster_key_panel.visible \
+			or (_options_panel != null and _options_panel.visible) \
+			or (_save_prompt_overlay != null and _save_prompt_overlay.visible):
+		return
+	_codex_paused_tree = not get_tree().paused
+	if _codex_paused_tree:
+		get_tree().paused = true
+	_codex_panel.open()
+
+
+func _on_codex_closed() -> void:
+	if _codex_paused_tree:
+		get_tree().paused = false
+	_codex_paused_tree = false
 	_refresh_interaction_active()
 
 

@@ -96,6 +96,14 @@ theme_override_constants/outline_size = 4
 horizontal_alignment = 1
 text = "BOSS 生命 0 / 0　　护甲 0 / 0"
 
+[node name="CodexButton" type="Button" parent="UILayer"]
+unique_name_in_owner = true
+offset_left = 782.0
+offset_top = 12.0
+offset_right = 892.0
+offset_bottom = 52.0
+text = "图鉴"
+
 [node name="AssembleButton" type="Button" parent="UILayer"]
 unique_name_in_owner = true
 offset_left = 900.0

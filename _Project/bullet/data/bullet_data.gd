@@ -24,9 +24,9 @@ const MIN_VALUE: float = 0.25
 @export var move_speed: float = 600.0
 
 ## 能量：既是伤害值，也是木筏可用的能量资源
-## 命中时先扣护盾，护盾不够的部分溢出扣本体
+## 命中时护盾先消耗；没有护盾时只按能量扣本体
 @export var energy: float = 1.0
-## 破甲：命中时优先削减护盾，不穿透本体
+## 破甲：目标有护盾时与能量相加成为本次伤害；目标没护盾时不参与结算
 @export var armor_break: float = 1.0
 ## 剩余弹射次数，默认 0 表示命中即销毁
 @export var ricochet_left: int = 0
@@ -38,6 +38,8 @@ const MIN_VALUE: float = 0.25
 ## >0 时：弹数 = floor(输入端总能量 / 这里的值)，每颗能量固定为该值，
 ## 余量向下取整丢弃；由霰弹模块填写
 @export var pellet_energy: float = 0.0
+## 碰撞判定半径倍率（1 = 原碰撞箱；反转模块发射的子弹为 3）
+@export var hitbox_scale: float = 1.0
 
 ## 溅射半径（世界像素），0 表示没有溅射
 ## > 0 时命中后会以命中点为中心画一个扩张渐淡的爆炸圈（Bullet._explode），
@@ -150,6 +152,7 @@ func merge_from(p_other: BulletData) -> void:
 	shockwave_radius = maxf(shockwave_radius, p_other.shockwave_radius)
 	intercept_only = intercept_only and p_other.intercept_only
 	processor_count = maxi(processor_count, p_other.processor_count)
+	hitbox_scale = maxf(hitbox_scale, p_other.hitbox_scale)
 	var merged: Array[BulletType.SpecialFlags] = get_special_flags()
 	for flag in p_other.get_special_flags():
 		if not merged.has(flag):

@@ -6,7 +6,7 @@ extends Control
 ## 货架与刷新次数存在 RunData（shop_offers / shop_refresh_count），
 ## 跨场景、读档都不丢：每次正常波次清场由 VoyageScene 免费自动刷新一次；
 ## 玩家也可以点「刷新」重抽。
-## 商店等级 shop_level 默认 1：右侧边栏升级，顶部显示各等级木筏刷新概率。
+## 商店等级 shop_level 默认 1，最高 Lv.5：右侧边栏升级，顶部显示各等级木筏刷新概率。
 ##
 ## 分类来自各模块 .tres 的 `category`（见 CATEGORIES / CATEGORY_HINTS），
 ## 分类栏只负责筛选**当前货架**，不改变商品本身；新加模块只要在 .tres 里
@@ -31,7 +31,7 @@ const CATEGORY_HINTS := {
 ## 模块没写分类（或写了未知分类）时归到这一类
 const FALLBACK_CATEGORY := "功能"
 ## 教程要求买的两件模块必须出现在货架里，否则新档教程会卡死在「买小推进器 + 普通」
-## 那一句（教程判据只是手上 2 件，文案却明确写了这两件）。
+## 那一句（购买判据现在按这两件逐项检查）。
 ## 只保证「初始抽」与「教程期手动刷新」，波次自动刷新发生在教程结束后
 const TUTORIAL_REQUIRED_OFFERS: Array[String] = [
 	"res://_Project/raft/rafts/small_thruster_raft/small_thruster_raft_config.tres",
@@ -352,7 +352,7 @@ func _build_sidebar(p_parent: Container) -> void:
 	column.add_child(_upgrade_button)
 
 	var hint := Label.new()
-	hint.text = "首次升级：货架 +2\n此后每次升级：货架 +1"
+	hint.text = "首次升级：货架 +2\n此后每次升级：货架 +1\n最高等级 Lv.%d" % RunData.SHOP_LEVEL_MAX
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(SIDEBAR_WIDTH - 24.0, 0.0)
@@ -419,6 +419,26 @@ func _category_of(p_config: RaftConfig) -> String:
 	return cat
 
 
+## 教程期间必须走到“请点击升级”那一句才允许升级
+func _tutorial_upgrade_locked() -> bool:
+	if run_data == null or not SaveManager.is_tutorial_mode() or run_data.tutorial_done:
+		return false
+	return run_data.tutorial_step < Sandbox.LINE_UPGRADE_SHOP
+
+
+## 教程是否正停在“点击升级”这一句
+func _tutorial_at_upgrade_step() -> bool:
+	return run_data != null and SaveManager.is_tutorial_mode() \
+		and not run_data.tutorial_done \
+		and run_data.tutorial_step == Sandbox.LINE_UPGRADE_SHOP
+
+
+## 教程发放金币/推进句子后，刷新升级按钮和金币显示（不重抽货架）
+func refresh_tutorial_state() -> void:
+	if _grid != null:
+		_rebuild(false)
+
+
 ## 刷新顶部概率文本与右侧升级信息
 func _refresh_shop_level_ui() -> void:
 	if run_data == null:
@@ -439,28 +459,45 @@ func _refresh_shop_level_ui() -> void:
 	if _prob_label != null:
 		_prob_label.text = "当前刷新概率：%s" % "　".join(parts)
 
+	var is_max_level := run_data.shop_level >= RunData.SHOP_LEVEL_MAX
 	if _shop_level_label != null:
-		_shop_level_label.text = "当前等级：Lv.%d" % run_data.shop_level
+		_shop_level_label.text = "当前等级：Lv.%d%s" % [
+			run_data.shop_level, "（已满级）" if is_max_level else ""
+		]
 	var upgrade_cost := run_data.shop_upgrade_cost()
 	if _upgrade_info_label != null:
-		var next_level := run_data.shop_level + 1
-		_upgrade_info_label.text = "升级到 Lv.%d：货架 %d 格" % [
-			next_level,
-			RunModifiers.shop_offer_count(next_level),
-		]
+		if is_max_level:
+			_upgrade_info_label.text = "商店等级已达上限 Lv.%d" % RunData.SHOP_LEVEL_MAX
+		else:
+			var next_level := run_data.shop_level + 1
+			_upgrade_info_label.text = "升级到 Lv.%d：货架 %d 格" % [
+				next_level,
+				RunModifiers.shop_offer_count(next_level),
+			]
 	if _upgrade_button != null:
-		var can_upgrade := RunData.gold >= upgrade_cost
-		_upgrade_button.text = "升级商店 ¥%d" % upgrade_cost
+		var tutorial_locked := _tutorial_upgrade_locked()
+		# 教程升级句兜底：即使玩家先花掉了金币，也允许点击时补足
+		var tutorial_ready := _tutorial_at_upgrade_step()
+		var can_upgrade := not tutorial_locked and not is_max_level \
+			and (RunData.gold >= upgrade_cost or tutorial_ready)
+		_upgrade_button.text = "已满级" if is_max_level else "升级商店 ¥%d" % upgrade_cost
 		_upgrade_button.disabled = not can_upgrade
 		_upgrade_button.mouse_default_cursor_shape = (
 			Control.CURSOR_POINTING_HAND if can_upgrade else Control.CURSOR_ARROW
 		)
+		_upgrade_button.tooltip_text = "完成当前教程步骤后可升级" if tutorial_locked else ""
 
 
 ## 点击升级：扣费并提升商店等级；不重新抽取当前货架，随后落盘
 func _on_upgrade_pressed() -> void:
-	if run_data == null:
+	if run_data == null or _tutorial_upgrade_locked():
 		return
+	# 教程升级句保证操作能执行：点击时仍不足则先补足
+	if _tutorial_at_upgrade_step():
+		var cost := run_data.shop_upgrade_cost()
+		if RunData.gold < float(cost):
+			RunData.add_gold(float(cost) - RunData.gold)
+			SaveManager.write(run_data.to_dict())
 	if not run_data.upgrade_shop_level():
 		return
 	SaveManager.write(run_data.to_dict())
@@ -609,7 +646,7 @@ func _make_card(p_config: RaftConfig) -> Button:
 	box.add_child(head)
 
 	var name_label := _make_label(
-		p_config.display_name,
+		_shop_display_name(p_config),
 		16,
 		COLOR_TEXT if affordable else COLOR_MUTED
 	)
@@ -699,6 +736,11 @@ func _center_preview_raft(p_raft: Raft) -> void:
 		p_raft.position = Vector2(PREVIEW_SIZE) * 0.5
 
 
+## 卡片名称：一次购买获得 N 个时在名字旁标出 *N
+func _shop_display_name(p_config: RaftConfig) -> String:
+	return "%s*%d" % [p_config.display_name, maxi(p_config.shop_buy_count, 1)]
+
+
 ## 卡片第二行：尺寸
 func _make_info_text(p_config: RaftConfig) -> String:
 	return "尺寸 %d×%d" % [p_config.size.x, p_config.size.y]
@@ -732,7 +774,9 @@ func _buy(p_config: RaftConfig) -> void:
 	if price <= 0 or not RunData.spend_gold(float(price)):
 		return
 
-	run_data.bag.append(p_config)
+	var buy_count := maxi(p_config.shop_buy_count, 1)
+	for _i in buy_count:
+		run_data.bag.append(p_config)
 	# 买走当前货架上的这一格：置空占位，直到刷新/波次清场补货。
 	# **不要 erase**：erase 会让数组长度变短，全买光后重开商店会被 ensure 误判为未初始化
 	for i in range(run_data.shop_offers.size()):

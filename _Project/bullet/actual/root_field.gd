@@ -50,7 +50,9 @@ func _drain_once() -> void:
 		if enemy.stats == null or not enemy.stats.is_alive():
 			continue
 		# 走常规真实伤害结算：会被凋亡/脆弱等增幅；替身无人机由自身的覆盖逻辑转移伤害
-		total += enemy.take_true_damage(DRAIN_PER_TICK)
+		total += enemy.take_true_damage(
+			DRAIN_PER_TICK * RunBuffs.extra_outgoing_damage_multiplier()
+		)
 	if total <= 0.0:
 		return
 	var player := tree.get_first_node_in_group(PLAYER_GROUP) as Ship

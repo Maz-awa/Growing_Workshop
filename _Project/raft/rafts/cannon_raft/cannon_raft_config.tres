@@ -17,6 +17,7 @@ can_fire = true
 has_turret = true
 turret_turn_speed = 2.5
 fire_sfx = &"fire_cannon"
+fire_interval = 2.0
 price = 30
 prefab_scene = ExtResource("3_prefab")
 behavior_script = ExtResource("2_state")

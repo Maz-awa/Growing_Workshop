@@ -15,6 +15,7 @@ display_name = "融合器"
 category = "功能"
 description = "左=1号输入、右=2号输入、上=输出。双标签弹药直接输出；单标签弹药两侧配对，数值叠加、标签合并；两个不同单标签合成双标签时能量额外×1.5"
 price = 30
+shop_buy_count = 3
 independent_input_capacity = true
 is_processor_module = true
 behavior_script = ExtResource("3_state")

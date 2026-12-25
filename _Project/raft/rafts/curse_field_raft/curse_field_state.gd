@@ -41,6 +41,11 @@ func _on_enter() -> void:
 	_field = null
 
 
+## 时间加速器/半永动机：推进禁咒立场的展开冷却
+func advance_cooldown(p_seconds: float) -> void:
+	_cooldown_left = maxf(_cooldown_left - p_seconds, 0.0)
+
+
 ## 吸收：能量存进储能池，不往外发
 func output(data: BulletData, _in_dir: int) -> void:
 	if data == null:
@@ -143,6 +148,11 @@ func get_field() -> Node2D:
 
 func get_target() -> Node2D:
 	return _target
+
+
+## 充能上限：一次展开所需能量
+func get_energy_capacity() -> float:
+	return CHARGE_PER_ACTIVATION
 
 
 ## 供“第一类永动机”读取当前储能

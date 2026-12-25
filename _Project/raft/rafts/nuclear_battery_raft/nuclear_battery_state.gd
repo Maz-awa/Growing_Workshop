@@ -68,6 +68,10 @@ func get_status_lines() -> Array[String]:
 	]]
 
 
+func has_energy_storage() -> bool:
+	return true
+
+
 func get_heirloom_energy() -> float:
 	return _energy
 

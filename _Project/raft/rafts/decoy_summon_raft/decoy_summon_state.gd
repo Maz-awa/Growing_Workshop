@@ -49,6 +49,11 @@ func get_status_lines() -> Array[String]:
 	return ["储能：%.2f / %.0f（召唤替身无人机）" % [_energy, ENERGY_PER_DECOY]]
 
 
+## 充能上限：召唤一个替身所需能量
+func get_energy_capacity() -> float:
+	return ENERGY_PER_DECOY
+
+
 func get_heirloom_energy() -> float:
 	return _energy
 

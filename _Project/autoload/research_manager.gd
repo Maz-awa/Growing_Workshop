@@ -13,7 +13,7 @@ extends Node
 ## 第 10 级起触发侵蚀：点亮第 6 个支点后，每次点亮一个支点会额外吞噬一个
 ## 最末端（无剩余子支点、离中心最远）未点亮支点；被侵蚀的支点不再需要点亮。
 ##
-## 传家宝（不是配件）：子弹袋 2 阶（200 点）、亡命之徒 5 阶（500 点），
+## 传家宝（不是配件）：子弹袋 2 阶（100 点）、亡命之徒 5 阶（250 点），
 ## 每级生成树时每个尚未拥有的传家宝独立判定一次：
 ##   p = (1 - 品阶 * 5%) * (科研等级 * 5%)
 ## 一级最多各出现一次，所以一级可能刷出 0~2 个；首次点亮后解锁、不再出现。
@@ -23,8 +23,10 @@ const HEIRLOOM_DIR: String = "res://_Project/research/heirlooms"
 const SAVE_VERSION: int = 4
 const STARTING_LEVEL: int = 1
 const START_NODE_COUNT: int = 6
-## 普通品质（品阶 1）的单价；品阶每 +1，单价 +100
-const QUALITY_BASE_COST: int = 100
+## 普通品质（品阶 1）的单价；品阶每 +1，单价 +50（所有项目解锁成本已减半）
+const QUALITY_BASE_COST: int = 50
+## 每局科研点结算倍率（用户要求：每局收益提升 1 倍）
+const RUN_REWARD_MULTIPLIER: float = 2.0
 ## 科研等级达到 10 后触发侵蚀；点亮第 6 个支点开始，之后每次点亮都吞噬一个
 const EROSION_START_LEVEL: int = 10
 const EROSION_AFTER_CLICKS: int = 6
@@ -63,7 +65,7 @@ func node_count_for_level(p_level: int) -> int:
 	return START_NODE_COUNT + int(a + b + c)
 
 
-## 支点单价：普通 100，品阶每提高一阶 +100
+## 支点单价：普通 50，品阶每提高一阶 +50
 func get_node_cost(p_quality: int) -> int:
 	return QUALITY_BASE_COST * maxi(p_quality, 1)
 
@@ -151,13 +153,13 @@ func is_erosion_active() -> bool:
 
 # ---- 对局结算 ----
 
-## 科研点公式：(波次 * 10) + floor(金币 / 1000) + (击败 BOSS ? 200 : 0)
+## 科研点公式：((波次 * 10) + floor(金币 / 1000) + (击败 BOSS ? 200 : 0)) × 2
 func calculate_run_reward(p_waves: int, p_gold: float, p_boss_killed: bool) -> int:
 	var reward := maxi(p_waves, 0) * 10
 	reward += int(floor(maxf(p_gold, 0.0) / 1000.0))
 	if p_boss_killed:
 		reward += 200
-	return reward
+	return int(round(float(reward) * RUN_REWARD_MULTIPLIER))
 
 
 ## 对局结束时调用：把本局奖励加进全局科研点并立即落盘，返回实际获得值

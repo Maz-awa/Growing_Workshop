@@ -45,10 +45,6 @@ func _ready() -> void:
 	var initRaftIndex = raft_configs.find_custom(func(n): return n.display_name == "普通")
 	if(initRaftIndex != -1):
 		run_data.bag.append(raft_configs[initRaftIndex])
-	# 推进器的动作名是运行时注册的，InputMap 的改动不落盘。
-	# **必须在场景创建之前重建**：动作不存在时 is_action_pressed
-	# 会每帧刷警告，而且推进器表现为「按不动」，与「压根没配」一模一样
-	ThrusterKeyPanel.restore_actions(run_data.thruster_slots)
 
 	# 教程要跑就把 BGM 先锁成教程曲。**必须在载入场景之前**：
 	# 否则 PlayerShip 一建立，血量分档会先放出开局曲（白うさぎ）再被教程曲覆盖，
@@ -199,7 +195,12 @@ func _scan_raft_configs(p_dir_path: String) -> void:
 			# 核心不进候选池，玩家不能自己放核心
 			# 判 is_core 而不是 auto_tick：聚能模块也定时输出，但它是可放的普通模块
 			if config != null and not config.is_core:
-				raft_configs.append(config)
+				var path := config.resource_path
+				if not path.contains("/ricochet_raft/") \
+						and not path.contains("/armor_pierce_raft/") \
+						and not path.contains("/barrage_raft/") \
+						and not path.contains("/killshot_raft/"):
+					raft_configs.append(config)
 
 
 # ---- 新手教程 ----
@@ -217,12 +218,17 @@ const TUTORIAL_LINES: Array[String] = [
 	"{player}先生，和{ship}。真是个好名字。是呢，我觉得两个都是很好的名字",
 	"您眼前的模块是您的船的核心，它的四周在自动发射弹药。",
 	"请您点击 ESC，或者右上角的「组装」进入组装界面，完善您的船。",
-	"请你点击「商店」，用顶部的分类栏找到并购买一块「小推进器」和一块「普通」模块。",
+	"请您点击「商店」，用顶部的分类栏找到并购买「小推进器」和「普通」模块。",
 	"请您将模块放在核心旁边，确保连接的三角形方向一致。",
-	"请您点击「喷口按键」，点击「增加按键」设置按键。",
-	"之后，请您将推进器拖至任意一个按键。请注意，推进器的推进方向是与它没有三角形的口相对的方向。",
+	"航行中使用 W/S 前进后退，使用 A/D 左右转向。",
+	"每个模块都会增加重量，让船移动变慢；推进器可以提高移动速度来抵消重量。",
 	"请您点击 ESC，或者右上角的「返回航行」，试一试刚才装备的模块吧。",
-	"「普通」「重炮」模块都会自动向周围的敌人发射弹药，去击败那两艘飞船吧。",
+	"攻击类模块吸收弹药后会转化成子弹发射以造成伤害。弹药拥有能量和破甲两项属性，在敌人拥有护盾时伤害等于能量加破甲，未拥有护盾时伤害等于能量。",
+	"请再次打开商店",
+	"商店的右边是升级按钮，请点击升级",
+	"升级商店可以提高获得高等级模块的概率，现在回到改装界面",
+	"这是一个加工类模块，可以改变子弹的属性。虽然似乎有着很大的潜力，但是弹药的耐久是有限的，一个弹药最多经过5次加工，第6次加工后会被直接销毁。",
+	"另外，你可以按下F来放置传送带，传送带的重量只有普通模块的四分之一。",
 	"……也差不多该开幕了呢。请不要气馁地跨越挫折，努力到最后吧。",
 	"那么，我也只能陪您到这里为止了。",
 ]
@@ -234,9 +240,18 @@ const LINE_CONFIRM_NAME: int = 2    # 「XX先生，和XX」→ 显示真名、�
 const LINE_ENTER_BUILD: int = 4     # 「点击 ESC 或组装」
 const LINE_BUY: int = 5             # 「商店买推进器 + 普通」
 const LINE_PLACE: int = 6           # 「放在核心旁边」
-const LINE_BIND_KEY: int = 7        # 「喷口按键、增加按键」
 const LINE_BACK_VOYAGE: int = 9     # 「点击 ESC 回航行」
-const LINE_FIGHT: int = 10          # 「去击败那两艘飞船」→ 放演示靶
+const LINE_FIGHT: int = 10          # 新弹种说明 → 放演示靶
+const LINE_REOPEN_SHOP: int = 11    # 「请再次打开商店」
+const LINE_UPGRADE_SHOP: int = 12   # 「商店的右边是升级按钮」
+const LINE_RETURN_BUILD: int = 13   # 「现在回到改装界面」
+const LINE_BOOST_REWARD: int = 14   # 强化奖励说明
+const LINE_BELT_HINT: int = 15      # F 键传送带提示
+## 必须完成对应动作才能继续的句子（Enter 也不能跳过）
+const TUTORIAL_ACTION_LINES: Array[int] = [
+	LINE_ENTER_BUILD, LINE_BUY, LINE_PLACE, LINE_BACK_VOYAGE,
+	LINE_FIGHT, LINE_REOPEN_SHOP, LINE_UPGRADE_SHOP, LINE_RETURN_BUILD,
+]
 
 ## 到第几句才把说话人从「？？？」换成真名：
 ## 只有第一句是「不知道谁在说话」，她自报家门那一句起就显示「爱丽丝」
@@ -244,6 +259,16 @@ const TUTORIAL_NAME_REVEAL_LINE: int = LINE_ASK_NAME
 ## 从第几句开始显示「按F1跳过新手教程」：
 ## 开场 / 自我介绍 / 起名这三句不给跳过提示，那几句本来就不在正题里
 const TUTORIAL_SKIP_HINT_FROM_LINE: int = 3
+## 教程购买阶段必须真正拿到手的两种模块（路径片段）
+const TUTORIAL_PURCHASE_PARTS: Array[String] = [
+	"/small_thruster_raft/",
+	"/basic_raft/",
+]
+## 教程“正确放置普通”判断用的模块路径片段
+const TUTORIAL_BASIC_PART: String = "/basic_raft/"
+## 教程结束时发放的“强化”模块
+const TUTORIAL_BOOST_CONFIG_PATH: String = \
+	"res://_Project/raft/rafts/simple_boost_raft/simple_boost_raft_config.tres"
 ## 对话框右下角的操作提示。**固定文案**：它说明的是「怎么翻页」，不随台词变
 const TUTORIAL_HINT_TEXT := "按ENTER继续对话"
 ## 对话框左下角的跳过提示。**F1**：Esc 在航行里是「组装」、在组装里是「返回航行」，
@@ -274,7 +299,7 @@ const TITLE_SCENE := "res://_Project/Scenes/main.tscn"
 ## 教程专用 BGM。**盖掉按血量分档的那套**：教学途中掉血不该突然切歌
 ## 第 5 棒更换：和全局 BGM 统一成 Synthwave Battle Mixed New
 const TUTORIAL_BGM := "Synthwave Battle Mixed New"
-## 「去击败那两艘飞船」那一句的序号：航行场景用它判断该不该刷演示靶
+## 讲到开打（新弹种说明）那一句的序号：航行场景只在这一句刷演示靶
 const TUTORIAL_FIGHT_STEP: int = LINE_FIGHT
 ## 对话框的 CanvasLayer 层级：压过场景 UI（10）与商店面板，低于淡入层（100）
 const TUTORIAL_LAYER: int = 60
@@ -288,6 +313,8 @@ var _tutorial_portrait: TextureRect
 var _tutorial_speaker: Label
 ## 左下角「按F1跳过新手教程」，前几句要藏起来
 var _tutorial_skip_hint: Label
+## 右下角翻页提示：动作句显示“完成操作后自动继续”
+var _tutorial_hint_label: Label
 ## 起名行（两个输入框 + 确定），只在「请告诉我您的名字」那一句显示
 var _tutorial_naming: HBoxContainer
 var _player_name_edit: LineEdit
@@ -295,6 +322,8 @@ var _ship_name_edit: LineEdit
 ## 演示靶是否已经被打光。**由航行场景通知**（on_wave_cleared 里调），
 ## 对话讲到「去击败那两艘飞船」之后靠它自动翻页
 var _tutorial_fight_cleared: bool = false
+## 购买教学里是否真的打开过商店；防止只靠背包已有物品跳过“点击商店”这一步
+var _tutorial_shop_entered: bool = false
 ## 彩蛋进行到第几句。-1 = 没进彩蛋；0 / 1 = 正在播 EGG_LINES 的哪一句
 var _egg_step: int = -1
 
@@ -308,10 +337,17 @@ func _maybe_start_tutorial() -> void:
 
 	_tutorial_active = true
 	_egg_step = -1
+	_tutorial_shop_entered = false
 	# 教程曲在这里不再重复设置：`_lock_tutorial_bgm_before_load()` 已经在
 	# 载入场景之前锁好了，这里再设一次会把同一首从头重播一遍
 	# 存档里的进度可能越界（改过文案），夹一下再显示
 	run_data.tutorial_step = clampi(run_data.tutorial_step, 0, TUTORIAL_LINES.size() - 1)
+	# 读档时如果两件教程模块已经在手，视为曾经打开商店并购买完成
+	if run_data.tutorial_step == LINE_BUY and _tutorial_has_purchase_items():
+		_tutorial_shop_entered = true
+	# 读档恰好停在升级提示这一句时，也保证升级费用足够
+	if run_data.tutorial_step == LINE_UPGRADE_SHOP:
+		_tutorial_ensure_upgrade_gold()
 	_show_tutorial_line()
 
 
@@ -325,8 +361,16 @@ func _process(_delta: float) -> void:
 		return
 	if _tutorial_panel == null or not _tutorial_panel.visible:
 		return
+	# 买模块这一句必须先真的打开过商店
+	if run_data.tutorial_step == LINE_BUY and _tutorial_shop_is_open():
+		_tutorial_shop_entered = true
 	if _tutorial_line_done(run_data.tutorial_step):
 		_advance_tutorial()
+
+
+## 这一句是否必须完成动作才能继续（不能用 Enter 跳过）
+func _tutorial_line_requires_action(p_line: int) -> bool:
+	return TUTORIAL_ACTION_LINES.has(p_line)
 
 
 ## 第 p_line 句对应的动作做完没有。序号用上面那组命名常量，不写数字
@@ -336,43 +380,102 @@ func _tutorial_line_done(p_line: int) -> bool:
 			# 「点击 ESC 或右上角组装」→ 人已经站在组装界面里
 			return _is_in_scene(&"build")
 		LINE_BUY:
-			# 「买小推进器 + 普通」→ 手上合计两块（背包 + 船上）
-			return _tutorial_owned_count() >= 2
+			# 「买小推进器 + 普通」→ 必须先打开商店，并真的把这两件买到手
+			return _tutorial_shop_entered and _tutorial_has_purchase_items()
 		LINE_PLACE:
-			# 「把模块放在核心旁边」→ 场上非核心模块达到两块
-			return _tutorial_placed_count() >= 2
-		LINE_BIND_KEY:
-			# 「点喷口按键、增加按键」→ 键位已经写回存档
-			return not run_data.thruster_keys.is_empty()
+			# 「把模块放在核心旁边」→ 普通必须通过端口真正接到核心链路
+			return _tutorial_has_connected_basic()
 		LINE_BACK_VOYAGE:
 			# 「点 ESC 回航行」→ 人已经在航行界面
 			return _is_in_scene(&"voyage")
 		LINE_FIGHT:
-			# 「去击败那两艘飞船」→ 演示靶清空（航行场景会来通知）
+			# 演示靶清空（航行场景会来通知）
 			return _tutorial_fight_cleared
+		LINE_REOPEN_SHOP:
+			# 打光敌人后必须再次打开商店
+			return _tutorial_shop_is_open()
+		LINE_UPGRADE_SHOP:
+			# 只有在升级按钮真正可用并完成升级后才继续
+			return run_data != null and run_data.shop_level > 1
+		LINE_RETURN_BUILD:
+			# 「现在回到改装界面」→ 关掉商店，回到组装界面
+			return _is_in_scene(&"build") and not _tutorial_shop_is_open()
 	return false
 
 
-## 玩家手上有几块模块（背包 + 船上，不含核心）
-func _tutorial_owned_count() -> int:
-	var total := _tutorial_placed_count()
+## 是否已经拿到教程要求购买的两件模块（背包或已放置都算）
+func _tutorial_has_purchase_items() -> bool:
+	for part in TUTORIAL_PURCHASE_PARTS:
+		if not _tutorial_owns_part(part):
+			return false
+	return true
+
+
+func _tutorial_owns_part(p_part: String) -> bool:
 	if run_data != null:
-		total += run_data.bag.size()
-	return total
-
-
-## 场上非核心模块数量。**读场景里的实体而不是 `run_data.layout`**：
-## layout 只在存档那一拍刷新，刚摆上去的模块还没写进去，用它判断会慢半拍
-func _tutorial_placed_count() -> int:
+		for config in run_data.bag:
+			if config != null and config.resource_path.contains(p_part):
+				return true
 	var ship = _active_player_ship()
-	if ship == null:
-		return 0
+	if ship != null:
+		for raft in ship.raft_manager.get_rafts():
+			if raft != null and raft.config != null \
+					and raft.config.resource_path.contains(p_part):
+				return true
+	return false
 
-	var count := 0
-	for raft in ship.raft_manager.get_rafts():
-		if raft != null and raft.config != null and not raft.config.is_core:
-			count += 1
-	return count
+
+## 普通模块必须放在与核心有真实端口连接的位置。
+## 组装场景不建连接图（见 build_scene._start），这里按 build_links 的同一套
+## 面段规则手动 BFS，避免为了教学判定而把商店前的输入口隐藏掉。
+func _tutorial_has_connected_basic() -> bool:
+	var ship = _active_player_ship()
+	var manager: RaftManager = null
+	if ship != null:
+		manager = ship.raft_manager as RaftManager
+	if manager == null:
+		return false
+	var cores: Array[Raft] = manager.get_cores()
+	if cores.is_empty():
+		return false
+
+	var visited: Dictionary = {}
+	var queue: Array[Raft] = []
+	for core in cores:
+		visited[core] = true
+		queue.append(core)
+
+	while not queue.is_empty():
+		var current: Raft = queue.pop_front()
+		for out_dir in Direction.DIRECTIONS:
+			for seg in current.get_segment_count(out_dir):
+				if current.get_segment_kind(out_dir, seg) != PortKind.OUTPUT:
+					continue
+				var neighbor_cell := current.get_segment_neighbor_cell(out_dir, seg)
+				var neighbor := manager.grid.get(neighbor_cell) as Raft
+				if neighbor == null or neighbor == current or visited.has(neighbor):
+					continue
+				var in_dir := Direction.opposite(out_dir)
+				var in_seg := neighbor.get_segment_facing(in_dir, neighbor_cell)
+				if in_seg < 0:
+					continue
+				if neighbor.get_segment_kind(in_dir, in_seg) != PortKind.INPUT:
+					continue
+				if neighbor.config != null \
+						and neighbor.config.resource_path.contains(TUTORIAL_BASIC_PART):
+					return true
+				visited[neighbor] = true
+				queue.append(neighbor)
+	return false
+
+
+## 当前是否是组装界面且商店面板开着
+func _tutorial_shop_is_open() -> bool:
+	if active_scene == null or not is_instance_valid(active_scene):
+		return false
+	if not active_scene.has_method(&"is_shop_open"):
+		return false
+	return bool(active_scene.call(&"is_shop_open"))
 
 
 ## 取当前场景的玩家船。两个场景的船都叫 `PlayerShip` 且带 unique_name_in_owner，
@@ -426,6 +529,12 @@ func _input(p_event: InputEvent) -> void:
 		_confirm_names()
 		return
 
+	# 需要动手的句子不能靠 Enter 跳过：必须满足对应动作后才放行。
+	# 自动翻页仍由 _process 里的 _tutorial_line_done 负责。
+	if _tutorial_line_requires_action(run_data.tutorial_step) \
+			and not _tutorial_line_done(run_data.tutorial_step):
+		return
+
 	_advance_tutorial()
 
 
@@ -447,11 +556,50 @@ func _advance_tutorial() -> void:
 	_show_tutorial_line()
 
 
-## 讲到某一句时的副作用。目前只有一处：
-## 讲到「去击败那两艘飞船」才放演示靶，早了会被玩家提前打掉
+## 讲到某一句时的副作用：
+## - 讲到开打才放演示靶；
+## - 升级提示出现时保证金币足够并刷新商店升级按钮；
+## - 升级后回到改装界面，发放“强化”模块并刷新背包显示。
 func _run_tutorial_side_effect(p_line: int) -> void:
 	if p_line == LINE_FIGHT:
 		_try_begin_fight()
+	elif p_line == LINE_UPGRADE_SHOP:
+		_tutorial_ensure_upgrade_gold()
+		_refresh_tutorial_shop()
+	elif p_line == LINE_BOOST_REWARD:
+		_tutorial_grant_boost()
+
+
+## 确保教程升级操作可以执行：不足升级费用时补到刚好够
+func _tutorial_ensure_upgrade_gold() -> void:
+	if run_data == null:
+		return
+	var cost := run_data.shop_upgrade_cost()
+	if RunData.gold < float(cost):
+		RunData.add_gold(float(cost) - RunData.gold)
+	SaveManager.write(run_data.to_dict())
+
+
+## 教程进度推进后刷新商店的升级按钮和金币显示（不重抽货架）
+func _refresh_tutorial_shop() -> void:
+	if active_scene != null and is_instance_valid(active_scene) \
+			and active_scene.has_method(&"refresh_shop_for_tutorial"):
+		active_scene.call(&"refresh_shop_for_tutorial")
+
+
+## 发放一个“强化”到背包；玩家此时已经回到改装界面
+func _tutorial_grant_boost() -> void:
+	if run_data == null:
+		return
+	var config := load(TUTORIAL_BOOST_CONFIG_PATH) as RaftConfig
+	if config == null:
+		push_warning("教程：找不到强化模块配置 %s" % TUTORIAL_BOOST_CONFIG_PATH)
+		return
+	run_data.bag.append(config)
+	if active_scene != null and is_instance_valid(active_scene) \
+			and active_scene.has_method(&"reload_bag"):
+		active_scene.call(&"reload_bag")
+	SaveManager.write(run_data.to_dict())
 
 
 ## 对话框是否正在显示。**组装场景要靠它让开 Enter**：
@@ -496,6 +644,9 @@ func _show_tutorial_line() -> void:
 			"ship": _resolved_ship_name(),
 		})
 	_tutorial_label.text = text
+	if _tutorial_hint_label != null:
+		_tutorial_hint_label.text = "完成当前引导操作后自动继续" \
+			if _tutorial_line_requires_action(line) else TUTORIAL_HINT_TEXT
 
 	# 前两句是「谁在说话」的悬念，报了名字之后才换成真名
 	_tutorial_speaker.text = TUTORIAL_SPEAKER_NAME if line >= TUTORIAL_NAME_REVEAL_LINE \
@@ -557,6 +708,8 @@ func _show_egg_line(p_index: int) -> void:
 	_tutorial_speaker.text = TUTORIAL_SPEAKER_NAME if is_alice else TUTORIAL_SPEAKER_UNKNOWN
 	# 强制演出不给跳过提示，也不留起名框
 	_tutorial_skip_hint.visible = false
+	if _tutorial_hint_label != null:
+		_tutorial_hint_label.text = TUTORIAL_HINT_TEXT
 	_tutorial_naming.visible = false
 
 
@@ -737,15 +890,15 @@ func _build_tutorial_ui() -> void:
 	_tutorial_skip_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	footer.add_child(_tutorial_skip_hint)
 
-	var hint := Label.new()
-	hint.text = TUTORIAL_HINT_TEXT
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_tutorial_hint_label = Label.new()
+	_tutorial_hint_label.text = TUTORIAL_HINT_TEXT
+	_tutorial_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	# 撑满剩余宽度，把「继续」推到最右
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.add_theme_font_size_override("font_size", 13)
-	hint.add_theme_color_override("font_color", Color(0.72, 0.74, 0.82, 1.0))
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	footer.add_child(hint)
+	_tutorial_hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tutorial_hint_label.add_theme_font_size_override("font_size", 13)
+	_tutorial_hint_label.add_theme_color_override("font_color", Color(0.72, 0.74, 0.82, 1.0))
+	_tutorial_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_child(_tutorial_hint_label)
 
 	_tutorial_panel = panel
 	_tutorial_panel.visible = false

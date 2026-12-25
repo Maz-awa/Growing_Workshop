@@ -17,3 +17,4 @@ description = "把弹药轮流分到三个出口"
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 15
+shop_buy_count = 5

@@ -27,12 +27,15 @@ func _physics_update(delta: float) -> void:
 		_shot_wait = maxf(_shot_wait - delta, 0.0)
 
 	if _firing and _shot_wait <= 0.0:
+		# 先写入本次发射间隔，再开火：半永动机能在攻击通知里加速到这次冷却
+		_shot_wait = _shot_interval()
 		if _fire_one():
 			if not _magazine.is_empty():
 				_magazine.pop_front()
-			_shot_wait = _shot_interval()
 			if _magazine.is_empty():
 				_firing = false
+		else:
+			_shot_wait = 0.0
 
 	_sync_rack()
 
@@ -56,6 +59,16 @@ func output(data: BulletData, _in_dir: int) -> void:
 			_shot_wait = _shot_interval()
 
 
+## 发射架是储能池：吃“充能模块获得能量 +50%”额外奖励
+func has_energy_storage() -> bool:
+	return true
+
+
+## 发射架装满 4 枚时不再接收新弹药
+func is_ammo_storage_full() -> bool:
+	return _magazine.size() >= MAGAZINE_SIZE
+
+
 func _fire_one() -> bool:
 	if _magazine.is_empty():
 		return false
@@ -74,8 +87,13 @@ func get_status_lines() -> Array[String]:
 	var total_energy := 0.0
 	for entry in _magazine:
 		total_energy += entry.energy
+	var attack_interval := SHOT_INTERVAL
+	if raft != null and raft.config != null:
+		attack_interval = raft.config.fire_interval
 	return [
-		"导弹：%d/%d 枚　间隔：%.2f 秒" % [_magazine.size(), MAGAZINE_SIZE, SHOT_INTERVAL],
+		"导弹：%d/%d 枚　发射冷却：%.2f 秒（弹间 %.2f 秒）" % [
+			_magazine.size(), MAGAZINE_SIZE, attack_interval, SHOT_INTERVAL
+		],
 		"库存能量：%.2f（每枚导弹属性跟随进来的弹药）" % total_energy,
 	]
 
@@ -101,6 +119,10 @@ func add_heirloom_energy(p_amount: float) -> void:
 		_firing = true
 		if _shot_wait <= 0.0:
 			_shot_wait = _shot_interval()
+
+
+func advance_cooldown(p_seconds: float) -> void:
+	_shot_wait = maxf(_shot_wait - p_seconds, 0.0)
 
 
 func _shot_interval() -> float:

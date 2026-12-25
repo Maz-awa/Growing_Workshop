@@ -19,3 +19,4 @@ run_interval = 0.3
 behavior_script = ExtResource("1_vp7tp")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 20
+shop_buy_count = 5

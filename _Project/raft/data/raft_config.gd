@@ -126,6 +126,12 @@ extends Resource
 @export var independent_input_capacity: bool = false
 ## 是否属于加工类模块：用于“弹药最多经过 5 个加工模块”的寿命计数
 @export var is_processor_module: bool = false
+## 模块重量：每个模块按这个值计入全船重量（传送带为普通模块的 1/4）
+@export var weight: float = 1.0
+## 商店一次购买获得的模块数量
+@export var shop_buy_count: int = 2
+## 持有弹药时是否在模块中心绘制弹药标记（传送带用）
+@export var show_held_ammo: bool = false
 
 ## 模块预制体，指向 _Project/raft/prefabs/ 下对应的场景
 ## 外观（背景贴图、中心贴图、**模块颜色**、命中面）的**唯一权威**就在这个

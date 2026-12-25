@@ -10,8 +10,8 @@ extends Node
 const BURN_TICK_INTERVAL: float = 0.5
 ## 单次跳伤；原为 1.0，减半后配合“每跳只消耗半层”使每层总伤保持 1.0
 const BURN_TICK_DAMAGE: float = 0.5
-## 能量到灼燃层数的转化：1 点能量 = 2 层
-const BURN_STACKS_PER_ENERGY: float = 2.0
+## 能量到灼燃层数的转化：1 点能量 = 1.5 层
+const BURN_STACKS_PER_ENERGY: float = 1.5
 ## 每次跳伤消耗的层数（0.5 = 两跳才掉一层，持续时间翻倍）
 const BURN_STACK_DECAY_PER_TICK: float = 0.5
 const BURN_AURA_RADIUS: float = 100.0
@@ -22,11 +22,14 @@ const VULNERABLE_DAMAGE_MULTIPLIER: float = 1.6
 const APOPTOSIS_STACKS_PER_ENERGY: float = 0.5
 const APOPTOSIS_DAMAGE_PER_STACK: float = 0.05
 const APOPTOSIS_DEATH_RADIUS: float = 90.0
-const APOPTOSIS_DEATH_DAMAGE_PER_STACK: float = 2.0
+## 基础凋亡爆炸伤害：每层 1.0（额外奖励“凋亡增幅”可翻倍）
+const APOPTOSIS_DEATH_DAMAGE_PER_STACK: float = 1.0
 
 const GROWTH_STACKS_PER_ENERGY: float = 0.5
-const GROWTH_TRANSFER_RADIUS: float = 100.0
-const GROWTH_DAMAGE_COEFFICIENT: float = 0.5
+## 蔓生检测/转移范围（扩大后为 160 像素）
+const GROWTH_TRANSFER_RADIUS: float = 160.0
+## 蔓生伤害基础系数（额外奖励“蔓生增幅”再 +0.2）
+const GROWTH_DAMAGE_COEFFICIENT: float = 0.3
 
 ## 状态图标：直接使用 Arts/buffs 下现成的图标
 const ICON_TEXTURES: Array[Texture2D] = [
@@ -105,7 +108,9 @@ func apply_growth(p_energy: float) -> void:
 			var transferred := donor_status.growth_stacks
 			donor_status.growth_stacks = 0
 			growth_stacks += transferred
-			var damage := float(transferred) * maxf(p_energy, 0.0) * GROWTH_DAMAGE_COEFFICIENT
+			var coefficient := GROWTH_DAMAGE_COEFFICIENT + RunBuffs.growth_damage_bonus()
+			var damage := float(transferred) * maxf(p_energy, 0.0) * coefficient \
+				* RunBuffs.extra_outgoing_damage_multiplier()
 			if damage > 0.0 and ship != null and is_instance_valid(ship):
 				var dmg := Damage.new()
 				dmg.energy = damage
@@ -120,10 +125,30 @@ func apply_vulnerable(p_duration: float) -> void:
 
 
 func get_damage_taken_multiplier() -> float:
-	var multiplier := 1.0 + float(apoptosis_stacks) * APOPTOSIS_DAMAGE_PER_STACK
+	var bonus := float(apoptosis_stacks) * APOPTOSIS_DAMAGE_PER_STACK
+	# 额外奖励“异常增伤”：敌人每有一种异常状态，多承受 30%
+	if RunBuffs.status_damage_bonus_per_type() > 0.0 \
+			and ship != null and is_instance_valid(ship) \
+			and ship.is_in_group(&"entity_enemy"):
+		bonus += RunBuffs.status_damage_bonus_per_type() * float(_abnormal_type_count())
+	var multiplier := 1.0 + bonus
 	if vulnerable_time > 0.0:
 		multiplier *= VULNERABLE_DAMAGE_MULTIPLIER
 	return multiplier
+
+
+## 当前持有的异常状态“种类”数；同一种多层只算一种
+func _abnormal_type_count() -> int:
+	var count := 0
+	if burn_stacks > 0:
+		count += 1
+	if apoptosis_stacks > 0:
+		count += 1
+	if growth_stacks > 0:
+		count += 1
+	if vulnerable_time > 0.0:
+		count += 1
+	return count
 
 
 ## 异常状态层数之和（灼燃 + 凋亡 + 蔓生）；反转与根的判定都读它
@@ -143,7 +168,9 @@ func detonate_burn() -> float:
 	var bonus := _burn_neighbor_bonus()
 	# 每层总伤害 = 单跳伤害 / 每跳消耗层数；未消耗完的半层按剩余比例算
 	var remaining_layers := maxf(float(burn_stacks) - _burn_decay_progress, 0.0)
-	var damage := remaining_layers * (BURN_TICK_DAMAGE / BURN_STACK_DECAY_PER_TICK) * (1.0 + bonus)
+	var damage := remaining_layers * (BURN_TICK_DAMAGE / BURN_STACK_DECAY_PER_TICK) \
+		* (1.0 + bonus) * RunBuffs.burn_damage_multiplier() \
+		* RunBuffs.extra_outgoing_damage_multiplier()
 	burn_stacks = 0
 	_burn_decay_progress = 0.0
 	burn_timer = 0.0
@@ -165,7 +192,9 @@ func on_ship_died(_death_cause: Variant = null) -> void:
 	if tree == null:
 		return
 	var origin := ship.global_position
-	var damage_amount := float(stacks) * APOPTOSIS_DEATH_DAMAGE_PER_STACK
+	var damage_amount := float(stacks) * APOPTOSIS_DEATH_DAMAGE_PER_STACK \
+		* RunBuffs.apoptosis_explosion_multiplier() \
+		* RunBuffs.extra_outgoing_damage_multiplier()
 	for node in tree.get_nodes_in_group(&"entity_enemy"):
 		if node == ship or not is_instance_valid(node) or not (node is Node2D):
 			continue
@@ -199,7 +228,8 @@ func _tick_burn() -> void:
 	if ship == null or not is_instance_valid(ship):
 		return
 	var bonus := _burn_neighbor_bonus()
-	var damage := BURN_TICK_DAMAGE * (1.0 + bonus)
+	var damage := BURN_TICK_DAMAGE * (1.0 + bonus) * RunBuffs.burn_damage_multiplier() \
+		* RunBuffs.extra_outgoing_damage_multiplier()
 	ship.call(&"take_true_damage", damage)
 	_burn_decay_progress += BURN_STACK_DECAY_PER_TICK
 	while _burn_decay_progress >= 1.0 and burn_stacks > 0:

@@ -62,6 +62,11 @@ func get_status_lines() -> Array[String]:
 	lines.append("下一发：能量 %.1f　破甲 %.1f　溅射 %.0f　弹速 %.0f" % [CANNON_DATA.energy * 1.5, maxf(CANNON_DATA.armor_break * 1.5, BulletData.MIN_VALUE), CANNON_DATA.splash_radius, CANNON_DATA.move_speed])
 	return lines
 
+## 充能上限：一次重炮所需能量
+func get_energy_capacity() -> float:
+	return CHARGE_PER_SHOT
+
+
 ## 供“第一类永动机”读取当前储能
 func get_heirloom_energy() -> float:
 	# 当前余量 + 已攒好待发的发数都算模块拥有的储能

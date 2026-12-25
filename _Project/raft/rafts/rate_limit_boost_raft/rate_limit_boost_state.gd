@@ -25,6 +25,10 @@ func output(data: BulletData, _in_dir: int) -> void:
 	raft._send_all(data)
 
 
+func advance_cooldown(p_seconds: float) -> void:
+	_cooldown = maxf(_cooldown - p_seconds, 0.0)
+
+
 func _physics_update(delta: float) -> void:
 	if _cooldown > 0.0:
 		_cooldown = maxf(_cooldown - delta, 0.0)

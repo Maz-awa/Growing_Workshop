@@ -6,7 +6,7 @@
 
 [resource]
 script = ExtResource("1_cfg")
-level = 2
+level = 3
 prefab_scene = ExtResource("2_prefab")
 ports = {
 2: 2, 4: 1, 8: 2
@@ -17,5 +17,6 @@ description = "把一颗弹药复制成左右两份，从左右两个出口输�
 auto_tick = true
 run_interval = 0.3
 price = 20
+shop_buy_count = 1
 is_processor_module = true
 behavior_script = ExtResource("3_state")

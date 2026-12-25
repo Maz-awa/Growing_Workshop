@@ -2,8 +2,7 @@ extends RaftState
 
 
 ## 子弹能量伤害转护盾的比例
-## 0.2 = 每颗弹按 20% 能量折成护盾。护盾上限只有 20，
-## 抬高比例比抬高上限安全——上限是减伤率的分母，不能乱动
+## 0.2 = 每颗弹按 20% 能量折成护盾。护盾上限决定能存多少层护盾
 const SHIELD_RATIO: float = 0.2
 ## 玩家船所在的分组名
 const PLAYER_GROUP: StringName = &"entity_player"

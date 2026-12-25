@@ -133,13 +133,15 @@ static func extra_weapon_projectiles() -> int:
 	return 1 if has_heirloom(HEIRLOOM_BULLET_BAG) else 0
 
 
-## 职业对模块价格的修正：火力压制使武器类模块 -10%
+## 职业/额外奖励对模块价格的修正：火力压制使武器类模块 -10%；
+## 额外奖励“精打细算”使所有商品 -30%
 static func module_price(p_config: RaftConfig) -> int:
 	if p_config == null:
 		return 0
-	var price := p_config.price
+	var price := float(p_config.price)
 	if has_profession(ProfessionCatalog.FIRE_SUPPRESSION) and is_weapon_module(p_config):
 		price *= 0.9
+	price *= RunBuffs.shop_price_multiplier()
 	return int(round(price))
 
 

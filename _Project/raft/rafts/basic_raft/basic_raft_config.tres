@@ -17,6 +17,7 @@ can_fire = true
 has_turret = true
 turret_turn_speed = 7.0
 fire_sfx = &"fire_basic"
+fire_interval = 1.0
 price = 10
 prefab_scene = ExtResource("3_prefab")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

@@ -248,6 +248,10 @@ func _apply_ammo_damage() -> void:
 		var damage := _ammo_data.make_damage()
 		if _ammo_data.has_special_flag(BulletType.SpecialFlags.Critical):
 			damage.energy *= 2.0
+		# 额外奖励的金币/低血量/波次增伤也作用于五芒激光阵的弹药伤害
+		var extra_multiplier := RunBuffs.extra_outgoing_damage_multiplier()
+		damage.energy *= extra_multiplier
+		damage.armor_break *= extra_multiplier
 		var applied := ship.take_damage(damage)
 		if applied <= 0.0:
 			continue

@@ -125,6 +125,16 @@ func get_status_lines() -> Array[String]:
 	lines.append("触发：恢复生命 %.0f 并补满护盾" % HEAL_AMOUNT)
 	return lines
 
+## 时间加速器/半永动机：推进再生力场的触发冷却
+func advance_cooldown(p_seconds: float) -> void:
+	_cooldown_left = maxf(_cooldown_left - p_seconds, 0.0)
+
+
+## 充能上限：一次修复所需能量
+func get_energy_capacity() -> float:
+	return CHARGE_PER_SHOT
+
+
 ## 供“第一类永动机”读取当前储能
 func get_heirloom_energy() -> float:
 	# 当前余量 + 已攒好待发的发数都算模块拥有的储能

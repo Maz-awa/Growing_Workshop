@@ -15,3 +15,5 @@ category = "功能"
 description = "不可购买；默认从下输入、向左输出。"
 price = 0
 ammo_capacity = 1
+weight = 0.25
+show_held_ammo = true

@@ -221,11 +221,11 @@ price  prefab_scene  visual_state_script  behavior_script  state_scripts
 
 `ShipStats`（RefCounted）是**扣血结算的唯一入口**，顺序写死：
 
-1. 破甲只削护盾（不穿透本体）；
-2. 护盾占上限的比例 = 减伤率，`dealt = energy × (1 - shield/max_shield)`；
-3. 折算后的伤害扣本体。
+1. 目标有护盾时，本次普通伤害 = `energy + armor_break`；没有护盾时只算 `energy`；
+2. 先消耗护盾，护盾不足的溢出部分再扣本体；
+3. 生命归零触发死亡；真实伤害仍无视护盾。
 
-护盾是「减伤率池」，不是第二条血条。`DeathCause`：`UNKNOWN=-1`、`LEFT_SCREEN=0`、`CRUSHED=1`。
+护盾是优先消耗的「第二层生命」，不是减伤率池。`DeathCause`：`UNKNOWN=-1`、`LEFT_SCREEN=0`、`CRUSHED=1`。
 
 ### `PlayerShip`
 

@@ -66,6 +66,7 @@ func _fuse_data(p_first: BulletData, p_second: BulletData) -> BulletData:
 	fused.shockwave_radius = maxf(p_first.shockwave_radius, p_second.shockwave_radius)
 	fused.intercept_only = p_first.intercept_only and p_second.intercept_only
 	fused.processor_count = maxi(p_first.processor_count, p_second.processor_count)
+	fused.hitbox_scale = maxf(p_first.hitbox_scale, p_second.hitbox_scale)
 	if fused.bullet_type == null:
 		fused.bullet_type = p_second.bullet_type
 

@@ -111,6 +111,10 @@ func _attack() -> void:
 	var extra_projectiles := 0
 	if weapon_owner:
 		data.energy *= RunModifiers.weapon_damage_multiplier() * owner_raft.module_damage_multiplier()
+		# 额外奖励的金币/低血量/波次增伤也作用于无人机伤害
+		var extra_multiplier := RunBuffs.extra_outgoing_damage_multiplier()
+		data.energy *= extra_multiplier
+		data.armor_break *= extra_multiplier
 		extra_projectiles = RunModifiers.extra_weapon_projectiles()
 	for _i in 1 + extra_projectiles:
 		var bullet := BULLET_SCENE.instantiate() as Bullet

@@ -2,8 +2,8 @@ class_name ThrusterState
 extends RaftState
 ## 所有推进器的基类。子类只填数据，不覆写任何逻辑
 ##
-## 推力去向：`get_thrust_local()` → `RaftManager.collect_thrust()` 汇聚成
-## 合力与合力矩 → `PlayerShip._apply_thruster_forces()` 灌进积分（P5 已接通）
+## 新移动系统：推进器不再按各自按键产生方向推力，而是统一提供速度加成；
+## 其能量由 PlayerShip 的 WASD 移动统一消耗
 ##
 ## **喷口不是端口**：绝不能写进 `ports`，`validate_ports()` 会拦 `nozzle_face` 那侧
 
@@ -35,30 +35,38 @@ var _thrust_ratio: float = 0.0
 var key_action: StringName = &""
 
 
+## 充能上限：推进器储能上限
+func get_energy_capacity() -> float:
+	return ENERGY_CAP
+
+
+func is_energy_full() -> bool:
+	return energy >= ENERGY_CAP - 0.0001
+
+
 ## 弹药传入时调用，由 Raft.receive_bullet() 分发，**不进 inbox**
 ##
 ## 按 p_data.energy 折算而不是「一颗算一份」：上游把能量叠大了，
 ## 推进器也该烧得久，否则强化模块对推进器毫无意义——
 ## 而「给推进器喂强化弹」正是玩家会去试的联动
 func absorb(p_data: BulletData) -> void:
-	var gain := p_data.get_absorbed_energy() * ENERGY_PER_BULLET
-	energy = minf(energy + gain, ENERGY_CAP)
+	var gain := p_data.get_absorbed_energy() * ENERGY_PER_BULLET \
+		* RunBuffs.stored_energy_gain_multiplier()
+	# 接收前未满的这颗弹药允许把能量推过上限；之后 is_energy_full 会拒绝新弹药
+	energy += gain
 
 
-## 每物理帧更新推力占比。**只在 is_alive 时被调**（State.physics_update 那道闸），
-## 而 is_alive 由 on_enter() 置位、_create_behavior() 已调过，这里不用再管
-func _physics_update(delta: float) -> void:
-	# 松键立刻断推力，不等任何节拍。推进器没有「产出一拍」这个概念
-	if not is_key_pressed() or energy <= 0.0:
+## 由 PlayerShip 的 WASD 移动统一调用：有移动输入且还有能量时燃烧燃料
+## 返回 0~1 的出力占比，供喷焰显示和速度加成使用
+func consume_movement(delta: float, p_ratio: float) -> float:
+	if p_ratio <= 0.0 or energy <= 0.0:
 		_thrust_ratio = 0.0
-		return
-
-	var want := energy_burn_per_sec * delta
+		return 0.0
+	var want := energy_burn_per_sec * p_ratio * delta
 	var used := minf(energy, want)
 	energy -= used
-	# 除以 want（本帧应付量）而不是常量：掉帧时 want 自然变大、比率自然变小，
-	# 不需要额外的时间归一化。maxf 防零除
 	_thrust_ratio = used / maxf(want, 0.0001)
+	return _thrust_ratio
 
 
 ## 本帧是否真的在出力。语义是「现在这一帧」，不是「这一拍还剩多少秒」

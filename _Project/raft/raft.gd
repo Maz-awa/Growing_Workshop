@@ -238,6 +238,9 @@ var key_unbound: bool = false
 ## 光改这个值而不请求重绘，火焰会定格成一张静态三角
 var _nozzle_time: float = 0.0
 
+## 上一次绘制「持有弹药」标记时的数量，用来避免每帧无意义重绘
+var _shown_ammo_count: int = -1
+
 ## 物理悬空标记（方案 22.4 S7）：拆掉中间块后与核心断开的模块
 ## 只影响显示，**不影响质量与推力**——加 `if is_orphan: skip` 会让
 ## 「拆错了船反而更轻更灵活」，错误状态有奖励是设计事故
@@ -351,6 +354,7 @@ func _physics_process(delta: float) -> void:
 	_tick_fire_cooldowns()
 
 	_on_physics_update(delta)
+	_tick_held_ammo_visual()
 
 
 ## 发射冷却倒计时。按档位（现在只有 NONE）各自递减，互不抢占
@@ -366,6 +370,28 @@ func _tick_fire_cooldowns() -> void:
 ## 默认不做事；自动节拍已经由 _tick_interval() 统一驱动
 func _on_physics_update(_delta: float) -> void:
 	pass
+
+
+## 传送带等模块持有弹药时，数量变化才请求重绘
+func _tick_held_ammo_visual() -> void:
+	if config == null or not config.show_held_ammo:
+		return
+	var held := get_stored_ammo_count()
+	if held == _shown_ammo_count:
+		return
+	_shown_ammo_count = held
+	queue_redraw()
+
+
+## 取当前持有的第一颗弹药，用于给传送带上的弹药标记取色
+func _get_first_held_ammo() -> BulletData:
+	if not inbox.is_empty():
+		var inbox_entry: Dictionary = inbox[0]
+		return inbox_entry.get("data") as BulletData
+	if not _retained_output.is_empty():
+		var retained_entry: Dictionary = _retained_output[0]
+		return retained_entry.get("data") as BulletData
+	return null
 
 
 ## 喷口动画的驱动。**纯表现，不碰物理也不读逻辑状态机**
@@ -391,6 +417,7 @@ func _tick_nozzle_anim(delta: float) -> void:
 		
 ## 换配置后刷新全部表现，拼船预览会调
 func apply_config(p_config: RaftConfig) -> void:
+
 	config = p_config
 	_refresh_interval_frames()
 	_apply_texture()
@@ -398,6 +425,7 @@ func apply_config(p_config: RaftConfig) -> void:
 	# 换配置可能换了尺寸，命中面要跟着换。放在 refresh_visuals 之前，
 	# 保证重建出来的画面和命中面同一次刷新到位
 	_refresh_hit_shape()
+	_shown_ammo_count = -1
 	refresh_visuals()
 	
 	
@@ -417,13 +445,21 @@ func _refresh_interval_frames() -> void:
 	# 主动通道（auto_tick）走 _interval_frames，射出船体走 _fire_interval_frames，
 	# 这两条以前只兜到 1 帧，配成 0.01s 就会每帧触发，
 	# 动画和音效叠成一团糊音，还会让上游 2 颗/秒的产量瞬间冲出去
+	# 生产模块（generates_ammo）的生产速度受“生产加速”额外奖励影响
+	var production_scale := RunBuffs.production_speed_multiplier() if config.generates_ammo else 1.0
+	var production_interval := config.run_interval / maxf(production_scale, 0.01)
 	_interval_frames = maxi(
-		int(round(config.run_interval * Engine.physics_ticks_per_second)),
+		int(round(production_interval * Engine.physics_ticks_per_second)),
 		_passive_interval_frames
 	)
 	_tick_left = _interval_frames
 	_fire_interval_frames = _compute_fire_interval_frames()
 	_fire_left.clear()
+
+
+## 额外奖励改变生产速度/冷却后，重新计算所有节拍
+func refresh_run_buff_timings() -> void:
+	_refresh_interval_frames()
 
 
 ## 按当前增益 + 职业 + 传家宝实时算一次发射间隔帧数。
@@ -460,7 +496,8 @@ func module_damage_multiplier() -> float:
 	return 1.0
 
 
-## 模块冷却倍率：魔鬼所享 -25%，第一类永动机按当前储能再 -10% / -20%
+## 模块冷却倍率：魔鬼所享 -25%，第一类永动机按当前储能再 -10% / -20%；
+## 额外奖励“超频装填”只把攻击类模块的冷却再减半
 func module_cooldown_multiplier() -> float:
 	var reduction := RunModifiers.devil_feast_cooldown_reduction()
 	if RunModifiers.has_heirloom(RunModifiers.HEIRLOOM_FIRST_PERPETUAL):
@@ -469,7 +506,11 @@ func module_cooldown_multiplier() -> float:
 			reduction += 0.20
 		elif energy >= 100.0:
 			reduction += 0.10
-	return maxf(0.05, 1.0 - reduction)
+	var multiplier := 1.0 - reduction
+	# 额外奖励“超频装填”：仅攻击模块的冷却减半（无人机基站也属于武器类）
+	if config != null and (config.can_fire or RunModifiers.is_weapon_module(config)):
+		multiplier *= RunBuffs.attack_cooldown_multiplier()
+	return maxf(0.05, multiplier)
 
 
 ## 生物发电电池等外部给模块加储能；没有储能池的模块忽略
@@ -478,6 +519,8 @@ func add_module_energy(p_amount: float) -> void:
 		return
 	var state := _current_state()
 	if state != null:
+		if state.has_energy_storage():
+			p_amount *= RunBuffs.stored_energy_gain_multiplier()
 		state.add_heirloom_energy(p_amount)
 	
 	
@@ -635,8 +678,16 @@ func get_stored_ammo_count_for_input(p_in_dir: int) -> int:
 	return result
 
 
+## 模块行为内部是否已经充满（能量上限 / 内部弹药上限）
+func is_state_storage_full() -> bool:
+	var state := _current_state()
+	return state != null and state.is_storage_full()
+
+
 ## 上游能否再送入一颗：已存放 + 正在飞行中的预约都要占位
 func has_incoming_space(p_in_dir: int = Direction.NONE) -> bool:
+	if is_state_storage_full():
+		return false
 	if config != null and config.independent_input_capacity and p_in_dir != Direction.NONE:
 		var reserved := int(_reserved_incoming_by_dir.get(p_in_dir, 0))
 		return get_stored_ammo_count_for_input(p_in_dir) + reserved < get_ammo_capacity()
@@ -666,22 +717,38 @@ func release_incoming_reservation(p_in_dir: int = Direction.NONE) -> void:
 
 ## 上游把数据交进来的唯一入口，由 RaftLink.deliver() 调
 ## 只做入队，不在这里处理：同一帧进来多颗也不会互相打断，按序排队
-func receive_bullet(data: BulletData, in_dir: int) -> void:
+func receive_bullet(data: BulletData, in_dir: int) -> bool:
 	if data == null:
-		return
+		return true
 	# 这颗弹药到站，释放它在出发时占用的目标名额
 	release_incoming_reservation(in_dir)
 		
-	# 入场方向必须真的是 INPUT，否则说明连接图建错了，直接丢弃并报出来
+	# 入场方向必须真的是 INPUT；配置/连接错误时退回上游，不静默销毁
 	if not can_enter(in_dir):
 		push_warning("木筏 %s：世界方向 %s 不是入口，拒绝了上游数据" % [name, Direction.to_str(in_dir)])
-		return
+		return false
+		
+	# 能量或内部弹药已满：不接受新弹药，让上游留在滞留队列
+	if is_state_storage_full():
+		return false
+		
+	# 先确认存放空间，再计入加工寿命：被退回上游的弹药不能重复计数
+	if not has_incoming_space(in_dir):
+		return false
 		
 	# 加工类模块寿命：第 6 个加工模块直接销毁，本题不进入该模块
 	if config != null and config.is_processor_module:
 		if data.processor_count >= MAX_PROCESSED_MODULES:
-			return
+			return true
 		data.processor_count += 1
+		# 额外奖励“加工大师”：每经过一个加工模块，能量 +10%
+		var processing_multiplier := RunBuffs.processing_energy_multiplier()
+		if processing_multiplier > 1.0:
+			data.energy = maxf(
+				data.energy * processing_multiplier,
+				BulletData.MIN_VALUE
+			)
+			data.data_changed.emit()
 		
 	# 推进器把弹药**直接烧成能量，不进 inbox**（方案 21.5）。
 	# 放在这里而不是行为脚本里，是为了让下面两条下游通道天然无事可做：
@@ -691,13 +758,13 @@ func receive_bullet(data: BulletData, in_dir: int) -> void:
 	var state := _current_state()
 	if state is ThrusterState:
 		(state as ThrusterState).absorb(data)
-		return
+		return true
 		
-	if not has_incoming_space(in_dir):
-		push_warning("木筏 %s：弹药到达时已超过存放上限，丢弃" % name)
-		return
 	# 不在满队列时弹掉最老的：容量由上游预约保证，这里只做防御性拒绝
 	inbox.append({"data": data, "in_dir": in_dir})
+	if config != null and config.show_held_ammo:
+		queue_redraw()
+	return true
 	
 	
 ## 本模块是否是“需要输出弹药”的模块（能开火 / 生产弹药的不在此列）
@@ -742,6 +809,10 @@ func _drain_inbox() -> void:
 	if inbox.is_empty():
 		return
 		
+	# 能量/内部弹药已满：输入队列先不消费，等模块消耗出空间后再继续
+	if is_state_storage_full():
+		return
+		
 	if config != null and config.auto_tick:
 		return
 		
@@ -771,6 +842,12 @@ func _process_bullet(data: BulletData, in_dir: int) -> void:
 	
 	var current_state := _current_state()
 	if current_state != null:
+		# 额外奖励“充能增效”：带储能池的模块吸收弹药时获得的能量 +50%
+		if current_state.has_energy_storage():
+			data.energy = maxf(
+				data.energy * RunBuffs.stored_energy_gain_multiplier(),
+				BulletData.MIN_VALUE
+			)
 		current_state.output(data, in_dir)
 		return
 		
@@ -951,7 +1028,7 @@ func _flush_output(entry: Dictionary) -> void:
 	if data == null:
 		return
 		
-	# 连接失效（目标在飞行途中被拆掉）：退回本模块滞留，避免弹药凭空消失
+	# 连接失效或目标到站时因容量变化拒绝接收：退回本模块滞留，避免弹药凭空消失
 	if link == null or not link.deliver(data, Direction.opposite(out_dir)):
 		_retain_output(data, [out_dir], RETAIN_MODE_SINGLE)
 	
@@ -1060,6 +1137,7 @@ func _begin_launch(p_slot: Variant) -> BulletManager:
 	# 真的打出去了才进入冷却。找不到 BulletManager 不算一次发射，
 	# 否则配置一错就会静默地少打，还查不出原因。冷却按当前修正实时计算
 	_fire_left[p_slot] = _compute_fire_interval_frames()
+	_notify_adjacent_attack()
 	return bullet_manager
 
 
@@ -1297,6 +1375,7 @@ func fire_rotating_laser(
 		global_rotation - PI * 0.5,
 	)
 	AudioManager.play_sfx(_fire_sfx_key(), -20.0)
+	_notify_adjacent_attack()
 	return true
 
 
@@ -1341,6 +1420,7 @@ func spawn_ammo_rotating_laser(
 	if p_first_data != null:
 		beam_array.call(&"set_ammo_data", p_first_data)
 	AudioManager.play_sfx(_fire_sfx_key(), -20.0)
+	_notify_adjacent_attack()
 	return beam_array
 
 
@@ -1546,6 +1626,42 @@ func fire_intercept(p_data: BulletData, p_spread_deg: float = 0.0) -> bool:
 	return true
 
 
+## 攻击事件通知：让相邻的半永动机按自身规则推进周围模块冷却
+func _notify_adjacent_attack() -> void:
+	for other in get_neighbor_rafts(false, 1):
+		if other == null or not is_instance_valid(other):
+			continue
+		var state := other._current_state()
+		if state != null and state.has_method(&"on_adjacent_module_attack"):
+			state.call(&"on_adjacent_module_attack", self)
+
+
+## 给行为状态用：状态在设置自己的冷却之后调用，保证半永动机能加速到这一次冷却
+func notify_adjacent_attack() -> void:
+	_notify_adjacent_attack()
+
+
+## 提前推进所有发射档位的冷却（按物理帧取整）
+func advance_fire_cooldown(p_seconds: float) -> void:
+	if p_seconds <= 0.0:
+		return
+	var frames := maxi(int(round(p_seconds * Engine.physics_ticks_per_second)), 1)
+	for slot in _fire_left:
+		var left: int = _fire_left[slot]
+		if left > 0:
+			_fire_left[slot] = maxi(left - frames, 0)
+
+
+## 半永动机/时间加速器统一入口：同时推进发射冷却与状态自己的内部冷却
+func advance_cooldown(p_seconds: float) -> void:
+	if p_seconds <= 0.0:
+		return
+	advance_fire_cooldown(p_seconds)
+	var state := _current_state()
+	if state != null:
+		state.advance_cooldown(p_seconds)
+
+
 ## 模块状态文本（鼠标悬停 tooltip 用）：基础信息 + 行为状态自己追加的状态行
 func get_status_lines() -> Array[String]:
 	var lines: Array[String] = []
@@ -1631,6 +1747,9 @@ func _tick_interval() -> void:
 ## 但它必须造弹。用 is_core 会让它走下面「吐 inbox」的分支，
 ## 而它的 inbox 恒空 → **一颗都不产**，且不报任何错
 func _emit_output() -> void:
+	# 充能/内部弹药已满的模块不再处理新的输入
+	if is_state_storage_full():
+		return
 	if config != null and config.generates_ammo:
 		# 生产模块的存放上限包含滞留在本模块的输出
 		if get_stored_ammo_count() >= get_ammo_capacity():
@@ -1740,6 +1859,7 @@ func _draw() -> void:
 			_draw_port_triangle(local_dir, offset, size, kind == PortKind.OUTPUT)
 
 	_draw_nozzle()
+	_draw_held_ammo()
 
 	# 物理悬空：整块叠一层半透明橙（方案 22.4 S7）
 	if is_orphan:
@@ -1759,6 +1879,23 @@ func _draw() -> void:
 		)
 			
 			
+## 传送带持有弹药时，在中心画与传递状态同尺寸的小弹药图标
+func _draw_held_ammo() -> void:
+	if config == null or not config.show_held_ammo or get_stored_ammo_count() <= 0:
+		return
+	var color := Color(1.0, 0.78, 0.25, 1.0)
+	var data := _get_first_held_ammo()
+	if data != null:
+		color = data.get_modulate()
+		color.a = 1.0
+	# 与 TransitSprite 使用同一张贴图和同一个 FIT_SIZE：传送带上的持有弹药
+	# 必须和端口间飞行的小弹一样大，不再额外画更大的圆形标记
+	var tex_size := DEFAULT_TEXTURE.get_size()
+	var icon_scale := TextureFit.calc_scale_max_side(tex_size, TransitSprite.FIT_SIZE)
+	var draw_size := tex_size * icon_scale
+	draw_texture_rect(DEFAULT_TEXTURE, Rect2(-draw_size * 0.5, draw_size), false, color)
+
+
 ## 推进器喷口：只画喷焰（喷口形状 / 喷管画在贴图里，见 `_Project/Arts/rafts/*_thruster_raft.png`）
 ##
 ## ⚠️ **喷口不是端口，所以它原先完全不可见**：`nozzle_face` 不进 `ports`，

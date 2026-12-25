@@ -29,6 +29,13 @@ func _on_enter() -> void:
 	_elapsed_frames = 0
 	_is_cleared = false
 	_groups = _build_groups()
+	# 无尽模式：按 EnemyManager 的倍率放大每一组的编队数量
+	var count_scale := maxf(manager.wave_count_scale, 1.0) if manager != null else 1.0
+	if not is_equal_approx(count_scale, 1.0):
+		for group in _groups:
+			var base_count := int(group.get("count", 0))
+			if base_count > 0:
+				group["count"] = maxi(1, int(round(float(base_count) * count_scale)))
 	_spawned.clear()
 	_next_frames.clear()
 	for group in _groups:

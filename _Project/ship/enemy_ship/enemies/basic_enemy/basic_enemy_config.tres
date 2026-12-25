@@ -7,7 +7,6 @@
 [resource]
 script = ExtResource("2_piv84")
 max_hp = 15.0
-max_shield = 3.0
 attackInterval = 3.0
 shield_regen_delay = 5.0
 shield_regen_rate = 0.2

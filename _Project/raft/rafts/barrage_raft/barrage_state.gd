@@ -176,6 +176,11 @@ func get_status_lines() -> Array[String]:
 	lines.append("齐射：%d 发 / %.1f 秒，散布 %.0f，落地半径 %.0f" % [SALVO_SIZE, SALVO_DURATION, SALVO_SPREAD_RADIUS, SHELL_SPLASH_RADIUS])
 	return lines
 
+## 充能上限：一轮火雨所需能量
+func get_energy_capacity() -> float:
+	return CHARGE_PER_SHOT
+
+
 ## 供“第一类永动机”读取当前储能
 func get_heirloom_energy() -> float:
 	# 当前余量 + 已攒好待发的发数都算模块拥有的储能

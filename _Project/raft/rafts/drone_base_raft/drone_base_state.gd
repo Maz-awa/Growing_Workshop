@@ -41,6 +41,11 @@ func _on_enter() -> void:
 	_drones.clear()
 
 
+## 时间加速器/半永动机：推进无人机补充冷却
+func advance_cooldown(p_seconds: float) -> void:
+	_rebuild_left = maxf(_rebuild_left - p_seconds, 0.0)
+
+
 ## 吸收：能量存进储能池，不往外发
 func output(data: BulletData, _in_dir: int) -> void:
 	if data == null:
@@ -142,6 +147,10 @@ func get_status_lines() -> Array[String]:
 ## 供测试读取
 func get_drone_count() -> int:
 	return _drones.size()
+
+
+func has_energy_storage() -> bool:
+	return true
 
 
 func get_stored_energy() -> float:

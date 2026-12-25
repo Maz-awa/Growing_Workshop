@@ -29,10 +29,18 @@ func _on_exit() -> void:
 		raft.set_fixed_turret_target(null)
 
 
+## 3 枚待发弹药装满后不再接收新弹药
+func is_ammo_storage_full() -> bool:
+	return _stored.size() >= STORE_COUNT
+
+
 func output(data: BulletData, _in_dir: int) -> void:
 	if data == null or _stored.size() >= STORE_COUNT:
 		return
-	_stored.append(data.duplicate(true) as BulletData)
+	var stored := data.duplicate(true) as BulletData
+	# 反转发射的子弹碰撞判定半径 ×3
+	stored.hitbox_scale = maxf(stored.hitbox_scale, 3.0)
+	_stored.append(stored)
 
 
 func _physics_update(_delta: float) -> void:
@@ -111,7 +119,14 @@ func _grant_shield(p_target: Node2D) -> void:
 	player.stats.shield += float(stacks) * 0.5
 
 
+func has_energy_storage() -> bool:
+	return true
+
+
 func get_status_lines() -> Array[String]:
-	return ["存储弹药：%d / %d 枚　目标锁定：%s" % [
-		_stored.size(), STORE_COUNT, "是" if _target_locked else "否"
-	]]
+	return [
+		"存储弹药：%d / %d 枚　目标锁定：%s" % [
+			_stored.size(), STORE_COUNT, "是" if _target_locked else "否"
+		],
+		"发射子弹碰撞判定半径：×3",
+	]

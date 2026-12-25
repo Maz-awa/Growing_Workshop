@@ -13,6 +13,7 @@ ports = {
 }
 display_name = "霰弹"
 fire_sfx = &"fire_shotgun"
+fire_interval = 1.0
 category = "武器"
 description = "霰弹炮：按总能量分装固定 0.5 能量的弹丸（弹数向下取整），单颗更小更弱；保留原弹药的标签"
 can_fire = true

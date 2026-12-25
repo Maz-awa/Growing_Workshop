@@ -5,12 +5,11 @@ extends Resource
 @export var max_shield: float = 5.0
 @export var attackInterval: float = 1.6
 ## 护盾自动恢复：距上次挨打多少秒后开始回盾，<= 0 表示从不恢复
-## 有延迟才叫「护盾」而不是「第二条血条」：玩家打一轮爆发能压住它，
-## 但停下来磨嘴皮就会看到它回满，逼玩家在窗口期内把输出打足
+## 护盾现在就是优先消耗的第二层生命；有恢复延迟才能形成“抓住窗口输出”的节奏
 @export var shield_regen_delay: float = 2.0
 ## 开始恢复后每秒回多少（按 max_shield 的比例）
 ## 0.1 = 每秒回 10%，基础敌人 10 盾时是 1/秒、约 10 秒回满
-## 上限只有 10 盾，回得再快也只是把「破甲磨掉的减伤」补回来，不会变成第二条血条
+## 回满后能完整吸收下一轮带护盾加成的伤害
 @export var shield_regen_rate: float = 0.1
 ## 这个敌人在波次配置的字典里的键名
 @export var key: StringName = &""

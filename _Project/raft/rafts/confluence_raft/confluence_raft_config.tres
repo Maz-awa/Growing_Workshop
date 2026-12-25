@@ -15,4 +15,5 @@ display_name = "汇流器"
 category = "功能"
 description = "3 个输入口（左/下/右）的弹药都从 1 个输出口（上）汇流输出，不合并、不改数值"
 price = 30
+shop_buy_count = 5
 behavior_script = ExtResource("3_state")

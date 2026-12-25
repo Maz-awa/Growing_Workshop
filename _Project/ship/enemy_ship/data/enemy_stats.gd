@@ -12,8 +12,23 @@ var _regen_delay: float = 0.0
 var _regen_per_second: float = 0.0
 
 
-## 每经过一个波次，敌人生命值提高 10%（第 1 波为基准 100%，按波次号线性成长）
+## 敌人生命成长：第 1 波为基准；前 10 波每波 +10%，第 11 波起每波 +25%
 const WAVE_HEALTH_GROWTH: float = 0.1
+const WAVE_HEALTH_GROWTH_LATE: float = 0.25
+## 从第 11 波开始（即“第 10 波之后”）改用后期成长率
+const WAVE_HEALTH_LATE_FROM: int = 10
+
+
+## 按波次计算敌人生命倍率：
+## 第 1~10 波：1 + (波次-1)×10%（第 10 波 = 1.9 倍）
+## 第 11 波起：在 1.9 倍基础上再每波 +25%
+static func health_multiplier_for_wave(p_wave_number: int) -> float:
+	var wave := maxi(p_wave_number, 1)
+	var early_waves := mini(wave - 1, WAVE_HEALTH_LATE_FROM - 1)
+	var late_waves := maxi(wave - WAVE_HEALTH_LATE_FROM, 0)
+	return 1.0 \
+		+ float(early_waves) * WAVE_HEALTH_GROWTH \
+		+ float(late_waves) * WAVE_HEALTH_GROWTH_LATE
 
 
 ## 从配置灌数值，只应在敌人创建时调用一次
@@ -22,8 +37,7 @@ func setup(p_config: EnemyConfig) -> void:
 		push_error("EnemyStats.setup 收到了空配置，沿用默认值")
 		return
 		
-	var cleared_waves := maxi(RunData.current_wave_number - 1, 0)
-	max_hp = p_config.max_hp * (1.0 + float(cleared_waves) * WAVE_HEALTH_GROWTH)
+	max_hp = p_config.max_hp * health_multiplier_for_wave(RunData.current_wave_number)
 	hp = max_hp
 	max_shield = p_config.max_shield
 	shield = max_shield

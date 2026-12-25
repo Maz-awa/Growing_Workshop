@@ -18,6 +18,6 @@ can_fire = true
 has_turret = true
 turret_turn_speed = 5.0
 fire_sfx = &"fire_basic"
-fire_interval = 1.0
+fire_interval = 2.0
 price = 30
 behavior_script = ExtResource("3_state")

@@ -67,6 +67,7 @@ func _on_ready() -> void:
 	if not is_equal_approx(data.bullet_type.scale, 1.0):
 		var type_scale := data.bullet_type.scale
 		scale = Vector2(type_scale, type_scale)
+	_apply_hitbox_scale()
 		
 	# 速度倍率乘到自己的数据上，data 是这颗子弹独占的
 	if not is_equal_approx(data.bullet_type.speed_ratio, 1.0):
@@ -84,6 +85,22 @@ func _on_ready() -> void:
 	data.armor_break = maxf(data.armor_break, BulletData.MIN_VALUE)
 		
 	behavior = _create_behavior()
+	
+	
+## 按 BulletData.hitbox_scale 放大碰撞判定半径；只改碰撞体，不改视觉大小
+## 必须复制一份 CircleShape2D：bullet.tscn 里的 shape 是多个子弹共享的资源，
+## 直接改 radius 会把全场所有子弹一起变大
+func _apply_hitbox_scale() -> void:
+	if data == null or is_equal_approx(data.hitbox_scale, 1.0):
+		return
+	var base_shape := hit_shape.shape as CircleShape2D
+	if base_shape == null:
+		return
+	var scaled_shape := base_shape.duplicate() as CircleShape2D
+	if scaled_shape == null:
+		return
+	scaled_shape.radius = base_shape.radius * maxf(data.hitbox_scale, 0.01)
+	hit_shape.shape = scaled_shape
 	
 	
 func _physics_process(delta: float) -> void:

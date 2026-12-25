@@ -7,7 +7,7 @@
 [resource]
 script = ExtResource("1_cfg")
 display_name = "火雨覆盖炮"
-level = 3
+level = 5
 category = "超级武器"
 description = "超级武器：攒 10 点能量后在 1.6 秒内朝最近敌人周围连续落下 16 发炮弹，每发落地爆炸，形成一片火力覆盖（每船限装 1 个）"
 size = Vector2i(2, 2)
@@ -24,7 +24,8 @@ has_turret = true
 turret_turn_speed = 3.0
 turret_muzzle_ratio = 0.85
 fire_sfx = &"fire_barrage"
-price = 110
+price = 0
+shop_buy_count = 1
 prefab_scene = ExtResource("2_prefab")
 behavior_script = ExtResource("3_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"

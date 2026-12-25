@@ -38,27 +38,35 @@ func output(data: BulletData, _in_dir: int) -> void:
 	_stored_energy = minf(_stored_energy + maxf(data.get_absorbed_energy(), 0.0), 9999.0)
 
 
+func advance_cooldown(p_seconds: float) -> void:
+	_fire_left = maxf(_fire_left - p_seconds, 0.0)
+
+
 func _physics_update(delta: float) -> void:
 	if raft == null or not is_instance_valid(raft):
 		return
 	_fire_left = maxf(_fire_left - delta, 0.0)
 	if _fire_left > 0.0:
 		return
+	# 先写入本次射击间隔，再开火：这样半永动机能在本次攻击通知里加速到它
+	_fire_left = _get_interval()
 	var data := RAPID_DATA.duplicate(true) as BulletData
-	if raft.fire_turret_spread(data, SPREAD_DEGREES):
-		_fire_left = _get_interval()
-		_stored_energy = maxf(_stored_energy - ENERGY_PER_SHOT, 0.0)
+	if not raft.fire_turret_spread(data, SPREAD_DEGREES):
+		_fire_left = 0.0
+		return
+	_stored_energy = maxf(_stored_energy - ENERGY_PER_SHOT, 0.0)
 
 
 ## 当前储能对应的射击间隔（秒）
 func _get_interval() -> float:
 	var ratio := clampf(_stored_energy / ENERGY_FOR_MAX_RATE, 0.0, 1.0)
 	var base := lerpf(SLOW_INTERVAL, FAST_INTERVAL, ratio)
+	var min_interval := FAST_INTERVAL
+	if raft != null and is_instance_valid(raft) and raft.config != null:
+		min_interval = maxf(raft.config.fire_interval, FAST_INTERVAL)
 	var cooldown_multiplier := raft.module_cooldown_multiplier() if raft != null and is_instance_valid(raft) else 1.0
-	return maxf(
-		base * RunBuffs.fire_rate_multiplier() * RunModifiers.weapon_attack_interval_factor() * cooldown_multiplier,
-		FAST_INTERVAL
-	)
+	return maxf(base, min_interval) \
+		* RunBuffs.fire_rate_multiplier() * RunModifiers.weapon_attack_interval_factor() * cooldown_multiplier
 
 
 ## 供测试读取
@@ -77,6 +85,11 @@ func get_status_lines() -> Array[String]:
 	lines.append("射击间隔：%.2f 秒　每发耗能：%.2f" % [_get_interval(), ENERGY_PER_SHOT])
 	lines.append("单发：能量 0.6×1.5＝0.9　破甲 0.5×1.5＝0.75　散布 ±%.0f°" % SPREAD_DEGREES)
 	return lines
+
+
+## 充能上限：满射速所需储能
+func get_energy_capacity() -> float:
+	return ENERGY_FOR_MAX_RATE
 
 
 ## 供“第一类永动机”读取当前储能

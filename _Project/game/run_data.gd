@@ -73,10 +73,10 @@ const CURRENT_VERSION: int = 20
 ## 与这里的连续角是两回事，前者已经在 `layout` 里逐块存了，不要混
 @export var ship_rotation: float = 0.0
 
-## 新手教程是否已经走完。**新档为 false**，教程波清完置 true 并落盘
+## 新手教程是否已经走完。**新档为 false**，完整读完教程后置 true 并落盘
 ##
 ## 存进档而不是只放内存：航行 ↔ 组装来回切时场景会重建，
-## 只放内存的话每次回航行都会把教程演示波重刷一遍
+## 只放内存的话每次进航行都会把教程进度忘掉
 @export var tutorial_done: bool = false
 
 ## 教程对话进行到第几句（0 基）。**台词表在 Sandbox.TUTORIAL_LINES**，
@@ -92,8 +92,12 @@ const CURRENT_VERSION: int = 20
 ## 已经打完的普通波次数，也就是下一波要打的波次下标（0 = 还没打第 1 波）。
 ## 达到 `wave_configs.size()` 表示普通波全清完，下一场是 BOSS 战
 @export var wave_index: int = 0
+## 是否已进入无尽模式（击败 BOSS 后在胜利画面选择继续）
+@export var endless_mode: bool = false
+## 已打完的无尽波次数（0 = 尚未开始第一波无尽）
+@export var endless_wave: int = 0
 
-## 商店等级，默认 1。升级后刷新概率与货架槽位数一起成长
+## 商店等级，默认 1，最高 5。升级后刷新概率与货架槽位数一起成长
 @export var shop_level: int = 1
 ## 商店本轮随机货架：槽位数由商店等级（与随机奖励装置）决定，存 RaftConfig.resource_path。
 ## 空串 = 该槽已售出，等下次刷新补货。**长度必须等于当前货架槽位数**：旧档缺字段是 []，
@@ -107,8 +111,8 @@ const CURRENT_VERSION: int = 20
 ## 随机奖励装置已经为哪一个波次发过免费刷新，防止同一波次反复进场景重复领取
 @export var free_refresh_granted_wave: int = 0
 
-## 三选一增益（见 RunBuffs）。**static 跟金币同理**：子弹管理器、木筏、玩家船
-## 都没有 RunData 实例引用，只有 static 才够得着
+## 三选一普通增益 + 每 5 波额外奖励（见 RunBuffs）。**static 跟金币同理**：
+## 子弹管理器、木筏、玩家船都没有 RunData 实例引用，只有 static 才够得着
 static var buffs: Array[StringName] = []
 
 ## 本局选择的职业（ProfessionCatalog 的 id）与携带的传家宝 id。
@@ -132,6 +136,8 @@ static var level_scale: float = 1.0
 ## 商店随机货架的槽位数与手动刷新价格公式：
 ## 每次刷新价格都涨1.5倍
 const SHOP_OFFER_COUNT: int = 5
+## 商店最高等级
+const SHOP_LEVEL_MAX: int = 5
 const SHOP_REFRESH_BASE_COST: int = 10
 const SHOP_REFRESH_COST_STEP: float = 1.5
 var currentShopRefreshCost: int = SHOP_REFRESH_BASE_COST
@@ -198,10 +204,12 @@ func shop_upgrade_cost() -> int:
 ## 升级只改变等级、概率和槽位数，**不会重新抽取当前货架**；
 ## 已有货架槽位保持不变，新增槽位用空串占位，等下次刷新/波次清场时补货。
 func upgrade_shop_level() -> bool:
+	if shop_level >= SHOP_LEVEL_MAX:
+		return false
 	var cost := shop_upgrade_cost()
 	if not spend_gold(float(cost)):
 		return false
-	shop_level = maxi(shop_level, 1) + 1
+	shop_level = mini(maxi(shop_level, 1) + 1, SHOP_LEVEL_MAX)
 	currentShopUpgradeCost = int(round(
 		float(cost) * SHOP_UPGRADE_COST_MULTIPLIER + float(SHOP_UPGRADE_COST_ADD)
 	))
@@ -403,6 +411,9 @@ func to_dict() -> Dictionary:
 		# 波次进度与增益（v14）
 		"wave_index": wave_index,
 		"buffs": _buffs_to_array(),
+		# 无尽模式进度
+		"endless_mode": endless_mode,
+		"endless_wave": endless_wave,
 		# 商店货架与手动刷新次数（v15）
 		"shop_level": shop_level,
 		"shop_offers": shop_offers,
@@ -548,6 +559,14 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 	else:
 		data.wave_index = 0
 
+	# 无尽模式进度；旧档没有这两个字段时默认关闭
+	data.endless_mode = bool(p_dict.get("endless_mode", false))
+	var raw_endless_wave: Variant = p_dict.get("endless_wave", 0)
+	if raw_endless_wave is float or raw_endless_wave is int:
+		data.endless_wave = maxi(int(raw_endless_wave), 0)
+	else:
+		data.endless_wave = 0
+
 	RunData.buffs.clear()
 	var raw_buffs: Variant = p_dict.get("buffs", [])
 	if raw_buffs is Array:
@@ -560,7 +579,7 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 	# 这里原样保留空串槽位（已售出），「全部售罄」与「未初始化」靠数组长度区分
 	var raw_shop_level: Variant = p_dict.get("shop_level", 1)
 	if raw_shop_level is float or raw_shop_level is int:
-		data.shop_level = maxi(int(raw_shop_level), 1)
+		data.shop_level = clampi(int(raw_shop_level), 1, SHOP_LEVEL_MAX)
 	else:
 		data.shop_level = 1
 	var raw_offers: Variant = p_dict.get("shop_offers", [])
@@ -568,7 +587,8 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 		for entry in raw_offers as Array:
 			var offer_path := String(entry)
 			# 已删除模块不再占商店槽位
-			if offer_path.contains("/ricochet_raft/") or offer_path.contains("/armor_pierce_raft/"):
+			if offer_path.contains("/ricochet_raft/") or offer_path.contains("/armor_pierce_raft/") \
+					or offer_path.contains("/barrage_raft/") or offer_path.contains("/killshot_raft/"):
 				continue
 			data.shop_offers.append(offer_path)
 	var raw_refresh_count: Variant = p_dict.get("shop_refresh_count", 0)
@@ -648,7 +668,8 @@ static func _load_config(p_path: Variant) -> RaftConfig:
 		return null
 	var path := p_path as String
 	# 已删除模块：旧存档的舱内布局与背包一并清理，避免它们重新出现
-	if path.contains("/ricochet_raft/") or path.contains("/armor_pierce_raft/"):
+	if path.contains("/ricochet_raft/") or path.contains("/armor_pierce_raft/") \
+			or path.contains("/barrage_raft/") or path.contains("/killshot_raft/"):
 		return null
 	if not ResourceLoader.exists(path):
 		push_warning("RunData：木筏配置路径失效，已跳过 %s" % path)

@@ -15,6 +15,8 @@ signal wave_cleared
 @export var wave_size: int = 5
 ## 两次生成之间的物理帧间隔
 @export var spawn_interval_frames: int = 60
+## 本波编队数量的倍率（无尽模式逐波放大；普通波次保持 1.0）
+var wave_count_scale: float = 1.0
 ## 敌人生成的纵向位置（世界坐标，玩家在原点附近）
 @export var spawn_y: float = -280.0
 ## 敌人生成的横向随机范围
@@ -285,6 +287,9 @@ func _handle_enemy_killed(p_death_cause: Variant, p_enemy: EnemyShip) -> void:
 			gold_amount *= 2
 		else:
 			gold_amount = 0
+	# 额外奖励“赏金猎人”：击杀获得的金币翻倍
+	if gold_amount > 0:
+		gold_amount = int(round(float(gold_amount) * RunBuffs.kill_gold_multiplier()))
 	if gold_amount > 0:
 		RunData.add_gold(float(gold_amount))
 		_spawn_gold_text(p_enemy.position, gold_amount)
@@ -307,6 +312,23 @@ func _handle_enemy_killed(p_death_cause: Variant, p_enemy: EnemyShip) -> void:
 			var player := tree.get_first_node_in_group(&"entity_player") as PlayerShip
 			if player != null and player.stats != null:
 				player.stats.heal_fraction(heal_fraction)
+
+	# 额外奖励“击杀回充”：击杀敌人后回复 3 点生命与 3 点护盾
+	var kill_restore := RunBuffs.kill_restore_amount()
+	if kill_restore > 0.0:
+		var restore_tree := get_tree()
+		if restore_tree != null:
+			var restore_player := restore_tree.get_first_node_in_group(&"entity_player") as PlayerShip
+			if restore_player != null and restore_player.stats != null \
+					and restore_player.stats.is_alive():
+				restore_player.stats.hp = minf(
+					restore_player.stats.max_hp,
+					restore_player.stats.hp + kill_restore
+				)
+				restore_player.stats.shield = minf(
+					restore_player.stats.max_shield,
+					restore_player.stats.shield + kill_restore
+				)
 
 	# 死亡分裂
 	if config.split_key != &"" and config.split_count > 0:

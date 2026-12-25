@@ -14,12 +14,13 @@ ports = {
 }
 display_name = "生命哀叹者"
 category = "武器"
-description = "2×2 攻击模块：凋亡弹进入时能量 +3；子弹命中带凋亡的敌人时，本模块与周围 3×3 内攻击模块本波次单发伤害永久 +1"
+description = "2×2 攻击模块：凋亡弹进入时能量 +3；子弹命中带凋亡的敌人时，本模块与以自身为中心的 4×4 格内攻击模块本波次单发伤害永久 +1"
 can_fire = true
 has_turret = true
 turret_turn_speed = 2.0
 turret_muzzle_ratio = 0.9
 fire_sfx = &"fire_nuke"
-fire_interval = 1.0
+fire_interval = 3.0
 price = 100
+shop_buy_count = 1
 behavior_script = ExtResource("3_state")

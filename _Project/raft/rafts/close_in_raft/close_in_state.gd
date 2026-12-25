@@ -44,6 +44,11 @@ func _on_enter() -> void:
 		raft.set_turret_aim_override(false)
 
 
+## 时间加速器/半永动机：推进近防炮自己的拦截冷却
+func advance_cooldown(p_seconds: float) -> void:
+	_fire_left = maxf(_fire_left - p_seconds, 0.0)
+
+
 ## 吸收：能量存进储能池，不往外发
 func output(data: BulletData, _in_dir: int) -> void:
 	if data == null:
@@ -78,7 +83,8 @@ func _physics_update(delta: float) -> void:
 	var data := INTERCEPT_DATA.duplicate(true) as BulletData
 	# 这一发按当前散射角随机偏转；打出去之后再收束，保证第一发是初始 50°
 	if raft.fire_intercept(data, _spread_deg):
-		_fire_left = FIRE_INTERVAL * raft.module_cooldown_multiplier()
+		_fire_left = _get_fire_interval() * raft.module_cooldown_multiplier()
+		raft.notify_adjacent_attack()
 		_stored_energy = maxf(_stored_energy - FIRE_COST, 0.0)
 		_spread_deg = maxf(_spread_deg - SPREAD_STEP_DEG, SPREAD_MIN_DEG)
 
@@ -115,9 +121,16 @@ func _find_target() -> Bullet:
 	return best
 
 
+## 冷却时间取配置里的 fire_interval，便于统一分配 1~3 秒冷却
+func _get_fire_interval() -> float:
+	if raft != null and raft.config != null:
+		return raft.config.fire_interval
+	return FIRE_INTERVAL
+
+
 func get_status_lines() -> Array[String]:
 	var lines: Array[String] = []
-	lines.append("储能：%.2f　射程：%.0f　间隔：%.2f 秒　每发耗能 %.2f" % [_stored_energy, RANGE, FIRE_INTERVAL, FIRE_COST])
+	lines.append("储能：%.2f　射程：%.0f　间隔：%.2f 秒　每发耗能 %.2f" % [_stored_energy, RANGE, _get_fire_interval(), FIRE_COST])
 	lines.append("当前散射：±%.0f°（初始 ±%.0f°，最低 ±%.0f°，每次开火 -%.0f°）"
 		% [_spread_deg, SPREAD_START_DEG, SPREAD_MIN_DEG, SPREAD_STEP_DEG])
 	if _target != null and is_instance_valid(_target) and _target.data != null:
@@ -126,6 +139,10 @@ func get_status_lines() -> Array[String]:
 		lines.append("锁定子弹：无")
 	lines.append("拦截弹无伤害；不主动攻击敌人")
 	return lines
+
+
+func has_energy_storage() -> bool:
+	return true
 
 
 func get_stored_energy() -> float:

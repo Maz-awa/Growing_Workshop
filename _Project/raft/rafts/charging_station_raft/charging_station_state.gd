@@ -41,6 +41,11 @@ func get_status_lines() -> Array[String]:
 	]]
 
 
+## 充能上限：一次放电所需能量
+func get_energy_capacity() -> float:
+	return ENERGY_COST
+
+
 func get_heirloom_energy() -> float:
 	return _energy
 

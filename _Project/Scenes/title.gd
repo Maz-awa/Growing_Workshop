@@ -1,5 +1,5 @@
 extends Control
-## 开始界面：教程 / 开始新游戏 / 科研 / 选项 / 开发者 / 读取存档 / 退出 七个文字按钮，左下角竖排
+## 开始界面：教程 / 开始新游戏 / 科研 / 图鉴 / 选项 / 开发者 / 读取存档 / 退出 八个文字按钮，左下角竖排
 ##
 ## **只负责「选哪个」**：游戏本体仍然是 `sandbox.tscn`，选完就
 ## `change_scene_to_file` 切过去，Sandbox 的 `_ready()` 会照常读档、建场景。
@@ -24,15 +24,17 @@ const BUTTONS: Array[Dictionary] = [
 	{ "text": "教程", "action": &"tutorial" },
 	{ "text": "开始新游戏", "action": &"new_game" },
 	{ "text": "科研", "action": &"research" },
+	{ "text": "图鉴", "action": &"codex" },
 	{ "text": "选项", "action": &"options" },
 	{ "text": "开发者", "action": &"developer" },
 	{ "text": "读取存档", "action": &"continue" },
 	{ "text": "退出", "action": &"exit" },
 ]
 const SANDBOX_SCENE := "res://_Project/sandbox.tscn"
+const CODEX_PANEL_SCRIPT := preload("res://_Project/game/codex_panel.gd")
 
-## 七个按钮统一尺寸，保证左下角竖排时左边缘对齐。
-## 尺寸/字号按用户要求缩到原来的一半左右，间距也收紧，七个按钮排成一列仍然紧凑
+## 八个按钮统一尺寸，保证左下角竖排时左边缘对齐。
+## 尺寸/字号按用户要求缩到原来的一半左右，间距也收紧，八个按钮排成一列仍然紧凑
 const BUTTON_WIDTH: float = 180.0
 const BUTTON_HEIGHT: float = 48.0
 ## 按钮之间的竖直间距
@@ -68,6 +70,7 @@ static var _first_launch_prompt_handled: bool = false
 var _menu_font: SystemFont = null
 var _options_panel: OptionsPanel = null
 var _research_panel: ResearchPanel = null
+var _codex_panel: Control = null
 var _class_select_panel: ClassSelectPanel = null
 var _tutorial_prompt_overlay: Control = null
 
@@ -95,6 +98,10 @@ func _ready() -> void:
 	# 科研面板：树形进度从 ResearchManager 读取，Esc 在面板内部处理
 	_research_panel = ResearchPanel.new()
 	add_child(_research_panel)
+
+	# 游戏图鉴：弹药、异常状态、敌人、所有模块与护盾机制说明
+	_codex_panel = CODEX_PANEL_SCRIPT.new() as Control
+	add_child(_codex_panel)
 
 	# 开始新游戏前的职业与传家宝选择面板
 	_class_select_panel = ClassSelectPanel.new()
@@ -321,6 +328,10 @@ func _on_pressed(p_action: StringName) -> void:
 		&"research":
 			# 不退出/不切场景：打开科研树，科研点来自每局结束的结算
 			_research_panel.open()
+		&"codex":
+			# 不退出/不切场景：查看弹药、异常状态、敌人、模块与护盾机制
+			if _codex_panel != null:
+				_codex_panel.call(&"open")
 		&"options":
 			# 不退出/不切场景，只弹设置面板（与游戏内共用 OptionsPanel）
 			_options_panel.open()

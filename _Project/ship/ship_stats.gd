@@ -62,42 +62,40 @@ func _init() -> void:
 	shield = max_shield
 	
 	
-## 承受一次伤害，顺序写死不可换序
-## 第一步：破甲削护盾（破甲只削盾，不穿透本体）
-## 第二步：按剩余护盾折算减伤，伤害 ×（1 - 护盾/护盾上限）
-## 第三步：折算后的伤害扣本体
-## 返回实际造成的伤害总量（护盾削减 + 本体扣血），用于显示飘字
+## 承受一次普通伤害：
+## - 目标当前有护盾时，本次伤害 = 能量 + 破甲；先扣护盾，护盾不足的部分再溢出扣本体。
+## - 目标当前没有护盾时，本次伤害 = 能量；破甲不参与结算。
+## 返回本次实际造成的伤害总量（护盾消耗 + 本体扣血），用于显示飘字。
 func take_damage(damage: Damage) -> float:
-	if not is_alive():
+	if not is_alive() or damage == null:
 		return 0.0
 		
-	var applied := 0.0
+	var incoming := maxf(damage.energy, 0.0)
 	
-	# 第一步：破甲只削护盾，不穿透本体
-	# 护盾在这里是「减伤率池」，被破甲削低就等于减伤变弱，下一击更痛
-	var break_used := minf(shield, damage.armor_break)
-	shield -= break_used
-	applied += break_used
-	
-	# 第二步：护盾占上限的比例就是减伤率，满盾即完全免伤
-	# 没有护盾（上限为 0）时不减伤，避免除零
-	var reduction := 0.0
-	if max_shield > 0.0:
-		reduction = clampf(shield / max_shield, 0.0, 1.0)
+	# 有护盾：破甲也计入本次伤害；护盾是第一层，生命是第二层
+	if shield > 0.0:
+		incoming += maxf(damage.armor_break, 0.0)
+		var absorbed := minf(shield, incoming)
+		shield -= absorbed
 		
-	var dealt := damage.energy * (1.0 - reduction)
-	
-	# 第三步：折算后的伤害全部扣本体
-	hp -= dealt
-	applied += dealt
-	
-	if is_zero_approx(hp):
-		die()
+		var hp_loss := incoming - absorbed
+		var applied := absorbed
+		if hp_loss > 0.0:
+			hp -= hp_loss
+			applied += hp_loss
+		if is_zero_approx(hp):
+			die()
+		return applied
 		
-	return applied
+	# 没有护盾：只按能量伤害，破甲不产生效果
+	if incoming > 0.0:
+		hp -= incoming
+		if is_zero_approx(hp):
+			die()
+	return incoming
 	
 	
-## 真实伤害：无视护盾（既不削盾也不按护盾减伤），直接扣本体
+## 真实伤害：仍无视护盾，直接扣本体（灼燃、激光、扎根领域等）
 ## 返回实际扣掉的本体血量
 func take_true_damage(p_energy: float) -> float:
 	if not is_alive():

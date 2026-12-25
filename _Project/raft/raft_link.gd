@@ -23,5 +23,5 @@ func _init(p_from: Raft = null, p_out_dir: int = Direction.NONE, p_to: Raft = nu
 func deliver(p_data: BulletData, p_in_dir: int) -> bool:
 	if not is_instance_valid(to):
 		return false
-	to.receive_bullet(p_data, p_in_dir)
-	return true
+	# false = 目标暂时未接收，上游需要把弹药留在滞留队列里重试
+	return to.receive_bullet(p_data, p_in_dir)

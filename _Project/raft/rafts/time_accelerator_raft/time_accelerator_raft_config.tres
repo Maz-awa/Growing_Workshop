@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/simple_boost_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/time_accelerator_raft/time_accelerator_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 4
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 2, 2: 1, 8: 1
+}
+display_name = "时间加速器"
+category = "功能"
+description = "有弹药经过时：破甲 +0.5，并使周围 3×3 内所有正在冷却的模块冷却时间减少 0.1 秒"
+price = 60
+is_processor_module = true
+behavior_script = ExtResource("3_state")

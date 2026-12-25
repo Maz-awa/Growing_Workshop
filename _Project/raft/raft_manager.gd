@@ -29,7 +29,7 @@ var grid: Dictionary[Vector2i, Raft] = {}
 ## 推进器没能量，表现成「什么都没启动」而**不报错**
 var _links_dirty: bool = true
 
-## 全船总质量，单位「格」。**一格一质量**：5×5 模块算 25，不是 1 块
+## 全船总重量：按模块的 RaftConfig.weight 求和（普通模块 1，传送带 0.25）
 var ship_mass: float = 0.0
 
 ## 质心，**RaftManager 局部坐标**。与 Raft.get_center() 同一量纲，
@@ -38,7 +38,7 @@ var ship_centroid: Vector2 = Vector2.ZERO
 
 ## 船体格子的**几何中心**（包围盒中点），RaftManager 局部坐标
 ## 与 `ship_centroid` **不是一回事**，别混用：
-##   质心 = 按格子左下角做质量加权平均 → 给物理算力臂
+##   质心 = 按模块重量加权平均 → 给物理算力臂
 ##   几何中心 = 包围盒的直接中点 → 给相机跟随、存档锚点
 ## 两者只在「船是矩形且密度均匀」时才相等。L 形船质心会偏，
 ## 但相机要的是「让整条船装进画面」，所以看包围盒中心
@@ -120,6 +120,19 @@ func collect_thrust() -> Array:
 		torque += r.x * f.y - r.y * f.x
 
 	return [force, torque]
+
+
+## 新移动机制：WASD 输入期间统一燃烧推进器燃料，返回当前可用总推力
+## p_ratio = 0 时也会把各推进器喷焰比例清零，避免松手后残留火焰
+func consume_movement_fuel(delta: float, p_ratio: float) -> float:
+	var total := 0.0
+	for raft in get_thrusters():
+		var state := raft._current_state() as ThrusterState
+		if state == null:
+			continue
+		var ratio := state.consume_movement(delta, p_ratio)
+		total += state.thrust_power * ratio
+	return total
 
 
 ## 烘焙「每个键最多能出多大力、多少力矩」，只给界面显示用（方案 21.8 P7）
@@ -358,15 +371,8 @@ func get_thrusters() -> Array[Raft]:
 	return thrusters
 
 
-## 一次算出三样：总质量、质心、转动惯量。方案 23.5 P3
-##
-## **必须按格子算，不能按模块算**：一块 5×5 是一个模块但占 25 格，
-## 按模块算会把它当成质量 1，船体瞬间轻 25 倍，而且全程不报错，
-## 只表现为「大模块越多船越灵活」这种反直觉手感
-##
-## 这里用 grid.keys() 而不是 get_rafts()：grid 每个格子条目恰好一次，
-## 正好就是「一格一质量」要的东西。这是第二个允许用 grid.keys() 的地方
-## （另一个是包围盒）
+## 一次算出三样：总重量、质心、转动惯量。
+## 重量按模块计（RaftConfig.weight，默认 1；传送带 0.25），多格模块不按格数重复计重。
 func refresh_physics() -> void:
 	var cells := grid.keys()
 	
@@ -374,37 +380,40 @@ func refresh_physics() -> void:
 	ship_centroid = Vector2.ZERO
 	ship_bounds_center = Vector2.ZERO
 	
-	# 第一遍：总质量、质心（质量加权平均）、包围盒
+	# 包围盒仍按格子的原始占用形状算
 	var min_cell := Vector2i.ZERO
 	var max_cell := Vector2i.ZERO
 	for i in cells.size():
 		var c: Vector2i = cells[i]
-		# 包围盒顺手在这里算：本来就要遍历全表，不另起一遍
 		if i == 0:
 			min_cell = c
 			max_cell = c
 		else:
 			min_cell = Vector2i(mini(min_cell.x, c.x), mini(min_cell.y, c.y))
 			max_cell = Vector2i(maxi(max_cell.x, c.x), maxi(max_cell.y, c.y))
-		ship_mass += 1.0
-		# 用格子的左下角而不是格心：质心是相对量，
-		# 整体平移半个格对力臂没有影响，少一次 0.5 的加法也少一处口算
-		ship_centroid += Vector2(c) * Raft.CELL_SIZE
-	if ship_mass > 0.0:
-		ship_centroid /= ship_mass
-		# 包围盒中点。一格占 [c-0.5, c+0.5] 个格宽，所以包围盒中点就是 (min+max)/2
-		# **这里和质心一样用左下角口径**：两者都偏移半格，相减时抵消，
-		# 相机与存档都只用它的相对位置，绝对值不重要
+	if not cells.is_empty():
 		ship_bounds_center = Vector2(min_cell + max_cell) * 0.5 * Raft.CELL_SIZE
 	
+	var rafts := get_rafts()
+	# 第一遍：总重量与重量加权质心
+	for raft in rafts:
+		if raft == null or raft.config == null:
+			continue
+		var module_weight := maxf(raft.config.weight, 0.0)
+		ship_mass += module_weight
+		ship_centroid += raft.get_center() * module_weight
+	if ship_mass > 0.0:
+		ship_centroid /= ship_mass
+		
 	# 第二遍：转动惯量 I = Σ m·r²
-	# 必须等质心算完才能算，所以是两遍遍历而不是一遍
 	ship_inertia = 0.0
-	for cell in cells:
-		var c: Vector2i = cell
-		var r := Vector2(c) * Raft.CELL_SIZE - ship_centroid
-		ship_inertia += r.length_squared()
-
+	for raft in rafts:
+		if raft == null or raft.config == null:
+			continue
+		var inertia_weight := maxf(raft.config.weight, 0.0)
+		var r := raft.get_center() - ship_centroid
+		ship_inertia += inertia_weight * r.length_squared()
+		
 	# 第三遍：边界碰撞用的合并矩形
 	_bake_hull_rects(cells)
 

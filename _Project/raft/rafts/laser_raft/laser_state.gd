@@ -61,6 +61,7 @@ func _physics_update(delta: float) -> void:
 				_pending_shots = maxi(_pending_shots - 1, 0)
 				_shot_energy = 0.0
 				_cooldown_left = _get_cooldown()
+				raft.notify_adjacent_attack()
 				_set_muzzle_charge(0.0)
 			else:
 				# 没对准 / 没目标 → 蓄满保持，等下一帧
@@ -125,6 +126,16 @@ func get_status_lines() -> Array[String]:
 	lines.append("冷却：%.2f 秒　激光持续 %.2f 秒　伤害：%.2f/能量" % [_cooldown_left, 1.2 - CHARGE_TIME, DAMAGE_PER_ENERGY])
 	lines.append("蓄力时长 %.2f 秒，攒够 %.0f 能量后自动发射" % [CHARGE_TIME, CHARGE_PER_SHOT])
 	return lines
+
+## 时间加速器/半永动机：推进激光自己的发射冷却
+func advance_cooldown(p_seconds: float) -> void:
+	_cooldown_left = maxf(_cooldown_left - p_seconds, 0.0)
+
+
+## 充能上限：一次激光所需能量
+func get_energy_capacity() -> float:
+	return CHARGE_PER_SHOT
+
 
 ## 供“第一类永动机”读取当前储能
 func get_heirloom_energy() -> float:

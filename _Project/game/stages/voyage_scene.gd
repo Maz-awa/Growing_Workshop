@@ -60,6 +60,8 @@ const BOSS_SCENE_PATH := "res://_Project/ship/enemy_ship/boss/boss_ship.tscn"
 const BOSS_BGM := "Synthwave Battle Mixed New"
 ## 胜利画面的 CanvasLayer 层级：压过场景 UI 与对话框，低于死亡画面
 const VICTORY_LAYER: int = 120
+## 无尽模式每打完一波，下一波编队数量增加 20%
+const ENDLESS_COUNT_GROWTH: float = 0.2
 
 var _started: bool = false
 ## 星空视差背景节点（懒建一次）
@@ -86,15 +88,24 @@ var _countdown_caption: Label
 
 ## 当前请求的是不是 BOSS 波。清场时靠它决定「开下一波」还是「进胜利画面」
 var _is_boss_wave: bool = false
-## 是否已经进胜利画面：之后这一层什么都不做，只等按键退出
+## 是否已经进胜利画面：之后这一层只等玩家点按钮
 var _is_victory: bool = false
-## 本局科研点是否已经结算过。死亡与 BOSS 通关共用一份，防止重复发奖
+## 胜利画面节点（点“进入无尽模式”时要拆掉）
+var _victory_layer: CanvasLayer = null
+## 本局科研点是否已经结算过。死亡与 BOSS 通关共用一份，防止重复发奖；
+## 进入无尽模式后保持已结算，不重复发放
 var _research_settled: bool = false
+## 本次胜利发放的科研点，用于胜利画面显示结算
+var _last_research_reward: int = 0
 
 ## 是否正在战斗中（含开波倒计时与敌人阶段）。战斗期间禁止进组装
 var _battle_active: bool = false
-## 是否正在显示三选一增益面板。面板进行中禁止进组装、禁止开波
+## 是否正在显示普通/额外奖励面板。面板进行中禁止进组装、禁止开波
 var _is_choosing_buff: bool = false
+## 本波清场后是否还欠一次“每 5 波”的额外奖励选择
+var _pending_extra_reward: bool = false
+## 当前增益面板是普通三选一还是额外奖励
+var _buff_choice_is_extra: bool = false
 ## 波间准备阶段 UI（懒建，一次就够）
 var _intermission_root: Control
 var _intermission_panel: PanelContainer
@@ -105,6 +116,13 @@ var _start_wave_button: Button
 var _buff_root: Control
 var _buff_cards: HBoxContainer
 var _buff_content: VBoxContainer
+var _buff_title_label: Label
+var _buff_hint_label: Label
+
+## 对局内图鉴面板（放在独立高层 CanvasLayer，避免被教程层盖住）
+var _codex_panel: CodexPanel = null
+## 图鉴是否由本场景暂停了整棵树，关闭时需要对应恢复
+var _codex_paused_tree: bool = false
 
 ## 商人职业的红色叉形标记管理器（每波开始刷新 3 个）
 var _merchant_marks: MerchantMarkManager
@@ -119,6 +137,7 @@ var _merchant_marks: MerchantMarkManager
 @onready var physics_world: PhysicsWorld = %PhysicsWorld
 ## 场上的可撞方块。想加第二块就在场景里复制这个节点
 @onready var phys_box: PhysBox = %PhysBox
+@onready var codex_button: Button = %CodexButton
 @onready var assemble_button: Button = %AssembleButton
 @onready var save_button: Button = %SaveButton
 @onready var status_label: Label = %StatusLabel
@@ -134,6 +153,7 @@ var _merchant_marks: MerchantMarkManager
 func _ready() -> void:
 	assemble_button.pressed.connect(_on_assemble_pressed)
 	save_button.pressed.connect(_on_save_pressed)
+	codex_button.pressed.connect(_on_codex_pressed)
 
 	# 模块悬停提示（鼠标指向船上模块时显示名字/储能/冷却等状态）
 	var tooltip := ModuleTooltip.new()
@@ -143,6 +163,17 @@ func _ready() -> void:
 	else:
 		add_child(tooltip)
 	tooltip.setup(player_ship)
+
+	# 对局内图鉴：独立高层（压过教程/常规 UI，低于胜利与死亡层），打开时暂停战斗
+	var codex_layer := CanvasLayer.new()
+	codex_layer.name = "CodexLayer"
+	codex_layer.layer = 110
+	codex_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(codex_layer)
+	_codex_panel = CodexPanel.new()
+	_codex_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	_codex_panel.closed.connect(_on_codex_closed)
+	codex_layer.add_child(_codex_panel)
 
 
 ## 给 UI（喷口按键面板）换算世界坐标用。取不到时返回空，由调用方自己降级
@@ -203,6 +234,7 @@ func _settle_research(p_boss_killed: bool) -> void:
 	_research_settled = true
 	if SaveManager.is_tutorial_mode():
 		# 教学关不算正式对局，不发放科研点
+		_last_research_reward = 0
 		return
 	var waves := 0
 	if run_data != null:
@@ -214,6 +246,7 @@ func _settle_research(p_boss_killed: bool) -> void:
 		if not p_boss_killed and not _is_boss_wave and _battle_active and not _in_tutorial:
 			waves = maxi(waves, mini(current_wave_index + 1, wave_configs.size()))
 	var reward := ResearchManager.award_run_reward(waves, RunData.gold, p_boss_killed)
+	_last_research_reward = reward
 	if reward > 0:
 		print("[科研] 本局结算：波次 %d，金币 %.0f，击败 BOSS %s → 科研点 +%d"
 			% [waves, RunData.gold, str(p_boss_killed), reward])
@@ -291,10 +324,7 @@ func _start() -> void:
 
 	_restore_layout()
 
-	# 键位必须在木筏全部摆好之后灌，调早了实例还不存在，一格都灌不上
-	if run_data != null:
-		ThrusterKeyPanel.apply_saved_keys(player_ship.raft_manager, run_data.thruster_keys)
-		ThrusterKeyPanel.refresh_marks_impl(player_ship.raft_manager)
+	# 新移动系统使用固定 WASD，不再恢复旧的推进器按键与未绑定标记
 
 	player_ship.raft_manager.build_links()
 	# ⚠️ **必须显式再调一次 refresh_physics**：build_links() 开头有
@@ -411,12 +441,17 @@ func _start_enemies() -> void:
 	# 提前放出来，玩家刚装上武器就把它打掉了，而「绑键 / 把船开动」还没讲完。
 	# 对话句号由教程自己维护（见 Sandbox.TUTORIAL_LINES），这里只读进度
 	if run_data != null and not run_data.tutorial_done:
-		if run_data.tutorial_step >= Sandbox.TUTORIAL_FIGHT_STEP:
+		if run_data.tutorial_step == Sandbox.TUTORIAL_FIGHT_STEP:
 			_start_tutorial()
 		return
 
 	if wave_configs.is_empty():
 		push_warning("航行：%s 下没有波次配置，场上不会有敌人" % WAVE_CONFIG_DIR)
+		return
+
+	# 无尽模式：从存档恢复后直接进入下一波准备，不重走普通波次
+	if run_data != null and run_data.endless_mode:
+		_begin_intermission(false)
 		return
 
 	# 开战前是波间准备状态：可以进组装（不限时），点「开始第 1 波」才开打
@@ -473,9 +508,17 @@ func _on_wave_cleared() -> void:
 	if is_instance_valid(player_ship):
 		player_ship.clear_all_bullets()
 
+	# 每经过一波（含教程波/BOSS 波），玩家护盾自动回满
+	if is_instance_valid(player_ship) and player_ship.stats != null:
+		player_ship.stats.restore_shield_fraction(1.0)
+
 	# 教程波打完：通知教程中枢、然后按对话进度决定要不要接正常波次
 	if _in_tutorial:
 		_in_tutorial = false
+		# 演示靶清完 = 教程这一波结束：必须退出战斗态，否则「组装」按钮会一直
+		# 被 _battle_active 禁用，接下一句“再次打开商店”时玩家根本进不了组装界面
+		_battle_active = false
+		_refresh_assemble_button()
 		# 告诉教程中枢「演示靶清完了」，对话据此自动翻到下一句
 		if sandbox != null and sandbox.has_method("notify_tutorial_wave_cleared"):
 			sandbox.notify_tutorial_wave_cleared()
@@ -483,6 +526,17 @@ func _on_wave_cleared() -> void:
 		# 对话已经读完才轮到这里；没读完就先空场，读完时 Sandbox 会调 begin_normal_waves()
 		if run_data.tutorial_done:
 			begin_normal_waves()
+		return
+
+	# 无尽模式：每一波清场后继续下一波，敌人数量逐波变多
+	if run_data != null and run_data.endless_mode:
+		var endless_cleared_number := _current_wave_number()
+		_apply_wave_clear_bonuses(endless_cleared_number)
+		run_data.endless_wave += 1
+		run_data.roll_shop_offers(raft_configs)
+		run_data.currentShopRefreshCost = RunData.SHOP_REFRESH_BASE_COST
+		save_now()
+		_begin_intermission(true, endless_cleared_number % 5 == 0)
 		return
 
 	# BOSS 倒下 = 通关。**不再开下一波**，直接进胜利画面
@@ -496,7 +550,7 @@ func _on_wave_cleared() -> void:
 	if wave_configs.is_empty():
 		return
 
-	# 清场：进波间准备 + 三选一增益。波次进度落盘，
+	# 清场：进波间准备 + 普通三选一（每 5 波再额外三选一）。波次进度落盘，
 	# 从组装回来会接着打下一波（不会回到第 1 波）
 	var cleared_wave_number := current_wave_index + 1
 	_apply_wave_clear_bonuses(cleared_wave_number)
@@ -508,7 +562,7 @@ func _on_wave_cleared() -> void:
 		run_data.roll_shop_offers(raft_configs)
 		run_data.currentShopRefreshCost = RunData.SHOP_REFRESH_BASE_COST
 		save_now()
-	_begin_intermission(true)
+	_begin_intermission(true, cleared_wave_number % 5 == 0)
 
 
 ## 通过波次后的职业/传家宝奖励：领航员/懒惰金币、采血包回血。
@@ -524,10 +578,6 @@ func _apply_wave_clear_bonuses(p_wave_number: int) -> void:
 	var heal_fraction := RunModifiers.wave_clear_heal_fraction()
 	if heal_fraction > 0.0 and is_instance_valid(player_ship) and player_ship.stats != null:
 		player_ship.stats.heal_fraction(heal_fraction)
-	# 充能力场：每波结束恢复 50% 护盾（按护盾上限）
-	var shield_fraction := RunModifiers.wave_clear_shield_fraction()
-	if shield_fraction > 0.0 and is_instance_valid(player_ship) and player_ship.stats != null:
-		player_ship.stats.restore_shield_fraction(shield_fraction)
 	# 摸金上校：通过波次有概率获得一件已解锁且尚未携带的传家宝
 	_grant_gold_colonel_heirloom(p_wave_number)
 
@@ -556,7 +606,10 @@ func _grant_gold_colonel_heirloom(p_wave_number: int) -> void:
 
 
 ## 当前波次号（1-based；Boss 波 = 普通波数 + 1）
+## 无尽模式：Boss 之后从普通波数 + 2 开始继续编号，方便沿用生命成长与每 5 波额外奖励
 func _current_wave_number() -> int:
+	if run_data != null and run_data.endless_mode:
+		return wave_configs.size() + 2 + maxi(run_data.endless_wave, 0)
 	if _is_boss_wave:
 		return wave_configs.size() + 1
 	return current_wave_index + 1
@@ -596,6 +649,14 @@ func _request_boss_wave() -> void:
 	_is_boss_wave = true
 	AudioManager.set_bgm_override(BOSS_BGM)
 	_request_wave(wave)
+
+
+## 请求一轮无尽波：复用最后一波的全类型混编，由 EnemyManager.wave_count_scale 放大数量
+func _request_endless_wave() -> void:
+	if wave_configs.is_empty():
+		return
+	_is_boss_wave = false
+	_request_wave(wave_configs[wave_configs.size() - 1])
 
 
 ## 倒计时推进。减到 0 才真的 `start_wave`
@@ -655,6 +716,11 @@ func _start_pending_wave() -> void:
 	_grant_random_reward_free_refreshes(RunData.current_wave_number)
 	if _merchant_marks != null and is_instance_valid(_merchant_marks):
 		_merchant_marks.refresh_for_wave()
+	# 无尽模式：敌人编队数量随已通过的无尽波次数逐波放大
+	if run_data != null and run_data.endless_mode:
+		enemy_manager.wave_count_scale = 1.0 + float(maxi(run_data.endless_wave, 0)) * ENDLESS_COUNT_GROWTH
+	else:
+		enemy_manager.wave_count_scale = 1.0
 	enemy_manager.start_wave(_pending_wave)
 	_pending_wave = null
 
@@ -719,17 +785,17 @@ func _build_countdown_ui() -> void:
 	_countdown_root.visible = false
 
 
-## 通关：铺一层胜利画面，等玩家按任意键退出
+## 通关：铺一层胜利画面，显示科研点结算，并让玩家选择回主菜单或进入无尽模式
 ##
 ## **不暂停整棵树**：背景是不透明的，战场在后面继续跑也看不见；
-## 暂停反而要额外给本节点开 PROCESS_MODE_ALWAYS 才收得到按键，
+## 暂停反而要额外给本节点开 PROCESS_MODE_ALWAYS 才收得到按钮事件，
 ## 而那样 `_physics_process` 也会跟着跑，还得再加一道 `_is_victory` 判断——
 ## 现在这道判断在 `_physics_process` 开头已经有了
 func _show_victory() -> void:
 	if _is_victory:
 		return
 	_is_victory = true
-	# 击败 BOSS 通关也结算科研点（+200）；必须在可能退出游戏之前落盘
+	# 击败 BOSS 通关也结算科研点（击败 BOSS +200，结算倍率 ×2）
 	_settle_research(true)
 
 	player_ship.is_movement_enabled = false
@@ -744,11 +810,13 @@ func _build_victory_ui() -> void:
 	layer.name = "VictoryLayer"
 	layer.layer = VICTORY_LAYER
 	add_child(layer)
+	_victory_layer = layer
 
 	var backdrop := ColorRect.new()
 	backdrop.color = Color(0.04, 0.05, 0.08, 0.92)
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 拦住背后的鼠标点击，但按钮在更上层，仍能正常接收
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(backdrop)
 
 	var box := VBoxContainer.new()
@@ -778,27 +846,83 @@ func _build_victory_ui() -> void:
 	subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(subtitle)
 
+	var research_label := Label.new()
+	research_label.text = "本局科研点 +%d　　当前科研点 %d" % [
+		maxi(_last_research_reward, 0),
+		ResearchManager.get_points(),
+	]
+	research_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	research_label.add_theme_font_size_override("font_size", 24)
+	research_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.75))
+	research_label.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.08, 0.9))
+	research_label.add_theme_constant_override("outline_size", 4)
+	research_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(research_label)
+
 	var hint := Label.new()
-	hint.text = "按任意键退出游戏"
+	hint.text = "科研点已结算；通关后可回主菜单，或继续挑战敌人越来越多的无尽模式"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.add_theme_color_override("font_color", Color(0.75, 0.78, 0.88))
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(hint)
 
+	var button_row := HBoxContainer.new()
+	button_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	button_row.add_theme_constant_override("separation", 24)
+	button_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(button_row)
 
-## 胜利后按任意键退出，与死亡画面同一套口径
-func _input(p_event: InputEvent) -> void:
+	var menu_button := Button.new()
+	menu_button.text = "回到主菜单"
+	menu_button.custom_minimum_size = Vector2(220.0, 52.0)
+	menu_button.focus_mode = Control.FOCUS_ALL
+	menu_button.add_theme_font_size_override("font_size", 22)
+	menu_button.pressed.connect(_on_victory_menu_pressed)
+	button_row.add_child(menu_button)
+
+	var endless_button := Button.new()
+	endless_button.text = "进入无尽模式"
+	endless_button.custom_minimum_size = Vector2(220.0, 52.0)
+	endless_button.focus_mode = Control.FOCUS_ALL
+	endless_button.add_theme_font_size_override("font_size", 22)
+	endless_button.pressed.connect(_on_victory_endless_pressed)
+	button_row.add_child(endless_button)
+
+
+## 胜利后回主菜单：这个正常通关的运行已经结束，清掉主存档
+func _on_victory_menu_pressed() -> void:
+	SaveManager.clear()
+	var error := get_tree().change_scene_to_file(PlayerShip.TITLE_SCENE)
+	if error != OK:
+		push_error("胜利后返回主界面失败（%s），错误码 %d" % [PlayerShip.TITLE_SCENE, error])
+
+
+## 胜利后进入无尽模式：保留当前船与资源，拆掉胜利层并进入无尽波间准备
+func _on_victory_endless_pressed() -> void:
 	if not _is_victory:
 		return
-
-	var key := p_event as InputEventKey
-	if key == null or not key.pressed or key.echo:
+	_is_victory = false
+	if _victory_layer != null and is_instance_valid(_victory_layer):
+		_victory_layer.visible = false
+		_victory_layer.queue_free()
+	_victory_layer = null
+	_is_boss_wave = false
+	# 离开 Boss 通关状态后恢复普通战斗曲
+	AudioManager.clear_bgm_override()
+	if run_data == null:
 		return
+	run_data.endless_mode = true
+	run_data.endless_wave = 0
+	if is_instance_valid(player_ship):
+		player_ship.is_movement_enabled = true
+		player_ship.velocity = Vector2.ZERO
+		player_ship.angular_velocity = 0.0
+		set_all_cores_firing(true)
+	# 重新开放波间准备：可以进组装，准备好再点「开始无尽第 1 波」
+	_begin_intermission(false)
+	save_now()
 
-	get_viewport().set_input_as_handled()
-	print("[胜利] 玩家确认，退出游戏")
-	get_tree().quit()
 
 
 ## 视角缩放：鼠标滚轮上下，或键盘 = / -（小键盘 + / - 也可）
@@ -936,19 +1060,37 @@ func _on_save_pressed() -> void:
 	_flash_button(save_button, "已存档")
 
 
+## 打开对局内图鉴：暂停战斗，关闭时恢复
+func _on_codex_pressed() -> void:
+	if _codex_panel == null or _is_victory:
+		return
+	_codex_paused_tree = not get_tree().paused
+	if _codex_paused_tree:
+		get_tree().paused = true
+	_codex_panel.open()
+
+
+func _on_codex_closed() -> void:
+	if _codex_paused_tree:
+		get_tree().paused = false
+	_codex_paused_tree = false
+
+
 # ---- 波间准备 / 三选一增益 ----
 
-## 进波间准备：停掉战斗标记、显示「开始下一波」面板。p_offer_buff 为 true 时先弹三选一
-func _begin_intermission(p_offer_buff: bool) -> void:
+## 进波间准备：停掉战斗标记、显示「开始下一波」面板。
+## p_offer_buff 为 true 时先弹普通三选一；p_extra_reward 为 true 时在普通选择后再弹“额外奖励”
+func _begin_intermission(p_offer_buff: bool, p_extra_reward: bool = false) -> void:
 	_battle_active = false
 	_cancel_pending_wave()
 	_refresh_assemble_button()
+	_pending_extra_reward = p_extra_reward
 	# 随机奖励装置：波间准备阶段就按当前金币发放下一波的免费刷新，供开打前商店使用
-	_grant_random_reward_free_refreshes(
-		mini(current_wave_index + 1, wave_configs.size() + 1)
-	)
+	_grant_random_reward_free_refreshes(_current_wave_number())
 	if p_offer_buff:
-		_show_buff_choice()
+		_show_buff_choice(false)
+	elif _pending_extra_reward:
+		_show_buff_choice(true)
 	else:
 		_show_intermission()
 
@@ -962,11 +1104,22 @@ func _cancel_pending_wave() -> void:
 	_hide_countdown()
 
 
-## 三选一增益面板。选项来自 RunBuffs.roll_choices()（已叠满 3 层的不会出现）
-func _show_buff_choice() -> void:
+## 增益/额外奖励面板。普通池最多叠 3 层；额外池每条仅一次。
+func _show_buff_choice(p_extra: bool = false) -> void:
+	_buff_choice_is_extra = p_extra
 	_hide_intermission()
-	var choices := RunBuffs.roll_choices()
+	var choices: Array[Dictionary]
+	if p_extra:
+		choices = RunBuffs.roll_extra_choices()
+	else:
+		choices = RunBuffs.roll_choices()
 	if choices.is_empty():
+		if not p_extra and _pending_extra_reward:
+			_show_buff_choice(true)
+			return
+		_pending_extra_reward = false
+		_is_choosing_buff = false
+		_refresh_assemble_button()
 		_show_intermission()
 		return
 	_is_choosing_buff = true
@@ -977,6 +1130,13 @@ func _show_buff_choice() -> void:
 		_refresh_assemble_button()
 		_show_intermission()
 		return
+	if _buff_title_label != null:
+		_buff_title_label.text = "选择额外奖励" if p_extra else "选择一项增益"
+	if _buff_hint_label != null:
+		if p_extra:
+			_buff_hint_label.text = "每 5 波额外一次 · 每条奖励只能选一次"
+		else:
+			_buff_hint_label.text = "每清完一波可选一次，可叠加（最多 3 层）"
 	for child in _buff_cards.get_children():
 		child.queue_free()
 	for entry in choices:
@@ -1013,7 +1173,10 @@ func _make_buff_card(p_entry: Dictionary) -> Button:
 	margin.add_child(column)
 
 	var name_label := Label.new()
-	name_label.text = "%s　（%d / %d 层）" % [String(p_entry["name"]), stacks, RunBuffs.MAX_STACKS]
+	if RunBuffs.is_extra_reward(buff_id):
+		name_label.text = String(p_entry["name"])
+	else:
+		name_label.text = "%s　（%d / %d 层）" % [String(p_entry["name"]), stacks, RunBuffs.MAX_STACKS]
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.add_theme_font_size_override("font_size", 18)
 	name_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.6))
@@ -1048,15 +1211,27 @@ func _make_buff_card_style(p_bg: Color, p_border: Color) -> StyleBoxFlat:
 func _on_buff_chosen(p_id: StringName) -> void:
 	if not _is_choosing_buff:
 		return
+	var was_extra := _buff_choice_is_extra
 	_is_choosing_buff = false
 	RunData.add_buff(p_id)
 	if is_instance_valid(player_ship):
 		player_ship.apply_buff_stats()
+		# 生产速度/攻击冷却等额外奖励会影响已建好的模块节拍
+		if player_ship.raft_manager != null:
+			for raft in player_ship.raft_manager.get_rafts():
+				if raft != null and is_instance_valid(raft):
+					raft.refresh_run_buff_timings()
 	save_now()
 	if _buff_root != null and is_instance_valid(_buff_root):
 		_buff_root.visible = false
 	_refresh_assemble_button()
-	_show_intermission()
+	if was_extra:
+		_pending_extra_reward = false
+		_show_intermission()
+	elif _pending_extra_reward:
+		_show_buff_choice(true)
+	else:
+		_show_intermission()
 
 
 ## 懒建三选一增益面板
@@ -1090,21 +1265,21 @@ func _build_buff_ui() -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(column)
 
-	var title := Label.new()
-	title.text = "选择一项增益"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", Color(1.0, 0.95, 0.82))
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(title)
+	_buff_title_label = Label.new()
+	_buff_title_label.text = "选择一项增益"
+	_buff_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_buff_title_label.add_theme_font_size_override("font_size", 30)
+	_buff_title_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.82))
+	_buff_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_buff_title_label)
 
-	var hint := Label.new()
-	hint.text = "每清完一波可选一次，可叠加（最多 3 层）"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 14)
-	hint.add_theme_color_override("font_color", Color(0.75, 0.78, 0.9))
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(hint)
+	_buff_hint_label = Label.new()
+	_buff_hint_label.text = "每清完一波可选一次，可叠加（最多 3 层）"
+	_buff_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_buff_hint_label.add_theme_font_size_override("font_size", 14)
+	_buff_hint_label.add_theme_color_override("font_color", Color(0.75, 0.78, 0.9))
+	_buff_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_buff_hint_label)
 
 	_buff_cards = HBoxContainer.new()
 	_buff_cards.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1169,11 +1344,17 @@ func _show_intermission() -> void:
 	_build_intermission_ui()
 	if _intermission_root == null:
 		return
-	var is_boss := current_wave_index >= wave_configs.size()
-	_intermission_title.text = "BOSS 奈亚拉托提普 即将来袭" if is_boss \
-		else "准备第 %d 波" % (current_wave_index + 1)
-	_intermission_hint.text = "可以进组装调整船只（不限时）；准备好后点下面按钮开战"
-	_start_wave_button.text = "挑战 BOSS" if is_boss else "开始第 %d 波" % (current_wave_index + 1)
+	if run_data != null and run_data.endless_mode:
+		var next_endless := run_data.endless_wave + 1
+		_intermission_title.text = "无尽模式 · 第 %d 波" % next_endless
+		_intermission_hint.text = "无尽模式敌人编队数量每波 +20%；可以进组装调整船只（不限时）"
+		_start_wave_button.text = "开始无尽第 %d 波" % next_endless
+	else:
+		var is_boss := current_wave_index >= wave_configs.size()
+		_intermission_title.text = "BOSS 奈亚拉托提普 即将来袭" if is_boss \
+			else "准备第 %d 波" % (current_wave_index + 1)
+		_intermission_hint.text = "可以进组装调整船只（不限时）；准备好后点下面按钮开战"
+		_start_wave_button.text = "挑战 BOSS" if is_boss else "开始第 %d 波" % (current_wave_index + 1)
 	_intermission_root.visible = true
 	UiAnim.pop_in(_intermission_panel)
 
@@ -1191,6 +1372,9 @@ func _on_start_wave_pressed() -> void:
 	_battle_active = true
 	_refresh_assemble_button()
 	if wave_configs.is_empty():
+		return
+	if run_data != null and run_data.endless_mode:
+		_request_endless_wave()
 		return
 	if current_wave_index >= wave_configs.size():
 		_request_boss_wave()
