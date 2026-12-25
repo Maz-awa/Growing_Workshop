@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/simple_boost_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/doubler_raft/doubler_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 3
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 2, 4: 1, 8: 1
+}
+display_name = "翻倍器"
+category = "功能"
+description = "侧输入口（左）至少进入 2 枚、主输入口（下，与输出口相对）至少进入 1 枚后，将 3 枚弹药的能量与破甲各 ×2 后输出（输出口：上）"
+price = 40
+behavior_script = ExtResource("3_state")

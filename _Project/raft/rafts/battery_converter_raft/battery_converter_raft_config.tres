@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/convert_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/battery_converter_raft/battery_converter_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 2
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 2, 2: 1, 4: 1, 8: 1
+}
+display_name = "电池转化器"
+category = "功能"
+description = "经过的弹药破甲 -1，并把类型改为电池弹"
+price = 30
+is_processor_module = true
+behavior_script = ExtResource("3_state")

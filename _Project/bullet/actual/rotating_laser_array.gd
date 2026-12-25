@@ -34,6 +34,10 @@ var _hit_count: int = 0
 var _beam_ends: PackedFloat32Array = PackedFloat32Array()
 var _float_pending: Dictionary = {}
 var _float_timer: float = 0.0
+## 五芒激光阵新模式：敌人进入范围时视为被最近消耗的弹药命中
+var _ammo_mode: bool = false
+var _ammo_data: BulletData = null
+var _ammo_hit_once: Dictionary = {}
 
 
 func setup(
@@ -66,6 +70,18 @@ func setup(
 	material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	self.material = material
 	queue_redraw()
+
+
+## 切换到“按弹药命中”模式：不再按 DPS 持续伤害，而是每颗敌人首次进入光束时吃一发弹药
+func set_ammo_mode() -> void:
+	_ammo_mode = true
+	_dps = 0.0
+
+
+## 替换最近消耗的弹药；每次替换后，让范围内新进入的敌人按新弹药结算
+func set_ammo_data(p_data: BulletData) -> void:
+	_ammo_data = p_data
+	_ammo_hit_once.clear()
 
 
 func get_beam_count() -> int:
@@ -119,7 +135,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_angle = _wrap_angle(_angle + _rotation_speed * delta)
 	_update_beam_ends()
-	_apply_damage(delta)
+	if _ammo_mode:
+		_apply_ammo_damage()
+	else:
+		_apply_damage(delta)
 	_flush_float_numbers(delta)
 	queue_redraw()
 
@@ -202,6 +221,74 @@ func _apply_damage(delta: float) -> void:
 			continue
 		_hit_count += 1
 		_accumulate_float(ship, applied)
+
+
+## 弹药模式：只对尚未在本发弹药下被结算过的敌人触发一次“被视为弹药命中”
+func _apply_ammo_damage() -> void:
+	if _ammo_data == null:
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	var origin := global_position
+	for node in tree.get_nodes_in_group(&"entity_enemy"):
+		if not is_instance_valid(node) or not (node is Ship):
+			continue
+		var ship := node as Ship
+		if int(ship.faction) == _faction:
+			continue
+		if ship.stats == null or not ship.stats.is_alive():
+			continue
+		var id := ship.get_instance_id()
+		if _ammo_hit_once.has(id):
+			continue
+		if not _ship_touched_by_beam(ship, origin):
+			continue
+		_ammo_hit_once[id] = true
+		var damage := _ammo_data.make_damage()
+		if _ammo_data.has_special_flag(BulletType.SpecialFlags.Critical):
+			damage.energy *= 2.0
+		var applied := ship.take_damage(damage)
+		if applied <= 0.0:
+			continue
+		_apply_ammo_status(ship)
+		if _ammo_data.source_raft_id != 0:
+			var source := instance_from_id(_ammo_data.source_raft_id) as Raft
+			if source != null and is_instance_valid(source):
+				source.on_bullet_hit(ship)
+		_hit_count += 1
+		_accumulate_float(ship, applied)
+
+
+func _ship_touched_by_beam(p_ship: Ship, p_origin: Vector2) -> bool:
+	var center := p_ship.global_position
+	var radius := HIT_RADIUS * maxf(p_ship.global_scale.x, 0.1)
+	for i in _beam_count:
+		var length := _beam_ends[i]
+		if length <= 0.0:
+			continue
+		var dir := _beam_dir(i)
+		var to_center := center - p_origin
+		var along := clampf(to_center.dot(dir), 0.0, length)
+		var closest := p_origin + dir * along
+		if closest.distance_to(center) <= radius:
+			return true
+	return false
+
+
+func _apply_ammo_status(p_ship: Ship) -> void:
+	if _ammo_data == null or p_ship.status == null or not p_ship.stats.is_alive():
+		return
+	if _ammo_data.vulnerable_on_hit_duration > 0.0:
+		p_ship.status.apply_vulnerable(_ammo_data.vulnerable_on_hit_duration)
+	if _ammo_data.has_special_flag(BulletType.SpecialFlags.Fire):
+		p_ship.status.apply_fire(_ammo_data.energy)
+	if _ammo_data.has_special_flag(BulletType.SpecialFlags.Apoptosis):
+		p_ship.status.apply_apoptosis(_ammo_data.energy)
+	if _ammo_data.has_special_flag(BulletType.SpecialFlags.Growth):
+		p_ship.status.apply_growth(_ammo_data.energy)
+	if _ammo_data.burn_detonate_on_hit:
+		p_ship.status.detonate_burn()
 
 
 func _accumulate_float(p_ship: Ship, p_amount: float) -> void:

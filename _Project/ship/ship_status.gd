@@ -1,16 +1,23 @@
 class_name ShipStatus
 extends Node
 ## 挂在 Ship 下的持续状态组件：
-## - 灼燃：每 0.5 秒造成固定伤害并减少 1 层，周围有其他灼燃敌人时伤害提高
+## - 灼燃：每 0.5 秒造成固定伤害；每次伤害与层数消耗减半，总伤不变、持续时间翻倍
 ## - 凋亡：按层数提高目标受到的伤害；目标死亡时按层数造成范围伤害
 ## - 蔓生：被带 Growth 标签的子弹命中时，若附近有带蔓生的敌人则把蔓生转移过来并造成伤害，
-##         否则按弹药能量叠加蔓生层数
+##         否则按弹药能量叠加蔓生层数；持有者死亡时转移到最近的敌人
+## - 脆弱：一段时间内受到的伤害提高 60%
 
 const BURN_TICK_INTERVAL: float = 0.5
-const BURN_TICK_DAMAGE: float = 1.0
-const BURN_STACKS_PER_ENERGY: float = 0.5
+## 单次跳伤；原为 1.0，减半后配合“每跳只消耗半层”使每层总伤保持 1.0
+const BURN_TICK_DAMAGE: float = 0.5
+## 能量到灼燃层数的转化：1 点能量 = 2 层
+const BURN_STACKS_PER_ENERGY: float = 2.0
+## 每次跳伤消耗的层数（0.5 = 两跳才掉一层，持续时间翻倍）
+const BURN_STACK_DECAY_PER_TICK: float = 0.5
 const BURN_AURA_RADIUS: float = 100.0
 const BURN_NEIGHBOR_DAMAGE_BONUS: float = 0.25
+
+const VULNERABLE_DAMAGE_MULTIPLIER: float = 1.6
 
 const APOPTOSIS_STACKS_PER_ENERGY: float = 0.5
 const APOPTOSIS_DAMAGE_PER_STACK: float = 0.05
@@ -38,6 +45,9 @@ var burn_stacks: int = 0
 var burn_timer: float = 0.0
 var apoptosis_stacks: int = 0
 var growth_stacks: int = 0
+var vulnerable_time: float = 0.0
+## 当前这一层已经消耗了多少（0~1）；每跳 +0.5，到 1 才真正减层
+var _burn_decay_progress: float = 0.0
 
 var _icon_row: Node2D
 var _icon_sprites: Array[Sprite2D] = []
@@ -63,6 +73,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_icons()
+	if vulnerable_time > 0.0:
+		vulnerable_time = maxf(vulnerable_time - delta, 0.0)
 	if burn_stacks <= 0 or ship == null or not is_instance_valid(ship):
 		return
 	if not _ship_alive():
@@ -73,6 +85,7 @@ func _physics_process(delta: float) -> void:
 		_tick_burn()
 	if burn_stacks <= 0:
 		burn_timer = 0.0
+		_burn_decay_progress = 0.0
 
 
 func apply_fire(p_energy: float) -> void:
@@ -102,13 +115,49 @@ func apply_growth(p_energy: float) -> void:
 	growth_stacks += _stacks_from_energy(p_energy, GROWTH_STACKS_PER_ENERGY)
 
 
+func apply_vulnerable(p_duration: float) -> void:
+	vulnerable_time = maxf(vulnerable_time, maxf(p_duration, 0.0))
+
+
 func get_damage_taken_multiplier() -> float:
-	return 1.0 + float(apoptosis_stacks) * APOPTOSIS_DAMAGE_PER_STACK
+	var multiplier := 1.0 + float(apoptosis_stacks) * APOPTOSIS_DAMAGE_PER_STACK
+	if vulnerable_time > 0.0:
+		multiplier *= VULNERABLE_DAMAGE_MULTIPLIER
+	return multiplier
+
+
+## 异常状态层数之和（灼燃 + 凋亡 + 蔓生）；反转与根的判定都读它
+func get_abnormal_stack_count() -> int:
+	return burn_stacks + apoptosis_stacks + growth_stacks
+
+
+func has_any_abnormal_status() -> bool:
+	return burn_stacks > 0 or apoptosis_stacks > 0 \
+		or growth_stacks > 0 or vulnerable_time > 0.0
+
+
+## 爆炎：立刻消耗全部灼燃层数，按剩余总伤害压缩成一次伤害结算
+func detonate_burn() -> float:
+	if ship == null or not is_instance_valid(ship) or burn_stacks <= 0:
+		return 0.0
+	var bonus := _burn_neighbor_bonus()
+	# 每层总伤害 = 单跳伤害 / 每跳消耗层数；未消耗完的半层按剩余比例算
+	var remaining_layers := maxf(float(burn_stacks) - _burn_decay_progress, 0.0)
+	var damage := remaining_layers * (BURN_TICK_DAMAGE / BURN_STACK_DECAY_PER_TICK) * (1.0 + bonus)
+	burn_stacks = 0
+	_burn_decay_progress = 0.0
+	burn_timer = 0.0
+	if damage > 0.0:
+		ship.call(&"take_true_damage", damage)
+	return damage
 
 
 ## 死亡时触发（由 Ship 连接 stats.died）
 func on_ship_died(_death_cause: Variant = null) -> void:
-	if apoptosis_stacks <= 0 or ship == null or not is_instance_valid(ship):
+	if ship == null or not is_instance_valid(ship):
+		return
+	_transfer_growth_on_death()
+	if apoptosis_stacks <= 0:
 		return
 	var stacks := apoptosis_stacks
 	apoptosis_stacks = 0
@@ -132,27 +181,77 @@ func on_ship_died(_death_cause: Variant = null) -> void:
 		other.call(&"take_damage", dmg)
 
 
+## 蔓生持有者死亡：把层数转给最近的敌人（不限距离），没有其他敌人则消失
+func _transfer_growth_on_death() -> void:
+	if growth_stacks <= 0:
+		return
+	var target := _find_nearest_other_enemy()
+	var stacks := growth_stacks
+	growth_stacks = 0
+	if target == null:
+		return
+	var target_status := target.get(&"status") as ShipStatus
+	if target_status != null:
+		target_status.growth_stacks += stacks
+
+
 func _tick_burn() -> void:
 	if ship == null or not is_instance_valid(ship):
 		return
-	var bonus := 0.0
-	var tree := get_tree()
-	if tree != null:
-		for node in tree.get_nodes_in_group(&"entity_enemy"):
-			if node == ship or not is_instance_valid(node) or not (node is Node2D):
-				continue
-			var other := node as Node2D
-			var other_status := other.get(&"status") as ShipStatus
-			if other_status == null or other_status.burn_stacks <= 0:
-				continue
-			var distance := ship.global_position.distance_to(other.global_position)
-			if distance > BURN_AURA_RADIUS:
-				continue
-			var proximity := 1.0 - clampf(distance / BURN_AURA_RADIUS, 0.0, 1.0)
-			bonus += proximity * BURN_NEIGHBOR_DAMAGE_BONUS
+	var bonus := _burn_neighbor_bonus()
 	var damage := BURN_TICK_DAMAGE * (1.0 + bonus)
 	ship.call(&"take_true_damage", damage)
-	burn_stacks = maxi(burn_stacks - 1, 0)
+	_burn_decay_progress += BURN_STACK_DECAY_PER_TICK
+	while _burn_decay_progress >= 1.0 and burn_stacks > 0:
+		_burn_decay_progress -= 1.0
+		burn_stacks -= 1
+	if burn_stacks <= 0:
+		_burn_decay_progress = 0.0
+
+
+func _burn_neighbor_bonus() -> float:
+	var bonus := 0.0
+	if ship == null or not is_instance_valid(ship):
+		return bonus
+	var tree := get_tree()
+	if tree == null:
+		return bonus
+	for node in tree.get_nodes_in_group(&"entity_enemy"):
+		if node == ship or not is_instance_valid(node) or not (node is Node2D):
+			continue
+		var other := node as Node2D
+		var other_status := other.get(&"status") as ShipStatus
+		if other_status == null or other_status.burn_stacks <= 0:
+			continue
+		var distance := ship.global_position.distance_to(other.global_position)
+		if distance > BURN_AURA_RADIUS:
+			continue
+		var proximity := 1.0 - clampf(distance / BURN_AURA_RADIUS, 0.0, 1.0)
+		bonus += proximity * BURN_NEIGHBOR_DAMAGE_BONUS
+	return bonus
+
+
+## 最近的另一个敌人（死亡转移蔓生用，不限距离）
+func _find_nearest_other_enemy() -> Node2D:
+	if ship == null or not is_instance_valid(ship):
+		return null
+	var tree := get_tree()
+	if tree == null:
+		return null
+	var best: Node2D = null
+	var best_distance := INF
+	for node in tree.get_nodes_in_group(&"entity_enemy"):
+		if node == ship or not is_instance_valid(node) or not (node is Node2D):
+			continue
+		var other := node as Node2D
+		var other_stats: Variant = other.get(&"stats")
+		if other_stats != null and not other_stats.is_alive():
+			continue
+		var distance := ship.global_position.distance_to(other.global_position)
+		if distance < best_distance:
+			best_distance = distance
+			best = other
+	return best
 
 
 func _find_growth_donor() -> Node2D:

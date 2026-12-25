@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/convert_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/charging_station_raft/charging_station_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 2
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 1, 2: 1, 4: 1, 8: 1
+}
+display_name = "充电桩"
+category = "功能"
+description = "充能模块：每秒消耗 3 点能量，使周围 3×3 范围内模块能量 +2"
+price = 30
+behavior_script = ExtResource("3_state")

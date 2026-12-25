@@ -17,3 +17,4 @@ auto_tick = true
 is_core = true
 generates_ammo = true
 energy_ratio = 2.0
+armor_break_ratio = 4.0

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/basic_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/root_raft/root_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 2
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 1, 2: 1, 4: 1, 8: 1
+}
+display_name = "扎根"
+category = "武器"
+description = "攻击模块：进入的弹药能量 ×0.2；命中后生成半径约 90 的扎根领域，持续时间为强化后弹药能量 ×1.5（秒），每 0.5 秒从范围内每个带异常状态的敌人吸收 2 点生命并治疗玩家"
+can_fire = true
+has_turret = true
+turret_turn_speed = 5.0
+fire_sfx = &"fire_basic"
+fire_interval = 1.0
+price = 30
+behavior_script = ExtResource("3_state")

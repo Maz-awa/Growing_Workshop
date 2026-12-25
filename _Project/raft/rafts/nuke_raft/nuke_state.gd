@@ -6,11 +6,14 @@ extends RaftState
 
 ## 触发一次所需能量
 const CHARGE_PER_SHOT: float = 16.0
+## 基础伤害：最终伤害 = 20 + 本发之前累计吸收的弹药伤害
+const BASE_DAMAGE: float = 20.0
 ## 子弹模板
 const SHOT_DATA: BulletData = preload("res://_Project/raft/rafts/nuke_raft/nuke_bullet_data.tres")
 
 var _charge: float = 0.0
 var _pending_shots: int = 0
+var _recorded_damage: float = 0.0
 
 
 func _init() -> void:
@@ -20,12 +23,15 @@ func _init() -> void:
 func _on_enter() -> void:
 	_charge = 0.0
 	_pending_shots = 0
+	_recorded_damage = 0.0
 
 
 func output(data: BulletData, _in_dir: int) -> void:
 	if data == null or data.get_absorbed_energy() <= 0.0:
 		return
-	_charge += data.get_absorbed_energy()
+	var absorbed := data.get_absorbed_energy()
+	_charge += absorbed
+	_recorded_damage += absorbed
 	while _charge >= CHARGE_PER_SHOT:
 		_charge -= CHARGE_PER_SHOT
 		_pending_shots += 1
@@ -42,7 +48,11 @@ func _fire_one() -> bool:
 	if raft == null or not is_instance_valid(raft):
 		return false
 	var data := SHOT_DATA.duplicate(true) as BulletData
-	return raft.fire_turret(data)
+	data.energy = BASE_DAMAGE + _recorded_damage
+	if not raft.fire_turret(data):
+		return false
+	_recorded_damage = 0.0
+	return true
 
 
 func get_pending_shots() -> int:
@@ -51,8 +61,8 @@ func get_pending_shots() -> int:
 ## 悬停 tooltip 状态行
 func get_status_lines() -> Array[String]:
 	var lines: Array[String] = []
-	lines.append("储能：%.2f / %.0f" % [_charge, CHARGE_PER_SHOT])
-	lines.append("下一发：能量 %.0f　破甲 %.0f　弹速 %.0f　爆炸半径 %.0f" % [SHOT_DATA.energy * 1.5, SHOT_DATA.armor_break * 1.5, SHOT_DATA.move_speed, SHOT_DATA.splash_radius])
+	lines.append("储能：%.2f / %.0f　累计弹药伤害：%.1f" % [_charge, CHARGE_PER_SHOT, _recorded_damage])
+	lines.append("下一发：能量 %.1f　破甲 %.0f　弹速 %.0f　爆炸半径 %.0f" % [(BASE_DAMAGE + _recorded_damage) * 1.5, SHOT_DATA.armor_break * 1.5, SHOT_DATA.move_speed, SHOT_DATA.splash_radius])
 	return lines
 
 ## 供“第一类永动机”读取当前储能

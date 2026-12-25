@@ -30,6 +30,10 @@ const DRONE_ATTRACT_RADIUS: float = 160.0
 const CURSE_FIELD_GROUP: StringName = &"curse_field"
 const BOSS_CONFIG_KEY: StringName = &"boss"
 
+## 敌人攻击伤害的波次成长：第 1 波为基础伤害的 50%，每经过 1 波再提高基础伤害的 5%
+const ATTACK_DAMAGE_BASE_MULTIPLIER: float = 0.5
+const ATTACK_DAMAGE_PER_WAVE: float = 0.05
+
 ## 护盾条，浅蓝色，在上面
 @onready var _shield_bar: ColorRect = $HealthBar/ShieldBar
 ## 本体条，黄色，在下面
@@ -187,6 +191,9 @@ func fire_at(p_target_position: Vector2, p_data: BulletData) -> void:
 	# 每发都复制一份，避免多个敌人共用同一个 BulletData 时把 buff 写穿
 	var data := p_data.duplicate(true) as BulletData
 	data.faction = faction
+	var attack_damage_multiplier := _attack_damage_wave_multiplier()
+	data.energy *= attack_damage_multiplier
+	data.armor_break *= attack_damage_multiplier
 	
 	var bullet := BULLET_SCENE.instantiate() as Bullet
 	bullet.setup(data, (p_target_position - global_position).angle(), global_position)
@@ -204,6 +211,12 @@ func fire_at(p_target_position: Vector2, p_data: BulletData) -> void:
 	bullet.despawn_bounds = bullet_bounds
 	
 	
+## 当前波次的敌人攻击伤害倍率：第 1 波 50%，之后每波 +5%（按基础伤害加算）
+func _attack_damage_wave_multiplier() -> float:
+	var cleared_waves := maxi(RunData.current_wave_number - 1, 0)
+	return ATTACK_DAMAGE_BASE_MULTIPLIER + float(cleared_waves) * ATTACK_DAMAGE_PER_WAVE
+
+
 ## 取 EnemyStats 视图。基类 `stats` 是 ShipStats，强转失败时报出来
 ## **必须报错而不是返回空**：回盾与血条都靠它，静默返回空会表现成「敌人永不掉血」
 func get_stats() -> EnemyStats:

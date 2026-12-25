@@ -12,15 +12,18 @@ var _regen_delay: float = 0.0
 var _regen_per_second: float = 0.0
 
 
+## 每经过一个波次，敌人生命值提高 10%（第 1 波为基准 100%，按波次号线性成长）
+const WAVE_HEALTH_GROWTH: float = 0.1
+
+
 ## 从配置灌数值，只应在敌人创建时调用一次
-## **关卡制已删除，不再乘 level_scale**。敌人当前整体停用（EnemyManager 不挂进世界场景），
-## 这段代码留着是为了接回来时不用重写：届时有新的难度来源，改这两行即可
 func setup(p_config: EnemyConfig) -> void:
 	if p_config == null:
 		push_error("EnemyStats.setup 收到了空配置，沿用默认值")
 		return
 		
-	max_hp = p_config.max_hp
+	var cleared_waves := maxi(RunData.current_wave_number - 1, 0)
+	max_hp = p_config.max_hp * (1.0 + float(cleared_waves) * WAVE_HEALTH_GROWTH)
 	hp = max_hp
 	max_shield = p_config.max_shield
 	shield = max_shield

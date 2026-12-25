@@ -7,6 +7,9 @@ extends Node
 ##
 ## 目前包含：
 ## - 无敌模式：打开后玩家船不承受任何伤害；
+## - 一键解锁所有职业、所有传家宝；
+## - 一键点亮当前科研科技树的全部支点；
+## - 初始化科研进度；
 ## - 添加指定模块到背包：从当前沙盒的全部可购买模块里选择后直接放入背包。
 ## 无敌状态只保存在本次进程里，不写存档、重启即恢复关闭，避免调试完忘记关掉。
 
@@ -36,6 +39,7 @@ var _font: SystemFont
 var _panel: Control
 var _god_button: Button
 var _god_status: Label
+var _dev_status: Label
 var _module_picker: ItemList
 var _add_module_button: Button
 var _module_status: Label
@@ -71,6 +75,7 @@ func open() -> void:
 	if _panel == null:
 		return
 	_refresh_god_button()
+	_refresh_dev_status()
 	_refresh_module_picker()
 	_panel.visible = true
 
@@ -140,38 +145,38 @@ func _build_ui() -> void:
 	center.add_child(panel)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 44)
-	margin.add_theme_constant_override("margin_right", 44)
-	margin.add_theme_constant_override("margin_top", 32)
-	margin.add_theme_constant_override("margin_bottom", 28)
+	margin.add_theme_constant_override("margin_left", 32)
+	margin.add_theme_constant_override("margin_right", 32)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 16)
 	panel.add_child(margin)
 
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 20)
+	column.add_theme_constant_override("separation", 10)
 	margin.add_child(column)
 
 	var heading := Label.new()
 	heading.text = "开发者菜单"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_override("font", _font)
-	heading.add_theme_font_size_override("font_size", 34)
+	heading.add_theme_font_size_override("font_size", 30)
 	column.add_child(heading)
 
 	var hint := Label.new()
 	hint.text = "按 F2 随时打开 / 关闭，Esc 关闭"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_override("font", _font)
-	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_font_size_override("font_size", 14)
 	hint.add_theme_color_override("font_color", Color(0.75, 0.78, 0.88, 1.0))
 	column.add_child(hint)
 
 	_god_button = Button.new()
 	_god_button.flat = true
 	_god_button.focus_mode = Control.FOCUS_NONE
-	_god_button.custom_minimum_size = BUTTON_SIZE
+	_god_button.custom_minimum_size = Vector2(230.0, 44.0)
 	_god_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_god_button.add_theme_font_override("font", _font)
-	_god_button.add_theme_font_size_override("font_size", 26)
+	_god_button.add_theme_font_size_override("font_size", 22)
 	_god_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_god_button.pressed.connect(_on_god_button_pressed)
 	column.add_child(_god_button)
@@ -179,15 +184,52 @@ func _build_ui() -> void:
 	_god_status = Label.new()
 	_god_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_god_status.add_theme_font_override("font", _font)
-	_god_status.add_theme_font_size_override("font_size", 15)
+	_god_status.add_theme_font_size_override("font_size", 13)
 	_god_status.add_theme_color_override("font_color", Color(0.8, 0.84, 0.92, 1.0))
 	column.add_child(_god_status)
+
+	var dev_heading := Label.new()
+	dev_heading.text = "科研与解锁"
+	dev_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dev_heading.add_theme_font_override("font", _font)
+	dev_heading.add_theme_font_size_override("font_size", 18)
+	column.add_child(dev_heading)
+
+	var dev_grid := GridContainer.new()
+	dev_grid.columns = 2
+	dev_grid.add_theme_constant_override("h_separation", 10)
+	dev_grid.add_theme_constant_override("v_separation", 6)
+	column.add_child(dev_grid)
+
+	var unlock_professions := _make_dev_action_button("解锁所有职业")
+	unlock_professions.pressed.connect(_on_unlock_all_professions_pressed)
+	dev_grid.add_child(unlock_professions)
+
+	var unlock_heirlooms := _make_dev_action_button("解锁所有传家宝")
+	unlock_heirlooms.pressed.connect(_on_unlock_all_heirlooms_pressed)
+	dev_grid.add_child(unlock_heirlooms)
+
+	var unlock_tree := _make_dev_action_button("解锁科技树全部支点")
+	unlock_tree.pressed.connect(_on_unlock_tree_pressed)
+	dev_grid.add_child(unlock_tree)
+
+	var initialize := _make_dev_action_button("初始化科研")
+	initialize.pressed.connect(_on_initialize_research_pressed)
+	dev_grid.add_child(initialize)
+
+	_dev_status = Label.new()
+	_dev_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dev_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dev_status.add_theme_font_override("font", _font)
+	_dev_status.add_theme_font_size_override("font_size", 13)
+	_dev_status.add_theme_color_override("font_color", Color(0.78, 0.82, 0.9, 1.0))
+	column.add_child(_dev_status)
 
 	var module_heading := Label.new()
 	module_heading.text = "添加模块到背包"
 	module_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	module_heading.add_theme_font_override("font", _font)
-	module_heading.add_theme_font_size_override("font_size", 20)
+	module_heading.add_theme_font_size_override("font_size", 18)
 	column.add_child(module_heading)
 
 	var module_row := HBoxContainer.new()
@@ -199,7 +241,7 @@ func _build_ui() -> void:
 	# 下拉框的弹出层会随条目数变高，模块一多就会超出屏幕底部；
 	# ItemList 自带滚动条，永远限制在面板内。
 	_module_picker = ItemList.new()
-	_module_picker.custom_minimum_size = Vector2(250.0, 160.0)
+	_module_picker.custom_minimum_size = Vector2(250.0, 120.0)
 	_module_picker.add_theme_font_override("font", _font)
 	_module_picker.add_theme_font_size_override("font_size", 16)
 	module_row.add_child(_module_picker)
@@ -219,7 +261,7 @@ func _build_ui() -> void:
 	_module_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_module_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_module_status.add_theme_font_override("font", _font)
-	_module_status.add_theme_font_size_override("font_size", 14)
+	_module_status.add_theme_font_size_override("font_size", 13)
 	_module_status.add_theme_color_override("font_color", Color(0.78, 0.82, 0.9, 1.0))
 	column.add_child(_module_status)
 
@@ -227,16 +269,89 @@ func _build_ui() -> void:
 	back.text = "关闭"
 	back.flat = true
 	back.focus_mode = Control.FOCUS_NONE
-	back.custom_minimum_size = Vector2(200.0, 52.0)
+	back.custom_minimum_size = Vector2(180.0, 40.0)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	back.add_theme_font_override("font", _font)
-	back.add_theme_font_size_override("font_size", 24)
+	back.add_theme_font_size_override("font_size", 20)
 	back.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	back.pressed.connect(close)
 	column.add_child(back)
 
 	_refresh_god_button()
+	_refresh_dev_status()
 	_refresh_module_picker()
+
+
+func _make_dev_action_button(p_text: String) -> Button:
+	var button := Button.new()
+	button.text = p_text
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(150.0, 36.0)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_override("font", _font)
+	button.add_theme_font_size_override("font_size", 15)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	return button
+
+
+func _refresh_dev_status() -> void:
+	if _dev_status == null:
+		return
+	var profession_total := ProfessionCatalog.ALL.size()
+	var profession_unlocked := 0
+	for entry in ProfessionCatalog.ALL:
+		if ResearchManager.is_profession_unlocked(String(entry.get("id", ""))):
+			profession_unlocked += 1
+	_dev_status.text = "职业 %d/%d　传家宝 %d/%d　科研 Lv.%d（已点亮 %d/%d）" % [
+		profession_unlocked,
+		profession_total,
+		ResearchManager.get_owned_heirloom_count(),
+		ResearchManager.get_heirlooms().size(),
+		ResearchManager.get_level(),
+		ResearchManager.get_clicked_count(),
+		ResearchManager.get_node_count(),
+	]
+
+
+func _refresh_research_panels() -> void:
+	for node in get_tree().get_nodes_in_group(&"research_panel"):
+		if node.has_method(&"_rebuild_tree"):
+			node.call(&"_rebuild_tree")
+	# 职业选择面板若正开着，同步刷新职业/传家宝可用状态
+	for node in get_tree().get_nodes_in_group(&"class_select_panel"):
+		if not (node is CanvasItem) or not (node as CanvasItem).visible:
+			continue
+		if node.has_method(&"refresh_unlock_state"):
+			node.call(&"refresh_unlock_state")
+
+
+func _on_unlock_all_professions_pressed() -> void:
+	var added := ResearchManager.debug_unlock_all_professions()
+	_refresh_research_panels()
+	_refresh_dev_status()
+	_dev_status.text = "已解锁所有职业（本次新增 %d 个）" % added
+
+
+func _on_unlock_all_heirlooms_pressed() -> void:
+	var added := ResearchManager.debug_unlock_all_heirlooms()
+	_refresh_research_panels()
+	_refresh_dev_status()
+	_dev_status.text = "已解锁所有传家宝（本次新增 %d 个）" % added
+
+
+func _on_unlock_tree_pressed() -> void:
+	var count := ResearchManager.debug_unlock_all_tree_nodes()
+	_refresh_research_panels()
+	_refresh_dev_status()
+	_dev_status.text = "当前科技树全部支点已点亮（%d 个）" % count
+
+
+func _on_initialize_research_pressed() -> void:
+	ResearchManager.debug_initialize_progress()
+	_refresh_research_panels()
+	_refresh_dev_status()
+	_dev_status.text = "科研进度已初始化：等级 1，点数 0，职业/传家宝/科技树已重置"
 
 
 ## 当前是否在沙盒（航行 / 组装）里；标题界面返回 null

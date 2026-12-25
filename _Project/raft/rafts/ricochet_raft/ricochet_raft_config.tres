@@ -20,4 +20,4 @@ ricochet_delta = 1
 has_turret = true
 turret_turn_speed = 10.0
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
-price = 15
+price = 0

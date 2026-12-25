@@ -202,12 +202,15 @@ static func devil_feast_cooldown_reduction() -> float:
 
 
 ## 随机奖励装置：商店货架 +2 格
-## 商店升级成长：1 级 0；2 级（首次升级）+2；之后每级再 +1（3 级 +3、4 级 +4……）
+## 初始 5 格；1→2 级 +2；2→3 级改为 +2（旧版为 +1）；3 级之后每级 +1
+## 即：5、7、9、10、11……
 static func shop_offer_count(p_shop_level: int = 1) -> int:
 	var count := RunData.SHOP_OFFER_COUNT
 	var level := maxi(p_shop_level, 1)
-	if level >= 2:
-		count += level
+	if level == 2:
+		count += 2
+	elif level >= 3:
+		count += 4 + (level - 3)
 	if has_heirloom(HEIRLOOM_RANDOM_REWARD):
 		count += RANDOM_REWARD_EXTRA_SHOP_SLOTS
 	return count

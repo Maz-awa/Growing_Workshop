@@ -6,7 +6,7 @@
 
 [resource]
 script = ExtResource("1_cfg")
-level = 2
+level = 1
 prefab_scene = ExtResource("2_prefab")
 ports = {
 1: 2
@@ -18,5 +18,6 @@ run_interval = 3.0
 auto_tick = true
 generates_ammo = true
 energy_ratio = 1.5
+armor_break_ratio = 3.0
 bullet_type = ExtResource("3_type")
 price = 30

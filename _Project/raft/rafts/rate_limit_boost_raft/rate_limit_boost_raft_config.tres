@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/simple_boost_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/rate_limit_boost_raft/rate_limit_boost_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 3
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 2, 2: 1, 4: 1, 8: 1
+}
+display_name = "限速强化"
+category = "功能"
+description = "每 2 秒只允许 1 枚弹药进入；该弹药能量、破甲各 ×2 后输出（其余弹药直接拒绝）"
+price = 40
+is_processor_module = true
+behavior_script = ExtResource("3_state")

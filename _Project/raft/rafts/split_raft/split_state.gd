@@ -1,15 +1,27 @@
 extends RaftState
-## 分裂：把一颗数据同时送往左右两个出口，哪边没连上就作废（出口只做链内传递）
+## 双口分流器：把弹药依次轮流向左右两个出口输出，每次都只走一个出口；
+## 目标模块已满的方向会跳过。
+
+const OUT_CYCLE: Array[int] = [Direction.LEFT, Direction.RIGHT]
+
+var _next_index: int = 0
 
 
 func _init() -> void:
 	state_name = &"split"
-	
-	
-func output(data: BulletData, _in_dir: int) -> void:
-	# 左右各一份深拷贝，避免两条分支共享同一份数据互相写穿
-	var dirs: Array[int] = [Direction.LEFT, Direction.RIGHT]
-	for local_dir in dirs:
-		var world_dir := Direction.dir_rotate(local_dir, raft.raft_rot)
-		if raft.can_exit(world_dir):
-			raft._send(data.duplicate(true) as BulletData, world_dir)
+
+
+func _on_enter() -> void:
+	_next_index = 0
+
+
+func output(data: BulletData, in_dir: int) -> void:
+	# 找到下一个能出且目标还有空位的口；满的方向跳过，最多绕一圈
+	for step in OUT_CYCLE.size():
+		var index := (_next_index + step) % OUT_CYCLE.size()
+		var world_dir := Direction.dir_rotate(OUT_CYCLE[index], raft.raft_rot)
+		if raft.can_send_to(world_dir):
+			_next_index = (index + 1) % OUT_CYCLE.size()
+			raft._send(data, world_dir)
+			return
+	super(data, in_dir)

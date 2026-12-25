@@ -131,7 +131,7 @@ static var level_scale: float = 1.0
 
 ## 商店随机货架的槽位数与手动刷新价格公式：
 ## 每次刷新价格都涨1.5倍
-const SHOP_OFFER_COUNT: int = 3
+const SHOP_OFFER_COUNT: int = 5
 const SHOP_REFRESH_BASE_COST: int = 10
 const SHOP_REFRESH_COST_STEP: float = 1.5
 var currentShopRefreshCost: int = SHOP_REFRESH_BASE_COST
@@ -566,7 +566,11 @@ static func from_dict(p_dict: Dictionary) -> RunData:
 	var raw_offers: Variant = p_dict.get("shop_offers", [])
 	if raw_offers is Array:
 		for entry in raw_offers as Array:
-			data.shop_offers.append(String(entry))
+			var offer_path := String(entry)
+			# 已删除模块不再占商店槽位
+			if offer_path.contains("/ricochet_raft/") or offer_path.contains("/armor_pierce_raft/"):
+				continue
+			data.shop_offers.append(offer_path)
 	var raw_refresh_count: Variant = p_dict.get("shop_refresh_count", 0)
 	if raw_refresh_count is float or raw_refresh_count is int:
 		data.shop_refresh_count = maxi(int(raw_refresh_count), 0)
@@ -643,6 +647,9 @@ static func _load_config(p_path: Variant) -> RaftConfig:
 	if not (p_path is String) or (p_path as String).is_empty():
 		return null
 	var path := p_path as String
+	# 已删除模块：旧存档的舱内布局与背包一并清理，避免它们重新出现
+	if path.contains("/ricochet_raft/") or path.contains("/armor_pierce_raft/"):
+		return null
 	if not ResourceLoader.exists(path):
 		push_warning("RunData：木筏配置路径失效，已跳过 %s" % path)
 		return null

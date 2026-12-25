@@ -23,6 +23,8 @@ const CRITICAL_DAMAGE_MULTIPLIER: float = 2.0
 const EXPLOSION_RING_PATH: String = "res://_Project/bullet/actual/explosion_ring.gd"
 ## 大范围冲击波特效（纯表现、无伤害）的脚本路径，由 BulletData.shockwave_radius 触发
 const SHOCKWAVE_SCRIPT_PATH: String = "res://_Project/bullet/actual/shockwave.gd"
+## 扎根领域脚本路径
+const ROOT_FIELD_SCRIPT_PATH: String = "res://_Project/bullet/actual/root_field.gd"
 
 var data: BulletData = BulletData.new()	# new 一个测试下
 ## 弧度制的飞行角度
@@ -200,8 +202,8 @@ func _on_hit(p_entity: Entity) -> void:
 
 	var normal := p_entity.get_hit_normal(global_position)
 	
-	_apply_damage(p_entity)
-	_apply_special_tags(p_entity)
+	var applied := _apply_damage(p_entity)
+	_apply_hit_effects(p_entity, applied)
 	
 	# 溅射：命中点周围的其他敌对目标吃衰减伤害，并画一个扩张渐淡的爆炸圈
 	if data.splash_radius > 0.0:
@@ -286,13 +288,35 @@ func _hit_sfx_volume_db() -> float:
 	
 ## 第一步：造伤。命中即发生，与弹射无关
 ## 目标可能是 Ship（船本体/敌人）或 Raft（模块，伤害转投所属船），两者都实现 Entity.take_damage()
-func _apply_damage(p_entity: Entity) -> void:
+func _apply_damage(p_entity: Entity) -> float:
 	var damage := _make_bullet_damage()
 	var applied := p_entity.take_damage(damage)
 	_show_damage_number(global_position, applied)
 	if p_entity is Ship:
 		# 只记船本体，打穿型子弹不该因为换了个模块就重复扣血
 		_hit_rids.append(p_entity.get_rid())
+	return applied
+
+
+## 命中后的全部附加效果：脆弱必须在蔓生之前、伤害之后；其余按模块给的数据执行
+func _apply_hit_effects(p_entity: Entity, p_applied: float) -> void:
+	var target_ship := _get_status_target(p_entity)
+	if target_ship != null and target_ship.stats != null and target_ship.stats.is_alive():
+		if data.vulnerable_on_hit_duration > 0.0 and target_ship.status != null:
+			target_ship.status.apply_vulnerable(data.vulnerable_on_hit_duration)
+	_apply_special_tags(p_entity)
+	if data.burn_detonate_on_hit and target_ship != null \
+			and target_ship.stats != null and target_ship.stats.is_alive() \
+			and target_ship.status != null:
+		target_ship.status.detonate_burn()
+	if data.root_field_on_hit:
+		_spawn_root_field(p_entity.global_position)
+	if data.heal_on_hit_ratio > 0.0:
+		_heal_player(p_applied * data.heal_on_hit_ratio)
+	if data.source_raft_id != 0:
+		var source := instance_from_id(data.source_raft_id) as Raft
+		if source != null and is_instance_valid(source):
+			source.on_bullet_hit(p_entity)
 
 
 ## 按子弹标签生成伤害包；Critical 是独立乘区，只放大能量伤害
@@ -316,6 +340,39 @@ func _apply_special_tags(p_entity: Entity) -> void:
 		target_ship.status.apply_apoptosis(data.energy)
 	if _has_special_flag(BulletType.SpecialFlags.Growth):
 		target_ship.status.apply_growth(data.energy)
+
+
+## 在命中点生成扎根领域；持续时间 = 这颗弹药当前能量（秒）
+func _spawn_root_field(p_position: Vector2) -> void:
+	var field_script := load(ROOT_FIELD_SCRIPT_PATH) as Script
+	if field_script == null:
+		return
+	var field := field_script.new() as Node2D
+	if field == null:
+		return
+	var parent := get_tree().current_scene
+	if parent == null:
+		parent = get_parent()
+	if parent == null:
+		field.queue_free()
+		return
+	parent.add_child(field)
+	var duration := data.root_field_duration
+	if duration <= 0.0:
+		duration = data.energy * 1.5
+	field.call(&"setup", p_position, maxf(duration, 0.1))
+
+
+func _heal_player(p_amount: float) -> void:
+	if p_amount <= 0.0:
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	var player := tree.get_first_node_in_group(&"entity_player") as Ship
+	if player == null or player.stats == null or not player.stats.is_alive():
+		return
+	player.stats.hp = minf(player.stats.max_hp, player.stats.hp + p_amount)
 
 
 func _has_special_flag(p_flag: BulletType.SpecialFlags) -> bool:
@@ -378,6 +435,8 @@ func _explode(p_direct: Entity) -> void:
 		splash.armor_break = base_damage.armor_break * ratio
 		var applied := entity.take_damage(splash)
 		_show_damage_number(entity.global_position, applied)
+		if data.heal_on_hit_ratio > 0.0:
+			_heal_player(applied * data.heal_on_hit_ratio)
 	
 	
 ## 在命中点生成一个爆炸圈节点（沿用子弹颜色，随子弹销毁不受影响）

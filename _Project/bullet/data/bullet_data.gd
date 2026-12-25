@@ -58,6 +58,20 @@ const MIN_VALUE: float = 0.25
 
 ## 子弹类型，决定行为与外观；为空时子弹走内置直线移动
 @export var bullet_type: BulletType
+## 发射来源模块的实例 id（生命哀叹者等命中回调模块用）
+@export var source_raft_id: int = 0
+## 命中后在这颗子弹的位置生成一片扎根领域
+@export var root_field_on_hit: bool = false
+## 扎根领域持续时间（秒）；由扎根模块按进入时的弹药能量预先写入
+@export var root_field_duration: float = 0.0
+## 命中后立即引爆目标身上的灼燃
+@export var burn_detonate_on_hit: bool = false
+## 命中造成伤害时按这个比例治疗玩家（吸血模块）
+@export var heal_on_hit_ratio: float = 0.0
+## 命中后施加脆弱效果的持续时间（0 = 不施加）
+@export var vulnerable_on_hit_duration: float = 0.0
+## 已经经过的加工类模块数量；进入第 6 个加工模块时销毁
+@export var processor_count: int = 0
 ## 附加在弹药数据上的特殊标签。
 ## 生产模块把标签写在 BulletType.specialFlags 上；融合器跨类型合并时写到这里，
 ## 这样即使下游模块改写了 bullet_type，合并得到的标签也不会丢。
@@ -120,3 +134,25 @@ func get_special_flags() -> Array[BulletType.SpecialFlags]:
 		if not result.has(flag):
 			result.append(flag)
 	return result
+
+
+## 把另一颗弹药的数值合并进来（融合器 / 转化器共用）
+func merge_from(p_other: BulletData) -> void:
+	if p_other == null:
+		return
+	energy += p_other.energy
+	armor_break += p_other.armor_break
+	move_speed += p_other.move_speed
+	ricochet_left += p_other.ricochet_left
+	pellet_count = maxi(pellet_count, p_other.pellet_count)
+	pellet_energy = maxf(pellet_energy, p_other.pellet_energy)
+	splash_radius = maxf(splash_radius, p_other.splash_radius)
+	shockwave_radius = maxf(shockwave_radius, p_other.shockwave_radius)
+	intercept_only = intercept_only and p_other.intercept_only
+	processor_count = maxi(processor_count, p_other.processor_count)
+	var merged: Array[BulletType.SpecialFlags] = get_special_flags()
+	for flag in p_other.get_special_flags():
+		if not merged.has(flag):
+			merged.append(flag)
+	special_flags = merged
+	data_changed.emit()

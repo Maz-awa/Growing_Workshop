@@ -50,6 +50,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 200
 	visible = false
+	add_to_group(&"class_select_panel")
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(FONT_NAMES)
 	_build_ui()
@@ -71,6 +72,18 @@ func close() -> void:
 	_hide_heirloom_info()
 	visible = false
 	closed.emit()
+
+
+## 开发者解锁/初始化科研后同步职业与传家宝列表；已失效的选择退回领航员/移除
+func refresh_unlock_state() -> void:
+	if _selected_profession != ProfessionCatalog.NAVIGATOR \
+			and not ResearchManager.is_profession_unlocked(_selected_profession):
+		_selected_profession = ProfessionCatalog.NAVIGATOR
+	for i in range(_selected_heirlooms.size() - 1, -1, -1):
+		if not ResearchManager.is_heirloom_owned(_selected_heirlooms[i]):
+			_selected_heirlooms.remove_at(i)
+	_rebuild_profession_list()
+	_refresh_right_side()
 
 
 func _input(p_event: InputEvent) -> void:

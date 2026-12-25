@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/drone_base_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/decoy_summon_raft/decoy_summon_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 3
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 1, 2: 1, 4: 1, 8: 1
+}
+display_name = "替身无人机"
+category = "功能"
+description = "充能模块：每攒够 8 点能量召唤一个替身无人机（敌方单位，15 秒后消失，靠近最近的敌人，不攻击，受伤时把伤害转移给最近的敌方单位）"
+price = 45
+behavior_script = ExtResource("3_state")

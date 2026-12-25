@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/basic_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/drain_raft/drain_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 3
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 1, 2: 1, 4: 1, 8: 1
+}
+display_name = "吸血"
+category = "武器"
+description = "攻击模块：该模块发射的弹药造成伤害时，玩家获得伤害 50% 的生命"
+can_fire = true
+has_turret = true
+turret_turn_speed = 6.0
+fire_sfx = &"fire_basic"
+fire_interval = 1.0
+price = 40
+behavior_script = ExtResource("3_state")

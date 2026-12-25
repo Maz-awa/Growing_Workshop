@@ -14,3 +14,4 @@ display_name = "传送带（转角）"
 category = "功能"
 description = "不可购买；默认从下输入、向右输出。"
 price = 0
+ammo_capacity = 1

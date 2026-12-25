@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/split_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/duplicator_raft/duplicator_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 2
+prefab_scene = ExtResource("2_prefab")
+ports = {
+2: 2, 4: 1, 8: 2
+}
+display_name = "复制器"
+category = "功能"
+description = "把一颗弹药复制成左右两份，从左右两个出口输出"
+auto_tick = true
+run_interval = 0.3
+price = 20
+is_processor_module = true
+behavior_script = ExtResource("3_state")

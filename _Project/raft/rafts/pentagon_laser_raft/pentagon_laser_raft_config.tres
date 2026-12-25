@@ -6,7 +6,7 @@
 
 [resource]
 script = ExtResource("1_cfg")
-level = 3
+level = 5
 prefab_scene = ExtResource("2_prefab")
 ports = {
 1: 1, 2: 1, 4: 1, 8: 1
@@ -16,7 +16,7 @@ fire_sfx = &"fire_pentagon"
 category = "超级武器"
 size = Vector2i(2, 2)
 max_install = 1
-description = "超级武器：攒 16 点能量启动 5 道正五边形分布的旋转持续激光，持续 6 秒；命中者持续受到真实伤害，会被敌方定向盾牌挡住（每船限装 1 个）"
+description = "超级武器：累计 10 枚弹药后启动 5 道旋转光束，每 0.5 秒消耗 1 枚弹药；敌人进入光束范围时视为被最近消耗的弹药命中，归零后停止；旋转一圈 4.5 秒（每船限装 1 个）"
 run_interval = 0.5
 fire_interval = 1.0
 auto_tick = false

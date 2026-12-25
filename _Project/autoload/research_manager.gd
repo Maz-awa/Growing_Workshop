@@ -495,6 +495,65 @@ func _new_node(p_id: int, p_parent: int, p_pos: Vector2, p_quality: int) -> Dict
 	}
 
 
+# ---- 开发者功能 ----
+
+## 开发者：解锁所有可科研职业（领航员本来默认解锁）
+func debug_unlock_all_professions() -> int:
+	var added := 0
+	for entry in ProfessionCatalog.get_research_entries():
+		var profession_id := String(entry.get("id", ""))
+		if profession_id.is_empty() or _unlocked_professions.has(profession_id):
+			continue
+		_unlocked_professions.append(profession_id)
+		added += 1
+	_save_progress()
+	return added
+
+
+## 开发者：拥有所有传家宝
+func debug_unlock_all_heirlooms() -> int:
+	var added := 0
+	for cfg in _heirlooms:
+		if cfg == null or cfg.id.is_empty() or _owned_heirlooms.has(cfg.id):
+			continue
+		_owned_heirlooms.append(cfg.id)
+		added += 1
+	_save_progress()
+	return added
+
+
+## 开发者：把当前科研树的全部支点点亮，并发放支点上的职业/传家宝
+func debug_unlock_all_tree_nodes() -> int:
+	var count := 0
+	for i in _nodes.size():
+		var node: Dictionary = _nodes[i]
+		if bool(node.get("clicked", false)) and not bool(node.get("eroded", false)):
+			continue
+		node["clicked"] = true
+		node["eroded"] = false
+		var heirloom_id := String(node.get("heirloom", ""))
+		if not heirloom_id.is_empty() and not _owned_heirlooms.has(heirloom_id):
+			_owned_heirlooms.append(heirloom_id)
+		var profession_id := String(node.get("profession", ""))
+		if not profession_id.is_empty() and not _unlocked_professions.has(profession_id):
+			_unlocked_professions.append(profession_id)
+		_nodes[i] = node
+		count += 1
+	_save_progress()
+	return count
+
+
+## 开发者：把科研进度初始化回新档状态
+func debug_initialize_progress() -> void:
+	_level = STARTING_LEVEL
+	_points = 0
+	_total_earned = 0
+	_owned_heirlooms.clear()
+	_unlocked_professions.clear()
+	_generate_tree(_level)
+	_save_progress()
+
+
 # ---- 持久化 ----
 
 func _load_progress() -> void:

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/split_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/dashboard_raft/dashboard_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 4
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 1, 2: 1, 4: 2, 8: 2
+}
+display_name = "仪表盘"
+category = "功能"
+description = "2 输入（上/右）2 输出（下/左）：记录周围 3×3 内攻击模块发射弹药的伤害；有弹药经过时消耗全部记录，每 3 点伤害使该弹药能量 +1、破甲 +1"
+price = 60
+is_processor_module = true
+behavior_script = ExtResource("3_state")

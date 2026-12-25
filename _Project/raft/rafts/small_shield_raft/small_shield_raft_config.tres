@@ -17,3 +17,4 @@ description = "每颗经过的弹药扣 2 点伤害转为护盾"
 behavior_script = ExtResource("2_state")
 metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 15
+is_processor_module = true

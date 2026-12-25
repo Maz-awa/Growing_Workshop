@@ -189,11 +189,14 @@ var behavior: State
 ## 表现状态，不经过状态机，直接持有
 var visual_state: RaftVisualState
 
-## 节拍模块的弹药队列上限
-## 核心每 0.5 秒送一颗、弹射每 1.5 秒排一颗，进比出快一倍，
-## 所以队列必然越来越长。上限只留最近几颗：多出来的宁可丢掉，
-## 也不让排队延迟随累计量线性增长（那会让弹药出手时机完全失控）
+## 模块默认弹药存放上限（输入队列 + 滞留输出）；实际值由 RaftConfig.ammo_capacity 覆盖
+## 传送带在各自配置里设为 1，其余模块默认 3
 const MAX_INBOX: int = 3
+## 弹药最多经过的加工类模块数量；进入第 6 个加工模块时直接销毁
+const MAX_PROCESSED_MODULES: int = 5
+## 滞留输出的重试模式：全部可用出口（复制）/ 单个指定出口
+const RETAIN_MODE_ALL: int = 0
+const RETAIN_MODE_SINGLE: int = 1
 
 ## 被动模块（auto_tick = false）两次输出之间的最小间隔，单位为秒
 ## 被动模块收到就转发，同一帧进来多颗会一起冲出去：动画叠成一片、
@@ -218,6 +221,12 @@ var connected_inputs: Dictionary = {}
 var hide_unconnected_inputs: bool = false
 ## 收到的上行数据。被动模块按节拍取走转发；节拍模块把它当自身的弹药队列
 var inbox: Array[Dictionary] = []
+## 已经在本模块确认进入、但还在飞行中的弹药预约数（目标端计数）
+var _reserved_incoming: int = 0
+## 按输入口拆分的预约数（融合器这类分口容量模块用）
+var _reserved_incoming_by_dir: Dictionary = {}
+## 已加工、但所有目标都满而滞留在本模块的输出弹药
+var _retained_output: Array[Dictionary] = []
 
 ## 推进器未配按键时的红色外沿标记，由 ThrusterKeyPanel 每帧刷新
 ## **画外沿不整体染色**：整体染色会和 9 种模块类型色抢位置，
@@ -270,6 +279,12 @@ var _turret_node: Node2D = null
 ## 不按「左键 / 最近敌人 / 回正」三选一。目标消失时必须由调用方传 false 清掉
 var _turret_override_enabled: bool = false
 var _turret_override_angle: float = 0.0
+## 生命哀叹者等模块给相邻攻击模块叠加的单发固定伤害
+var flat_damage_bonus: float = 0.0
+## 核电池等模块给相邻攻击模块的伤害光环，key = 来源模块实例 id
+var _damage_aura_bonuses: Dictionary = {}
+## 反转等模块锁定目标的优先覆写
+var _fixed_turret_target: Node2D = null
 
 
 ## 建实例：按 cell 定位到矩形中心 → 算节拍 → 建表现与行为 → 按尺寸换命中面
@@ -326,6 +341,7 @@ func _physics_process(delta: float) -> void:
 		visual_state.physics_update(delta)
 		
 	_tick_outbox()
+	_retry_retained_outputs()
 	_drain_inbox()
 	_tick_interval()
 	
@@ -595,22 +611,77 @@ func can_exit(world_dir: int) -> bool:
 	
 # ---- 舱内传递：纯逻辑，只有方法调用，不碰物理 ----
 
+## 模块可存放的弹药上限（输入队列 + 滞留输出）
+func get_ammo_capacity() -> int:
+	if config == null:
+		return MAX_INBOX
+	return maxi(config.ammo_capacity, 1)
+
+
+## 当前已经存放在本模块的弹药数
+func get_stored_ammo_count() -> int:
+	return inbox.size() + _retained_output.size()
+
+
+## 某个输入口方向下已存放的弹药数（队列里分方向的 + 行为内部按口存的）
+func get_stored_ammo_count_for_input(p_in_dir: int) -> int:
+	var result := 0
+	for entry in inbox:
+		if int(entry.get("in_dir", Direction.NONE)) == p_in_dir:
+			result += 1
+	var state := _current_state()
+	if state != null:
+		result += state.get_stored_ammo_count_for_input(p_in_dir)
+	return result
+
+
+## 上游能否再送入一颗：已存放 + 正在飞行中的预约都要占位
+func has_incoming_space(p_in_dir: int = Direction.NONE) -> bool:
+	if config != null and config.independent_input_capacity and p_in_dir != Direction.NONE:
+		var reserved := int(_reserved_incoming_by_dir.get(p_in_dir, 0))
+		return get_stored_ammo_count_for_input(p_in_dir) + reserved < get_ammo_capacity()
+	return get_stored_ammo_count() + _reserved_incoming < get_ammo_capacity()
+
+
+## 在子弹刚开始移动时占用目标的一个名额，避免飞行期间超上限
+func try_reserve_incoming(p_in_dir: int = Direction.NONE) -> bool:
+	if not has_incoming_space(p_in_dir):
+		return false
+	_reserved_incoming += 1
+	if p_in_dir != Direction.NONE:
+		_reserved_incoming_by_dir[p_in_dir] = int(_reserved_incoming_by_dir.get(p_in_dir, 0)) + 1
+	return true
+
+
+func release_incoming_reservation(p_in_dir: int = Direction.NONE) -> void:
+	_reserved_incoming = maxi(_reserved_incoming - 1, 0)
+	if p_in_dir == Direction.NONE:
+		return
+	var left := int(_reserved_incoming_by_dir.get(p_in_dir, 0))
+	if left <= 1:
+		_reserved_incoming_by_dir.erase(p_in_dir)
+	else:
+		_reserved_incoming_by_dir[p_in_dir] = left - 1
+
+
 ## 上游把数据交进来的唯一入口，由 RaftLink.deliver() 调
 ## 只做入队，不在这里处理：同一帧进来多颗也不会互相打断，按序排队
-##
-## 队列有长度上限，两类模块都适用：
-## 节拍模块是进得比出得快（核心 2 颗/秒进、弹射 0.67 颗/秒出），
-## 被动模块则是在限流下排（10 颗/秒的排出上限，正常上游到不了这个速度）。
-## 无论哪种，队列无限长都会让排队延迟随 N 线性变长，
-## 满了就丢最老的——宁可让这一拍少发，也不让延迟越拖越远
 func receive_bullet(data: BulletData, in_dir: int) -> void:
 	if data == null:
 		return
+	# 这颗弹药到站，释放它在出发时占用的目标名额
+	release_incoming_reservation(in_dir)
 		
 	# 入场方向必须真的是 INPUT，否则说明连接图建错了，直接丢弃并报出来
 	if not can_enter(in_dir):
 		push_warning("木筏 %s：世界方向 %s 不是入口，拒绝了上游数据" % [name, Direction.to_str(in_dir)])
 		return
+		
+	# 加工类模块寿命：第 6 个加工模块直接销毁，本题不进入该模块
+	if config != null and config.is_processor_module:
+		if data.processor_count >= MAX_PROCESSED_MODULES:
+			return
+		data.processor_count += 1
 		
 	# 推进器把弹药**直接烧成能量，不进 inbox**（方案 21.5）。
 	# 放在这里而不是行为脚本里，是为了让下面两条下游通道天然无事可做：
@@ -622,12 +693,42 @@ func receive_bullet(data: BulletData, in_dir: int) -> void:
 		(state as ThrusterState).absorb(data)
 		return
 		
-	if inbox.size() >= MAX_INBOX:
-		inbox.pop_front()
-		
+	if not has_incoming_space(in_dir):
+		push_warning("木筏 %s：弹药到达时已超过存放上限，丢弃" % name)
+		return
+	# 不在满队列时弹掉最老的：容量由上游预约保证，这里只做防御性拒绝
 	inbox.append({"data": data, "in_dir": in_dir})
 	
 	
+## 本模块是否是“需要输出弹药”的模块（能开火 / 生产弹药的不在此列）
+func _is_output_capable_module() -> bool:
+	if config == null:
+		return false
+	if config.can_fire or config.generates_ammo:
+		return false
+	return not get_output_dirs().is_empty()
+
+
+## 世界方向下当前是否有至少一个出口面段能预约到目标空间
+func can_send_to(world_dir: int) -> bool:
+	var target_in_dir := Direction.opposite(world_dir)
+	for seg in get_output_segments(world_dir):
+		var link := outputs.get(Vector2i(world_dir, seg)) as RaftLink
+		if link == null or not is_instance_valid(link.to):
+			continue
+		if link.to.has_incoming_space(target_in_dir):
+			return true
+	return false
+
+
+## 所有出口方向是否至少有一个能送出去
+func has_any_output_space() -> bool:
+	for world_dir in get_output_dirs():
+		if can_send_to(world_dir):
+			return true
+	return false
+
+
 ## 按被动间隔从 inbox 里排一颗出去处理
 ## 被动模块（auto_tick = false）走这里，节拍模块（auto_tick = true）由 _tick_interval() 驱动
 ##
@@ -642,6 +743,10 @@ func _drain_inbox() -> void:
 		return
 		
 	if config != null and config.auto_tick:
+		return
+		
+	# 所有输出方向都满：留在本模块 inbox 里，不消费、不重复加工
+	if _is_output_capable_module() and not has_any_output_space():
 		return
 		
 	if _passive_left > 0:
@@ -697,56 +802,102 @@ func _apply_bullet_config(data: BulletData) -> void:
 	# 类型直接覆盖。颜色不在这里累积——BulletData.get_modulate() 一律显示类型色，
 	# 保证「看着什么色就是什么弹」。曾经的累积染色会让霰弹红弹叠成红的追踪弹
 	if config.bullet_type != null:
+		# 换类型时保留原弹药的标签（霰弹等形态改造不能把灼燃/凋亡等标签洗掉）
+		var preserved_flags := data.get_special_flags()
 		data.bullet_type = config.bullet_type
+		for flag in preserved_flags:
+			if not data.special_flags.has(flag):
+				data.special_flags.append(flag)
 		
 	data.data_changed.emit()
 	
 	
-## 把一个数据往某个世界方向送
-## 有连接：n 帧后交给下游；无连接：n 帧后作废（第十六次改动删光武器输出端后，
-## 出口只做链内传递，不再从出口发射真实子弹；发射统一走 fire_turret / fire_turret_volley）
-##
-## 一条边上可能有多个出口面段，这里**每个面段各发一份**：
-## 5 格宽的边就有 5 发。这是现有 _send_all「每个出口各一份」语义的自然延伸，
-## 也是分裂模块两倍产量的来源，所以行为脚本完全不用感知面段
-func _send(data: BulletData, world_out_dir: int) -> void:
+## 尝试往一个世界方向送：只向还有名额的目标面段发货，并在移动开始时就预约目标名额
+func _try_send_direction(data: BulletData, world_out_dir: int) -> bool:
 	if data == null:
-		return
-		
-	# 先把这条边上的出口面段挑出来，最后一个拿原对象，其余深拷贝
+		return false
 	var segs := get_output_segments(world_out_dir)
 	if segs.is_empty():
-		return
-		
-	for index in segs.size():
-		var seg: int = segs[index]
-		var copy := data if index == segs.size() - 1 else data.duplicate(true) as BulletData
+		return false
+	var sent := false
+	var target_in_dir := Direction.opposite(world_out_dir)
+	for seg in segs:
+		var link := outputs.get(Vector2i(world_out_dir, seg)) as RaftLink
+		if link == null or not is_instance_valid(link.to):
+			continue
+		# 子弹刚开始移动就占用目标一个名额，避免飞行途中目标被其他弹塞满
+		if not link.to.try_reserve_incoming(target_in_dir):
+			continue
+		var copy := data.duplicate(true) as BulletData
 		_play_transit(copy, world_out_dir, seg)
 		_outbox.append({
 			"data": copy,
-			"link": outputs.get(Vector2i(world_out_dir, seg)),
+			"link": link,
 			"out_dir": world_out_dir,
 			"seg": seg,
 			"frames_left": _get_transit_frames(),
+			"reserved": true,
 		})
-		
-		
-## 按所有出口方向各送一份
-## 基类默认行为，子类在自己的 output() 里可改成指定方向或干脆不调
-func _send_all(data: BulletData) -> void:
+		sent = true
+	return sent
+
+
+## 往指定出口送；该方向目标都满时滞留在本模块，等到目标空出再重试
+func _send(data: BulletData, world_out_dir: int) -> bool:
 	if data == null:
-		return
-		
+		return false
+	if _try_send_direction(data, world_out_dir):
+		return true
+	_retain_output(data, [world_out_dir], RETAIN_MODE_SINGLE)
+	return false
+
+
+## 按所有出口方向各送一份；至少一个出口成功就正常出弹，全部失败才整体滞留
+func _send_all(data: BulletData) -> bool:
+	if data == null:
+		return false
 	var outputs_dirs := get_output_dirs()
 	if outputs_dirs.is_empty():
+		return false
+	var sent := false
+	for world_dir in outputs_dirs:
+		if _try_send_direction(data, world_dir):
+			sent = true
+	if not sent:
+		_retain_output(data, outputs_dirs, RETAIN_MODE_ALL)
+	return sent
+
+
+## 记录一颗已经加工完、但暂时没有出口可送的数据
+func _retain_output(data: BulletData, dirs: Array, mode: int) -> void:
+	if data == null:
 		return
-		
-	# 逐方向送，每个方向内部由 _send 按面段数展开
-	# 最后一个方向拿原对象，其余深拷贝——多路必须各持一份，
-	# 否则下游改数值会互相写穿
-	for index in outputs_dirs.size():
-		var copy := data if index == outputs_dirs.size() - 1 else data.duplicate(true) as BulletData
-		_send(copy, outputs_dirs[index])
+	_retained_output.append({
+		"data": data,
+		"dirs": dirs.duplicate(),
+		"mode": mode,
+	})
+
+
+## 每物理帧重试滞留弹药：按保存的出口策略寻找空位
+func _retry_retained_outputs() -> void:
+	if _retained_output.is_empty():
+		return
+	var remaining: Array[Dictionary] = []
+	for entry in _retained_output:
+		var data := entry["data"] as BulletData
+		var dirs: Array = entry["dirs"] as Array
+		var mode := int(entry["mode"])
+		var sent := false
+		if mode == RETAIN_MODE_ALL:
+			for raw_dir in dirs:
+				if _try_send_direction(data, int(raw_dir)):
+					sent = true
+		elif not dirs.is_empty():
+			sent = _try_send_direction(data, int(dirs[0]))
+		if not sent:
+			remaining.append(entry)
+	_retained_output = remaining
 		
 		
 ## 这条边上有哪几个面段是出口
@@ -800,9 +951,9 @@ func _flush_output(entry: Dictionary) -> void:
 	if data == null:
 		return
 		
-	# 连接可能因为下游被拆而失效：此时数据作废（只做链内传递，不从出口发射）
-	if link != null:
-		link.deliver(data, Direction.opposite(out_dir))
+	# 连接失效（目标在飞行途中被拆掉）：退回本模块滞留，避免弹药凭空消失
+	if link == null or not link.deliver(data, Direction.opposite(out_dir)):
+		_retain_output(data, [out_dir], RETAIN_MODE_SINGLE)
 	
 	
 ## 按任意角度发射，用于「朝目标打」这类不走出入口的特例（没有炮塔时的兜底）
@@ -830,15 +981,49 @@ func _launch_cooled(data: BulletData, p_angle: float, p_slot: Variant, p_positio
 
 	AudioManager.play_sfx(_fire_sfx_key(), -26.0)
 
+	var launched := data.duplicate(true) as BulletData
+	_prepare_launched_data(launched)
 	bullet_manager.request_launch(
-		data.duplicate(true) as BulletData,
+		launched,
 		p_angle,
 		p_position,
 		_weapon_damage_multiplier(),
 		_weapon_scatter_multiplier(),
 		_extra_projectiles(),
 	)
+	_notify_adjacent_dashboards(launched.energy * BulletManager.SCATTER_DAMAGE_BONUS * _weapon_damage_multiplier())
 	return true
+
+
+## 发射前给真实子弹打上来源模块标记并叠加来源模块的固定伤害
+func _prepare_launched_data(p_data: BulletData) -> void:
+	if p_data == null:
+		return
+	p_data.source_raft_id = get_instance_id()
+	p_data.energy += flat_damage_bonus
+
+
+## 通知相邻的仪表盘模块：这里有一个攻击模块发射了会造成这么多伤害的弹药
+func _notify_adjacent_dashboards(p_damage: float) -> void:
+	if p_damage <= 0.0:
+		return
+	for other in get_neighbor_rafts(false, 1):
+		if other != null and is_instance_valid(other):
+			other.record_neighbor_damage(p_damage)
+
+
+## 仪表盘接收相邻攻击模块的伤害记录；非仪表盘模块的状态会忽略它
+func record_neighbor_damage(p_damage: float) -> void:
+	var state := _current_state()
+	if state != null and state.has_method(&"record_damage"):
+		state.call(&"record_damage", p_damage)
+
+
+## 攻击命中时通知来源模块（生命哀叹者用）
+func on_bullet_hit(p_target: Node2D) -> void:
+	var state := _current_state()
+	if state != null and state.has_method(&"on_bullet_hit"):
+		state.call(&"on_bullet_hit", p_target)
 
 
 ## 这块模块的开火音效 key：配置指定了就用配置，否则回落普通弹音效
@@ -883,6 +1068,11 @@ func _begin_launch(p_slot: Variant) -> BulletManager:
 ## 每次发射才查一次组表，不在热路径上：发射本身按 fire_interval 限流，
 ## 频率远低于物理帧，没必要为它另做一份缓存去同步「敌人何时出现 / 消失」
 func _nearest_enemy() -> Node2D:
+	if _fixed_turret_target != null:
+		if is_instance_valid(_fixed_turret_target) and _fixed_turret_target.is_inside_tree() \
+				and _fixed_turret_target.is_in_group(ENEMY_GROUP):
+			return _fixed_turret_target
+		_fixed_turret_target = null
 	var tree := get_tree()
 	if tree == null:
 		return null
@@ -960,7 +1150,58 @@ func _weapon_damage_multiplier() -> float:
 	var weapon_multiplier := 1.0
 	if config != null and RunModifiers.is_weapon_module(config):
 		weapon_multiplier = RunModifiers.weapon_damage_multiplier()
-	return weapon_multiplier * module_damage_multiplier()
+	var aura := 0.0
+	for value in _damage_aura_bonuses.values():
+		aura += float(value)
+	return weapon_multiplier * module_damage_multiplier() * (1.0 + aura)
+
+
+## 核电池等模块给自己设置伤害光环。传 0 会移除
+func set_damage_aura_bonus(p_source_id: int, p_bonus: float) -> void:
+	if p_bonus > 0.0001:
+		_damage_aura_bonuses[p_source_id] = p_bonus
+	else:
+		_damage_aura_bonuses.erase(p_source_id)
+
+
+## 攻击类模块判定：能开火的基本都算（武器 / 超级武器 / 特殊攻击模块）
+func is_attack_module() -> bool:
+	return config != null and config.can_fire
+
+
+## 波次开始时清理“只在本波有效”的累积增伤（生命哀叹者等）
+func reset_wave_scoped_bonuses() -> void:
+	flat_damage_bonus = 0.0
+
+
+## 取周围 3x3 格内的模块（p_include_self 决定是否包含自己；按实例去重）
+func get_neighbor_rafts(p_include_self: bool = false, p_radius: int = 1) -> Array[Raft]:
+	var result: Array[Raft] = []
+	var manager := get_parent() as RaftManager
+	if manager == null:
+		return result
+	var seen: Dictionary = {}
+	var self_size := config.size if config != null else Vector2i.ONE
+	# 多格模块要遍历自己的每个格子，否则 2x2 只按左上角找邻居会漏掉侧边相邻
+	for base_cell in occupied_cells(cell, self_size, raft_rot):
+		for dx in range(-p_radius, p_radius + 1):
+			for dy in range(-p_radius, p_radius + 1):
+				var other := manager.grid.get(base_cell + Vector2i(dx, dy)) as Raft
+				if other == null or not is_instance_valid(other):
+					continue
+				var id := other.get_instance_id()
+				if seen.has(id):
+					continue
+				if other == self and not p_include_self:
+					continue
+				seen[id] = true
+				result.append(other)
+	return result
+
+
+## 反转模块锁定目标：目标消失/离开敌人组后自动失效
+func set_fixed_turret_target(p_target: Node2D) -> void:
+	_fixed_turret_target = p_target
 
 
 ## 当前模块（武器类）的散射倍率；非武器 = 1.0
@@ -1057,6 +1298,50 @@ func fire_rotating_laser(
 	)
 	AudioManager.play_sfx(_fire_sfx_key(), -20.0)
 	return true
+
+
+## 五芒激光阵新模式：生成一个由状态脚本逐发换弹的旋转光束阵列
+func spawn_ammo_rotating_laser(
+		p_duration: float,
+		p_beam_count: int,
+		p_rotation_speed: float,
+		p_first_data: BulletData = null) -> Node2D:
+	if p_duration <= 0.0 or p_beam_count <= 0:
+		return null
+	if config == null or not config.can_fire:
+		return null
+	var array_script := load(ROTATING_LASER_SCRIPT_PATH) as Script
+	if array_script == null:
+		return null
+	var tree := get_tree()
+	var host: Node = null
+	if tree != null:
+		host = tree.current_scene
+	if host == null:
+		host = get_parent()
+	if host == null:
+		return null
+	var beam_array := array_script.new() as Node2D
+	if beam_array == null:
+		return null
+	var ship := _find_ship()
+	var faction: int = int(ship.faction) if ship != null else int(BulletData.Factions.PLAYER)
+	host.add_child(beam_array)
+	beam_array.call(
+		&"setup",
+		self,
+		0.0,
+		p_duration,
+		p_beam_count,
+		p_rotation_speed,
+		faction,
+		global_rotation - PI * 0.5,
+	)
+	beam_array.call(&"set_ammo_mode")
+	if p_first_data != null:
+		beam_array.call(&"set_ammo_data", p_first_data)
+	AudioManager.play_sfx(_fire_sfx_key(), -20.0)
+	return beam_array
 
 
 ## 导弹发射巢这类「打一发少一发」的炮塔：把剩余装填数告诉 Turret 节点
@@ -1203,14 +1488,17 @@ func fire_turret_volley(p_datas: Array[BulletData], p_spread_deg: float = 0.0, p
 		# 齐射的扇形扩散之外，每发再叠通用炮塔散射（导弹的 ±5° 随机偏角）
 		angle = _apply_turret_spread(angle)
 		var pos := origin + perp * (p_lateral * k)
+		var launched := entry.duplicate(true) as BulletData
+		_prepare_launched_data(launched)
 		bullet_manager.request_launch(
-			entry.duplicate(true) as BulletData,
+			launched,
 			angle,
 			pos,
 			_weapon_damage_multiplier(),
 			_weapon_scatter_multiplier(),
 			_extra_projectiles()
 		)
+		_notify_adjacent_dashboards(launched.energy * BulletManager.SCATTER_DAMAGE_BONUS * _weapon_damage_multiplier())
 	return true
 
 
@@ -1344,6 +1632,9 @@ func _tick_interval() -> void:
 ## 而它的 inbox 恒空 → **一颗都不产**，且不报任何错
 func _emit_output() -> void:
 	if config != null and config.generates_ammo:
+		# 生产模块的存放上限包含滞留在本模块的输出
+		if get_stored_ammo_count() >= get_ammo_capacity():
+			return
 		var data := BulletData.new()
 		# 核心自己造的数据不经过 _process_bullet()，要在这里叠一次自身配置，
 		# 否则核心配置里的数值（若有）不会作用在这颗弹上
@@ -1351,6 +1642,10 @@ func _emit_output() -> void:
 		# 三选一增益「能量涌动」：核心与聚能模块的产出能量 +20%
 		data.energy *= RunBuffs.energy_multiplier()
 		_send_all(data)
+		return
+		
+	# 输出模块在所有出口都满时把弹药留在 inbox 里，等目标空出名额再继续
+	if _is_output_capable_module() and not has_any_output_space():
 		return
 		
 	# 非造弹模块：队列里有就排一颗，没有就空一拍

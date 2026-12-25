@@ -13,6 +13,11 @@ func output(data: BulletData, _in_dir: int) -> void:
 	raft._send_all(data)
 
 
+## 某个世界输入方向下，行为内部还存着多少颗弹药（融合器这类分口存储）
+func get_stored_ammo_count_for_input(_p_world_in_dir: int) -> int:
+	return 0
+
+
 ## 模块当前可用于“第一类永动机”的储能；没有储能池的模块返回 0
 func get_heirloom_energy() -> float:
 	return 0.0

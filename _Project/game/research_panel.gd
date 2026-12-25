@@ -49,6 +49,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 200
 	visible = false
+	add_to_group(&"research_panel")
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(FONT_NAMES)
 	_build_ui()

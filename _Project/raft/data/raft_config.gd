@@ -120,6 +120,12 @@ extends Resource
 ## 价格写在各自的 `.tres` 里而不是代码表：加模块只要建目录 + 填价格，
 ## 不用回来改任何脚本（与「候选池扫目录自动收」同一套思路）
 @export var price: float = 0.0
+## 模块可存放的弹药上限（输入队列 + 滞留输出）
+@export var ammo_capacity: int = 3
+## 按输入口独立计算上限（融合器开启，避免单个输入口占满共享容量导致另一口死锁）
+@export var independent_input_capacity: bool = false
+## 是否属于加工类模块：用于“弹药最多经过 5 个加工模块”的寿命计数
+@export var is_processor_module: bool = false
 
 ## 模块预制体，指向 _Project/raft/prefabs/ 下对应的场景
 ## 外观（背景贴图、中心贴图、**模块颜色**、命中面）的**唯一权威**就在这个

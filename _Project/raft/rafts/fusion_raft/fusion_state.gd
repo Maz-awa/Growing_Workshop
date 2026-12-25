@@ -65,6 +65,7 @@ func _fuse_data(p_first: BulletData, p_second: BulletData) -> BulletData:
 	fused.splash_radius = maxf(p_first.splash_radius, p_second.splash_radius)
 	fused.shockwave_radius = maxf(p_first.shockwave_radius, p_second.shockwave_radius)
 	fused.intercept_only = p_first.intercept_only and p_second.intercept_only
+	fused.processor_count = maxi(p_first.processor_count, p_second.processor_count)
 	if fused.bullet_type == null:
 		fused.bullet_type = p_second.bullet_type
 
@@ -88,6 +89,18 @@ func _fuse_data(p_first: BulletData, p_second: BulletData) -> BulletData:
 func _emit(p_data: BulletData) -> void:
 	var world_out := Direction.dir_rotate(OUTPUT_LOCAL, raft.raft_rot)
 	raft._send(p_data, world_out)
+
+
+## 融合器的行为内部按左右两个输入口分别存放；容量检查要算上各自队列
+func get_stored_ammo_count_for_input(p_world_in_dir: int) -> int:
+	if raft == null:
+		return 0
+	var local_dir := Direction.dir_rotate(p_world_in_dir, raft.raft_rot, true)
+	if local_dir == INPUT_1_LOCAL:
+		return _queue_1.size()
+	if local_dir == INPUT_2_LOCAL:
+		return _queue_2.size()
+	return 0
 
 
 func get_status_lines() -> Array[String]:

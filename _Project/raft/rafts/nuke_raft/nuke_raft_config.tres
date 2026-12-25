@@ -6,17 +6,17 @@
 
 [resource]
 script = ExtResource("1_cfg")
-level = 3
+level = 5
 prefab_scene = ExtResource("2_prefab")
 ports = {
 1: 1, 2: 1, 4: 1, 8: 1
 }
-display_name = "聚能核弹"
+display_name = "核弹"
 fire_sfx = &"fire_nuke"
 category = "超级武器"
 size = Vector2i(2, 2)
 max_install = 1
-description = "超级武器：攒 16 点能量打出一颗弹速很慢、范围巨大的核弹，命中后造成超大范围伤害（每船限装 1 个）"
+description = "超级武器：攒 16 点能量发射核弹；吸收弹药时记录其应造成伤害，核弹伤害变为 20 + 累计记录伤害，发射后记录清零（每船限装 1 个）"
 run_interval = 0.5
 fire_interval = 2.6
 auto_tick = false

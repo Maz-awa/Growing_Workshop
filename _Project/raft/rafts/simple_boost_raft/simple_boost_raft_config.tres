@@ -2,18 +2,21 @@
 
 [ext_resource type="Script" uid="uid://cgxm206o6gy6p" path="res://_Project/raft/data/raft_config.gd" id="3_qriq6"]
 [ext_resource type="PackedScene" path="res://_Project/raft/prefabs/simple_boost_raft.tscn" id="3_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/simple_boost_raft/simple_boost_state.gd" id="4_state"]
 
 [resource]
 script = ExtResource("3_qriq6")
-level = 1
+level = 2
 prefab_scene = ExtResource("3_prefab")
 ports = {
 1: 2, 2: 1, 8: 1
 }
-display_name = "强化（乘算）"
+display_name = "强化"
 category = "功能"
-description = "经过的弹药能量与破甲 ×1.5"
-energy_ratio = 1.5
+description = "经过的弹药能量与破甲 ×1.5；若为电池弹，能量改为 ×2（破甲仍 ×1.5）"
+energy_ratio = 1.0
 armor_break_ratio = 1.5
-metadata/_custom_type_script = "uid://cgxm206o6gy6p"
 price = 12
+is_processor_module = true
+behavior_script = ExtResource("4_state")
+metadata/_custom_type_script = "uid://cgxm206o6gy6p"

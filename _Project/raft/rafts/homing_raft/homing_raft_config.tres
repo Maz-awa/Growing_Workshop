@@ -6,7 +6,7 @@
 
 [resource]
 script = ExtResource("2_wjx86")
-level = 2
+level = 4
 prefab_scene = ExtResource("3_prefab")
 ports = {
 2: 1, 4: 1, 8: 1
@@ -14,7 +14,7 @@ ports = {
 display_name = "导弹"
 fire_sfx = &"fire_missile"
 category = "武器"
-description = "导弹发射巢：蓄力装满 4 枚追踪导弹后逐发发射，伤害与破甲中等，带小范围溅射"
+description = "导弹发射巢（弹药制度）：每枚进入的弹药变成一枚追踪导弹，属性跟随该弹药；装满 4 枚后逐发发射"
 can_fire = true
 fire_interval = 0.15
 behavior_script = ExtResource("4_state")

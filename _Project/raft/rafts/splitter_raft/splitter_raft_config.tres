@@ -6,12 +6,12 @@
 
 [resource]
 script = ExtResource("3_cfg")
-level = 1
+level = 3
 prefab_scene = ExtResource("3_prefab")
 ports = {
 1: 2, 2: 2, 4: 1, 8: 2
 }
-display_name = "分流"
+display_name = "三口分流器"
 category = "功能"
 description = "把弹药轮流分到三个出口"
 behavior_script = ExtResource("2_state")

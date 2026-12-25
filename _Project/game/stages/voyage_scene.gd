@@ -646,6 +646,11 @@ func _start_pending_wave() -> void:
 		return
 	# 本波号供击杀金币/商人标记等奖励读取；教程波没有职业也不会有这些奖励
 	RunData.current_wave_number = _current_wave_number()
+	# 生命哀叹者等“本波次内永久增伤”只持续当前波，下一波开始清空
+	if player_ship != null and player_ship.raft_manager != null:
+		for raft in player_ship.raft_manager.get_rafts():
+			if raft != null and is_instance_valid(raft):
+				raft.reset_wave_scoped_bonuses()
 	# 随机奖励装置：如果本波还没发过免费刷新（例如没有经过波间准备直接开波），这里补发一次
 	_grant_random_reward_free_refreshes(RunData.current_wave_number)
 	if _merchant_marks != null and is_instance_valid(_merchant_marks):

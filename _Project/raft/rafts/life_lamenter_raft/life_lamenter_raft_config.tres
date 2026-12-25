@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/nuke_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/life_lamenter_raft/life_lamenter_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 5
+prefab_scene = ExtResource("2_prefab")
+size = Vector2i(2, 2)
+ports = {
+1: 1, 2: 1, 4: 1, 8: 1
+}
+display_name = "生命哀叹者"
+category = "武器"
+description = "2×2 攻击模块：凋亡弹进入时能量 +3；子弹命中带凋亡的敌人时，本模块与周围 3×3 内攻击模块本波次单发伤害永久 +1"
+can_fire = true
+has_turret = true
+turret_turn_speed = 2.0
+turret_muzzle_ratio = 0.9
+fire_sfx = &"fire_nuke"
+fire_interval = 1.0
+price = 100
+behavior_script = ExtResource("3_state")

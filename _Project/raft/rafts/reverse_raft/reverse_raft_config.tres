@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="RaftConfig" format=3]
+
+[ext_resource type="Script" path="res://_Project/raft/data/raft_config.gd" id="1_cfg"]
+[ext_resource type="PackedScene" path="res://_Project/raft/prefabs/shotgun_raft.tscn" id="2_prefab"]
+[ext_resource type="Script" path="res://_Project/raft/rafts/reverse_raft/reverse_state.gd" id="3_state"]
+
+[resource]
+script = ExtResource("1_cfg")
+level = 2
+prefab_scene = ExtResource("2_prefab")
+ports = {
+1: 1, 2: 1, 4: 1, 8: 1
+}
+display_name = "反转"
+category = "武器"
+description = "攻击模块：存储 3 枚弹药后向左中右大范围齐射；优先锁定带异常状态的敌人且不换目标，子弹命中时玩家护盾增加目标异常状态层数和的 0.5 倍"
+can_fire = true
+has_turret = true
+turret_turn_speed = 4.0
+fire_sfx = &"fire_shotgun"
+fire_interval = 0.5
+price = 30
+behavior_script = ExtResource("3_state")

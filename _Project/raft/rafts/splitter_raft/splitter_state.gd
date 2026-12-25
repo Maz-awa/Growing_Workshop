@@ -18,11 +18,11 @@ func _on_enter() -> void:
 	
 	
 func output(data: BulletData, in_dir: int) -> void:
-	# 找到下一个能出的口，最多绕一圈全都不通就交回基类
+	# 找到下一个能出且目标还有空位的口；满的方向跳过，最多绕一圈
 	for step in OUT_CYCLE.size():
 		var index := (_next_index + step) % OUT_CYCLE.size()
 		var world_dir := Direction.dir_rotate(OUT_CYCLE[index], raft.raft_rot)
-		if raft.can_exit(world_dir):
+		if raft.can_send_to(world_dir):
 			_next_index = (index + 1) % OUT_CYCLE.size()
 			raft._send(data, world_dir)
 			return
