@@ -3,9 +3,12 @@ extends Control
 ## 模块商店：全屏覆盖面板，货架槽位数由商店等级与随机奖励装置决定
 ##
 ## 与 ThrusterKeyPanel 同一个套路：全屏遮罩、外部注入数据、关闭时回调。
-## 货架与刷新次数存在 RunData（shop_offers / shop_refresh_count），
-## 跨场景、读档都不丢：每次正常波次清场由 VoyageScene 免费自动刷新一次；
-## 玩家也可以点「刷新」重抽。
+## 所有商店数据统一走注入的 `shop_state`（ShopState）：
+##   - 普通组装场景注入 RunData 本身（它的父类就是 ShopState，代表波次商店）；
+##   - 据点组装场景注入 `RunData.outpost_shops[outpost_id]`，
+##     货架、刷新次数/费用、等级、升级费用全部与波次商店和其他据点隔离。
+## 货架跨场景、读档都不丢：波次商店每次正常波次清场免费自动刷新一次；
+## 据点商店绝不随波次自动刷新。玩家可以点「刷新」重抽。
 ## 商店等级 shop_level 默认 1，最高 Lv.5：右侧边栏升级，顶部显示各等级木筏刷新概率。
 ##
 ## 分类来自各模块 .tres 的 `category`（见 CATEGORIES / CATEGORY_HINTS），
@@ -70,9 +73,17 @@ const COLOR_TAB_PRESSED := Color(0.22, 0.42, 0.56, 1.0)
 const COLOR_TAB_BORDER := Color(0.32, 0.36, 0.44, 1.0)
 const COLOR_TAB_BORDER_PRESSED := Color(0.55, 0.85, 1.0, 1.0)
 
-## 由外部注入
+## 由外部注入。run_data 管金币 / 背包 / 教程状态与存档；
+## shop_state 管当前展示的商店状态（波次商店或某个据点商店）。
 var run_data: RunData
 var configs: Array[RaftConfig] = []
+var shop_state: ShopState
+## 据点商店的稳定 id；空串表示波次商店。供 RunData 的据点货架辅助方法使用。
+var outpost_id: String = ""
+## 是否据点商店。用于关闭波次商店专属的教程限制，并显示不同标题。
+var is_outpost_shop: bool = false
+## 面板标题；由 BuildScene 按波次 / 据点名称注入
+var shop_title: String = "模块商店"
 ## 购买成功或关闭时通知外部（刷新金币标签、放开拼船输入）
 var on_changed: Callable
 ## 按 RaftConfig 造一个模块实例的工厂（由 build_scene 注入 instantiate_prefab）；
@@ -87,6 +98,7 @@ var _tab_buttons: Dictionary = {}
 var _syncing_tabs: bool = false
 
 var _grid: GridContainer
+var _title_label: Label
 var _gold_label: Label
 var _hint_label: Label
 var _count_label: Label
@@ -111,13 +123,32 @@ func _ready() -> void:
 	_build_ui()
 
 
+## 当前真正读写的商店状态。波次商店是 RunData 自身；据点商店是独立 ShopState。
+func _state() -> ShopState:
+	if shop_state != null:
+		return shop_state
+	return run_data
+
+
 func open() -> void:
 	visible = true
-	# 新档 / 旧档没有货架时在这里补一次初始 10 件；初始抽免费，不算手动刷新次数
-	if run_data != null and run_data.ensure_shop_offers(configs, _tutorial_required_paths()):
+	if _title_label != null:
+		_title_label.text = shop_title
+	# 新档 / 旧档 / 首次访问据点没有货架时补一次初始货架；初始抽免费，不算手动刷新次数
+	if run_data != null and _ensure_offers():
 		SaveManager.write(run_data.to_dict())
 	_rebuild(true)
 	UiAnim.pop_in(_frame)
+
+
+## 初始货架补全。据点商店走 RunData 的排除逻辑，保证与波次商店、其他据点不撞货。
+func _ensure_offers() -> bool:
+	if is_outpost_shop and run_data != null:
+		return run_data.ensure_outpost_shop_offers(outpost_id, configs)
+	var state := _state()
+	if state == null:
+		return false
+	return state.ensure_shop_offers(configs, _tutorial_required_paths())
 
 
 func close() -> void:
@@ -190,10 +221,11 @@ func _build_ui() -> void:
 	column.add_child(header)
 
 	var title := Label.new()
-	title.text = "模块商店"
+	title.text = shop_title
 	title.add_theme_font_size_override("font_size", 22)
 	title.add_theme_color_override("font_color", COLOR_TEXT)
 	header.add_child(title)
+	_title_label = title
 
 	_gold_label = Label.new()
 	_gold_label.add_theme_font_size_override("font_size", 18)
@@ -352,7 +384,7 @@ func _build_sidebar(p_parent: Container) -> void:
 	column.add_child(_upgrade_button)
 
 	var hint := Label.new()
-	hint.text = "首次升级：货架 +2\n此后每次升级：货架 +1\n最高等级 Lv.%d" % RunData.SHOP_LEVEL_MAX
+	hint.text = "首次升级：货架 +2\n此后每次升级：货架 +1\n最高等级 Lv.%d" % ShopState.SHOP_LEVEL_MAX
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(SIDEBAR_WIDTH - 24.0, 0.0)
@@ -421,14 +453,16 @@ func _category_of(p_config: RaftConfig) -> String:
 
 ## 教程期间必须走到“请点击升级”那一句才允许升级
 func _tutorial_upgrade_locked() -> bool:
-	if run_data == null or not SaveManager.is_tutorial_mode() or run_data.tutorial_done:
+	if is_outpost_shop or run_data == null \
+			or not SaveManager.is_tutorial_mode() or run_data.tutorial_done:
 		return false
 	return run_data.tutorial_step < Sandbox.LINE_UPGRADE_SHOP
 
 
 ## 教程是否正停在“点击升级”这一句
 func _tutorial_at_upgrade_step() -> bool:
-	return run_data != null and SaveManager.is_tutorial_mode() \
+	return not is_outpost_shop and run_data != null \
+		and SaveManager.is_tutorial_mode() \
 		and not run_data.tutorial_done \
 		and run_data.tutorial_step == Sandbox.LINE_UPGRADE_SHOP
 
@@ -441,7 +475,8 @@ func refresh_tutorial_state() -> void:
 
 ## 刷新顶部概率文本与右侧升级信息
 func _refresh_shop_level_ui() -> void:
-	if run_data == null:
+	var state := _state()
+	if state == null:
 		if _prob_label != null:
 			_prob_label.text = "当前刷新概率：-"
 		if _shop_level_label != null:
@@ -452,24 +487,24 @@ func _refresh_shop_level_ui() -> void:
 			_upgrade_button.disabled = true
 		return
 
-	var probabilities := run_data.get_shop_level_probabilities()
+	var probabilities := state.get_shop_level_probabilities()
 	var parts: Array[String] = []
 	for i in probabilities.size():
 		parts.append("%d级 %.1f%%" % [i + 1, probabilities[i] * 100.0])
 	if _prob_label != null:
 		_prob_label.text = "当前刷新概率：%s" % "　".join(parts)
 
-	var is_max_level := run_data.shop_level >= RunData.SHOP_LEVEL_MAX
+	var is_max_level := state.shop_level >= ShopState.SHOP_LEVEL_MAX
 	if _shop_level_label != null:
 		_shop_level_label.text = "当前等级：Lv.%d%s" % [
-			run_data.shop_level, "（已满级）" if is_max_level else ""
+			state.shop_level, "（已满级）" if is_max_level else ""
 		]
-	var upgrade_cost := run_data.shop_upgrade_cost()
+	var upgrade_cost := state.shop_upgrade_cost()
 	if _upgrade_info_label != null:
 		if is_max_level:
-			_upgrade_info_label.text = "商店等级已达上限 Lv.%d" % RunData.SHOP_LEVEL_MAX
+			_upgrade_info_label.text = "商店等级已达上限 Lv.%d" % ShopState.SHOP_LEVEL_MAX
 		else:
-			var next_level := run_data.shop_level + 1
+			var next_level := state.shop_level + 1
 			_upgrade_info_label.text = "升级到 Lv.%d：货架 %d 格" % [
 				next_level,
 				RunModifiers.shop_offer_count(next_level),
@@ -490,15 +525,20 @@ func _refresh_shop_level_ui() -> void:
 
 ## 点击升级：扣费并提升商店等级；不重新抽取当前货架，随后落盘
 func _on_upgrade_pressed() -> void:
-	if run_data == null or _tutorial_upgrade_locked():
+	var state := _state()
+	if state == null or _tutorial_upgrade_locked():
+		return
+	if state.shop_level >= ShopState.SHOP_LEVEL_MAX:
 		return
 	# 教程升级句保证操作能执行：点击时仍不足则先补足
-	if _tutorial_at_upgrade_step():
-		var cost := run_data.shop_upgrade_cost()
-		if RunData.gold < float(cost):
-			RunData.add_gold(float(cost) - RunData.gold)
-			SaveManager.write(run_data.to_dict())
-	if not run_data.upgrade_shop_level():
+	var cost := state.shop_upgrade_cost()
+	if _tutorial_at_upgrade_step() and RunData.gold < float(cost):
+		RunData.add_gold(float(cost) - RunData.gold)
+		SaveManager.write(run_data.to_dict())
+	# 金币全局唯一入口；商店状态只负责应用升级（据点之间等级独立）
+	if not RunData.spend_gold(float(cost)):
+		return
+	if not state.apply_shop_upgrade():
 		return
 	SaveManager.write(run_data.to_dict())
 	_rebuild(false)
@@ -545,19 +585,20 @@ func _rebuild(p_reset_scroll: bool = false) -> void:
 	_count_label.text = "共 %d 件" % items.size() if run_data != null else ""
 
 	if _refresh_button != null:
-		if run_data != null:
-			var offer_count := run_data.get_shop_offer_count()
-			var free_refreshes := maxi(run_data.shop_free_refreshes, 0)
-			var can_refresh := free_refreshes > 0 or RunData.gold >= run_data.currentShopRefreshCost;
+		var state := _state()
+		if state != null:
+			var offer_count := state.get_shop_offer_count()
+			var free_refreshes := maxi(state.shop_free_refreshes, 0)
+			var can_refresh := free_refreshes > 0 or RunData.gold >= state.currentShopRefreshCost
 			if free_refreshes > 0:
 				_refresh_button.text = "免费刷新 ×%d" % free_refreshes
 			else:
-				_refresh_button.text = "刷新 ¥%d" %  run_data.currentShopRefreshCost
+				_refresh_button.text = "刷新 ¥%d" % state.currentShopRefreshCost
 			_refresh_button.disabled = not can_refresh
 			_refresh_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_refresh \
 				else Control.CURSOR_ARROW
 			_refresh_button.tooltip_text = "刷新 %d 个随机模块（免费刷新剩余 %d；付费刷新 %d 金币，已手动刷新 %d 次）" \
-				% [offer_count, free_refreshes,  run_data.currentShopRefreshCost, run_data.shop_refresh_count]
+				% [offer_count, free_refreshes, state.currentShopRefreshCost, state.shop_refresh_count]
 		else:
 			_refresh_button.text = "刷新"
 			_refresh_button.disabled = true
@@ -580,25 +621,27 @@ func _rebuild(p_reset_scroll: bool = false) -> void:
 		_scroll.scroll_vertical = 0
 
 
-## 把 RunData.shop_offers 的路径槽位映射成当前目录里的 RaftConfig。
+## 把当前商店 state.shop_offers 的路径槽位映射成当前目录里的 RaftConfig。
 ## 空串（已售出）和当前目录不存在的路径直接跳过；顺序与货架一致
 func _offered_configs() -> Array[RaftConfig]:
 	var result: Array[RaftConfig] = []
-	if run_data == null:
+	var state := _state()
+	if state == null:
 		return result
 	var by_path := {}
 	for config in configs:
 		if config != null and config.price > 0.0:
 			by_path[config.resource_path] = config
-	for path in run_data.shop_offers:
+	for path in state.shop_offers:
 		if by_path.has(path):
 			result.append(by_path[path])
 	return result
 
 
-## 教程还没看完时，货架必须含小推进器 + 普通，避免教程卡在「买小推进器 + 普通」这一句
+## 教程还没看完时，货架必须含小推进器 + 普通，避免教程卡在「买小推进器 + 普通」这一句。
+## 据点商店不走教程强制货架：它本来就要求与波次商店不同。
 func _tutorial_required_paths() -> Array[String]:
-	if run_data == null or run_data.tutorial_done:
+	if is_outpost_shop or run_data == null or run_data.tutorial_done:
 		return []
 	return TUTORIAL_REQUIRED_OFFERS
 
@@ -768,7 +811,8 @@ func _make_card_style(p_bg: Color, p_border: Color) -> StyleBoxFlat:
 ## **判据只看 spend_gold 的返回值**，面板不自己再算一遍「够不够」：
 ## 两处各算一遍迟早有一处忘了重算，玩家点了没反应还查不出原因
 func _buy(p_config: RaftConfig) -> void:
-	if run_data == null or p_config == null or p_config.price <= 0.0:
+	var state := _state()
+	if run_data == null or state == null or p_config == null or p_config.price <= 0.0:
 		return
 	var price := RunModifiers.module_price(p_config)
 	if price <= 0 or not RunData.spend_gold(float(price)):
@@ -779,9 +823,9 @@ func _buy(p_config: RaftConfig) -> void:
 		run_data.bag.append(p_config)
 	# 买走当前货架上的这一格：置空占位，直到刷新/波次清场补货。
 	# **不要 erase**：erase 会让数组长度变短，全买光后重开商店会被 ensure 误判为未初始化
-	for i in range(run_data.shop_offers.size()):
-		if run_data.shop_offers[i] == p_config.resource_path:
-			run_data.shop_offers[i] = ""
+	for i in range(state.shop_offers.size()):
+		if state.shop_offers[i] == p_config.resource_path:
+			state.shop_offers[i] = ""
 			break
 	# 立刻落盘：买了东西没存，退出就白花钱，而玩家会以为存档坏了
 	SaveManager.write(run_data.to_dict())
@@ -794,16 +838,21 @@ func _buy(p_config: RaftConfig) -> void:
 ## 刷新：优先消耗随机奖励装置给的免费次数；没有免费次数才花金币并增加手动刷新计数。
 ## 刷新不改变背包，所以不调 on_changed（那会走 refresh_bag_display，顺手把背包朝向清成 UP）
 func _refresh() -> void:
-	if run_data == null:
+	var state := _state()
+	if run_data == null or state == null:
 		return
-	if run_data.shop_free_refreshes > 0:
-		run_data.shop_free_refreshes -= 1
+	if state.shop_free_refreshes > 0:
+		state.shop_free_refreshes -= 1
 	else:
-		if not RunData.spend_gold(run_data.currentShopRefreshCost):
+		# 每个商店的刷新费用各自累计：据点只花自己的 currentShopRefreshCost
+		if not RunData.spend_gold(state.currentShopRefreshCost):
 			return
-		run_data.shop_refresh_count += 1
-		run_data.currentShopRefreshCost = run_data.shop_refresh_cost()
-	run_data.roll_shop_offers(configs, _tutorial_required_paths())
+		state.shop_refresh_count += 1
+		state.currentShopRefreshCost = state.shop_refresh_cost()
+	if is_outpost_shop:
+		run_data.roll_outpost_shop_offers(outpost_id, configs)
+	else:
+		state.roll_shop_offers(configs, _tutorial_required_paths())
 	# 立刻落盘：不存的话退出游戏再进，钱少了货架还是旧的
 	SaveManager.write(run_data.to_dict())
 	# 新货架可能一件都不在当前分类里，回「全部」并滚到顶部让玩家看到新货架

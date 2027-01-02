@@ -252,6 +252,23 @@ func clear_links() -> void:
 	_links_dirty = true
 
 
+## 立即移除所有非核心木筏，保留核心。
+## 供「据点组装关闭后按新布局重建航行船」使用：不能只 remove_raft()，
+## 它走的是 queue_free，本帧 get_rafts() 里仍能看到旧模块；
+## 同位置再放新模块会叠在一起。这里先 remove_child 再 queue_free。
+func clear_non_core_rafts() -> void:
+	for raft in get_rafts():
+		if raft == null or not is_instance_valid(raft):
+			continue
+		if raft.config != null and raft.config.is_core:
+			continue
+		_unregister_cells(raft)
+		_drop_links_to(raft)
+		remove_child(raft)
+		raft.queue_free()
+	_links_dirty = true
+
+
 ## 按初始布局摆好整条船
 ## 先 rebuild 把场景里预置的木筏收进表，再生成配置里的
 func build_initial_layout() -> void:

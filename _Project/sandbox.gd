@@ -36,6 +36,14 @@ var active_scene_key: StringName = &""
 ## 从 RAFT_CONFIG_DIR 扫出来的全部模块配置，商店货架用
 var raft_configs: Array[RaftConfig] = []
 
+## 据点组装叠加层。进入据点时把 build.tscn 叠在航行上方，**航行场景不销毁**，
+## 只是把整棵场景树暂停、把航行侧可见节点临时隐藏（见 open_outpost_build）。
+## 这样返回时敌人、子弹、倒计时、弹幕都还停在原处。
+var _outpost_build: StageScene = null
+## 被临时隐藏的航行侧节点及其原可见状态（只记原本可见的，恢复时逐一还原）
+var _outpost_hidden_visibility: Dictionary = {}
+var _outpost_tree_was_paused: bool = false
+
 @onready var scene_host: Node2D = %SceneHost
 
 
@@ -75,7 +83,11 @@ func _lock_tutorial_bgm_before_load() -> void:
 ## 编辑器里按 F8 强停仍会丢——那是开发期的正常代价，不算 bug
 func _notification(p_what: int) -> void:
 	if p_what == NOTIFICATION_WM_CLOSE_REQUEST:
-		if active_scene != null and is_instance_valid(active_scene):
+		# 据点组装打开时，组装场景的布局还没被写回航行侧；
+		# 关窗口前先让叠加层落盘，否则最后几分钟的改装会丢。
+		if is_outpost_build_open():
+			_outpost_build.save_now()
+		elif active_scene != null and is_instance_valid(active_scene):
 			active_scene.save_now()
 
 
@@ -129,6 +141,131 @@ func load_scene(p_key: StringName) -> StageScene:
 	active_scene_key = p_key
 
 	return active_scene
+
+
+# ---- 据点组装叠加层 ----
+
+func is_outpost_build_open() -> bool:
+	return _outpost_build != null and is_instance_valid(_outpost_build)
+
+
+## 打开据点组装：**不切场景**，把 build.tscn 叠在航行场景上方并暂停整棵树。
+##
+## 为什么不能走 `switch_scene(&"build")`：切场景会销毁航行场景，敌人、子弹、
+## 波次倒计时全部消失，与「进入组装时所有敌人与子弹暂停」的约定不符。
+## 暂停整棵树则连挂在 Sandbox（current_scene）下的世界子弹一起冻结；
+## 叠加层根节点设 PROCESS_MODE_ALWAYS，所以拼船与它的 UI 仍能正常响应。
+func open_outpost_build(p_outpost_id: String, p_outpost_title: String = "") -> bool:
+	if is_outpost_build_open():
+		return false
+	if active_scene == null or not is_instance_valid(active_scene):
+		return false
+	if active_scene_key != &"voyage":
+		return false
+	if run_data == null:
+		return false
+
+	var build_path: String = SCENES.get(&"build", "")
+	var packed := load(build_path) as PackedScene
+	if packed == null:
+		push_error("Sandbox：据点组装场景加载失败 %s" % build_path)
+		return false
+	var build := packed.instantiate() as StageScene
+	if build == null or not build.has_method(&"configure_outpost_build"):
+		push_error("Sandbox：据点组装场景根节点不是 BuildScene")
+		if build != null:
+			build.queue_free()
+		return false
+
+	# 先让航行侧落盘：位置、朝向、当前布局，组装场景要用
+	active_scene.save_now()
+
+	var shop := run_data.get_outpost_shop(p_outpost_id)
+	if p_outpost_title.is_empty():
+		p_outpost_title = p_outpost_id
+	build.call(
+		&"configure_outpost_build",
+		shop,
+		p_outpost_id,
+		p_outpost_title,
+		Callable(self, &"close_outpost_build")
+	)
+	build.setup(run_data, raft_configs, self)
+	# 整棵树暂停时它仍要跑（否则连拖模块、点商店都不响应）
+	build.process_mode = Node.PROCESS_MODE_ALWAYS
+
+	# 隐藏航行侧的整个世界与 UI，以及挂在 current_scene 下的世界子弹 / 特效
+	_outpost_tree_was_paused = get_tree().paused
+	_hide_world_for_outpost_build()
+	add_child(build)
+	_outpost_build = build
+	get_tree().paused = true
+
+	# 航行相机还占着「当前相机」，叠加层相机必须主动抢过来才看得到拼船
+	var build_camera: Camera2D = build.get_camera()
+	if build_camera != null:
+		build_camera.make_current()
+	print("[据点] 进入 %s 的组装界面（世界暂停）" % p_outpost_title)
+	return true
+
+
+## 关闭据点组装：落盘、恢复航行可见性、按组装后的布局重建航行船，再解除暂停。
+## 敌人、子弹与倒计时停在哪就接着从哪继续。
+func close_outpost_build() -> void:
+	if not is_outpost_build_open():
+		return
+	var build := _outpost_build
+	_outpost_build = null
+
+	# 布局在 BuildScene.leave_building() 里已经存过；这里再存一次兜底，
+	# 防止以后有别的入口直接关叠加层却不落盘。
+	if build.has_method(&"save_now"):
+		build.save_now()
+	remove_child(build)
+	build.queue_free()
+
+	_restore_world_after_outpost_build()
+
+	if active_scene != null and is_instance_valid(active_scene) \
+			and active_scene.has_method(&"on_outpost_build_closed"):
+		active_scene.call(&"on_outpost_build_closed")
+
+	get_tree().paused = _outpost_tree_was_paused
+	_outpost_tree_was_paused = false
+	print("[据点] 离开组装界面，恢复航行（敌人与子弹从暂停处继续）")
+
+
+## 把航行侧所有可见的 CanvasItem / CanvasLayer 临时隐藏。
+## 不能只隐藏 SceneHost：世界子弹、激光、爆炸等挂在 current_scene（Sandbox）下，
+## 只暂停而不隐藏的话，它们仍会画在叠加层的星盘上。
+func _hide_world_for_outpost_build() -> void:
+	_outpost_hidden_visibility.clear()
+	for child in get_children():
+		_hide_visible_branch(child)
+
+
+func _hide_visible_branch(p_node: Node) -> void:
+	if p_node is CanvasLayer:
+		if (p_node as CanvasLayer).visible:
+			_outpost_hidden_visibility[p_node] = true
+			(p_node as CanvasLayer).visible = false
+	elif p_node is CanvasItem:
+		if (p_node as CanvasItem).visible:
+			_outpost_hidden_visibility[p_node] = true
+			(p_node as CanvasItem).visible = false
+	for child in p_node.get_children():
+		_hide_visible_branch(child)
+
+
+func _restore_world_after_outpost_build() -> void:
+	for node in _outpost_hidden_visibility.keys():
+		if not is_instance_valid(node):
+			continue
+		if node is CanvasLayer:
+			(node as CanvasLayer).visible = true
+		elif node is CanvasItem:
+			(node as CanvasItem).visible = true
+	_outpost_hidden_visibility.clear()
 
 
 ## 读档，没有存档或损坏时给一份空档（初始布局由 PlayerShip 自己生成）

@@ -132,6 +132,8 @@ var _pause_menu = null
 
 ## 商人职业的红色叉形标记管理器（每波开始刷新 3 个）
 var _merchant_marks: MerchantMarkManager
+## 地图据点管理器：靠近按 E 打开据点组装（会暂停整棵场景树，敌人与子弹停在原地）
+var _outpost_manager: OutpostManager
 
 @onready var player_ship: PlayerShip = %PlayerShip
 @onready var camera: Camera2D = %Camera2D
@@ -441,6 +443,13 @@ func _start_enemies() -> void:
 		player_ship,
 		get_play_area_world_rect().grow(-60.0)
 	)
+
+	# 地图据点：固定位置、靠近后按 E 交互。管理器只画图标与提示，
+	# 真正的叠加式组装由 Sandbox.open_outpost_build() 负责。
+	if _outpost_manager == null or not is_instance_valid(_outpost_manager):
+		_outpost_manager = OutpostManager.new()
+		add_child(_outpost_manager)
+	_outpost_manager.setup(player_ship, self)
 
 	wave_configs = _load_wave_configs()
 
@@ -1074,6 +1083,75 @@ func _on_assemble_pressed() -> void:
 		return
 	save_now()
 	request_scene(&"build")
+
+
+# ---- 据点组装 ----
+
+## 据点交互的总门禁。战斗中**允许**进入（这正是据点与右上角组装按钮的区别：
+## 据点会暂停整棵树，敌人和子弹停在原地）；但胜利画面、增益选择、教程对话期间不开。
+func can_enter_outpost() -> bool:
+	if not _started or _is_victory or _is_choosing_buff:
+		return false
+	if run_data != null and SaveManager.is_tutorial_mode() and not run_data.tutorial_done:
+		return false
+	if sandbox != null:
+		if sandbox.has_method(&"is_outpost_build_open") and sandbox.is_outpost_build_open():
+			return false
+		if sandbox.has_method(&"is_tutorial_dialog_open") and sandbox.is_tutorial_dialog_open():
+			return false
+	return true
+
+
+## OutpostManager 转发过来的交互请求：先落盘，再让 Sandbox 叠加组装界面。
+func request_enter_outpost(p_outpost_id: String) -> void:
+	if not can_enter_outpost():
+		return
+	if sandbox == null or not sandbox.has_method(&"open_outpost_build"):
+		return
+	save_now()
+	var title := OutpostManager.get_outpost_name(p_outpost_id)
+	if not bool(sandbox.call(&"open_outpost_build", p_outpost_id, title)):
+		_flash_button(assemble_button, "无法进入据点")
+
+
+## 据点组装关闭后由 Sandbox 调用：**商店/背包已经落盘，但航行中的旧船还是旧布局**。
+## 按 run_data.layout 重建非核心模块，保留核心、血量、敌人、世界子弹和船的坐标。
+## 整棵树仍处于暂停，最后一步由 Sandbox 解除暂停。
+func on_outpost_build_closed() -> void:
+	if run_data == null or not is_instance_valid(player_ship):
+		return
+	var manager := player_ship.raft_manager
+
+	# 立即摘掉旧模块（不能只 queue_free：本帧还要按新布局生成同位置的模块）
+	manager.clear_non_core_rafts()
+
+	var installed_counts: Dictionary = {}
+	for placement in run_data.layout:
+		if placement == null or placement.config == null:
+			continue
+		if not manager.can_restore_placement(placement, installed_counts):
+			if not placement.config.resource_path.contains("/belt_"):
+				run_data.bag.append(placement.config)
+			continue
+		manager.spawn_raft(placement)
+
+	manager.build_links()
+	manager.refresh_physics()
+	player_ship.geometry_center.position = manager.ship_bounds_center
+	# 新加的模块可能把船撑出移动边界，按包围盒一次性推回场内
+	player_ship.correct_spawn_inside_bounds()
+
+	# 叠加期间 AudioManager 跟着组装场景的船（满血）。回航行后重新盯住真正的 stats，
+	# 否则 BGM 会一直停在满血档，等下一次掉血才恢复。
+	AudioManager.watch_health(player_ship.stats)
+
+	if is_instance_valid(camera):
+		camera.global_position = player_ship.geometry_center.global_position
+		camera.make_current()
+
+	_refresh_status_labels()
+	_refresh_boss_label()
+	save_now()
 
 
 ## 打开 ESC 暂停菜单。战斗 / 倒计时 / 三选一奖励期间都能打开，
