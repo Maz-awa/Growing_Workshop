@@ -46,6 +46,13 @@ const BAG_SLOT_SCENE := preload("res://_Project/raft/prefabs/bag_slot.tscn")
 ## 返回主界面的目标场景。与 Sandbox.TITLE_SCENE / PlayerShip.TITLE_SCENE 相同路径
 const TITLE_SCENE := "res://_Project/Scenes/main.tscn"
 
+## 据点组装模式的上下文：本场景由 Sandbox 叠加在航行场景上方，
+## 航行被整棵树暂停；退出时不切场景，而是回调 Sandbox 关闭叠加层。
+var _outpost_shop: ShopState = null
+var _outpost_id: String = ""
+var _outpost_title: String = ""
+var _outpost_exit_callback: Callable = Callable()
+
 ## 背包里所有模块的配置，顺序即显示顺序
 var candidates: Array[RaftConfig] = []
 ## 与 candidates 等长的朝向表：每块模块在背包里各自记着自己的朝向
@@ -85,7 +92,27 @@ var _save_prompt_overlay: Control = null
 @onready var thruster_key_panel: ThrusterKeyPanel = %ThrusterKeyPanel
 
 
+## 由 Sandbox 在 add_child 之前调用：把场景切到「据点组装」模式。
+## 该模式下商店使用这个据点独立的 ShopState；退出走回调，不切走航行场景。
+func configure_outpost_build(
+		p_shop: ShopState,
+		p_outpost_id: String,
+		p_outpost_title: String,
+		p_exit_callback: Callable
+) -> void:
+	_outpost_shop = p_shop
+	_outpost_id = p_outpost_id
+	_outpost_title = p_outpost_title
+	_outpost_exit_callback = p_exit_callback
+
+
+func is_outpost_build() -> bool:
+	return _outpost_shop != null and _outpost_exit_callback.is_valid()
+
+
 func _ready() -> void:
+	if is_outpost_build():
+		shop_button.text = "据点商店"
 	rotate_left_button.pressed.connect(_on_rotate_pressed.bind(-1))
 	rotate_right_button.pressed.connect(_on_rotate_pressed.bind(1))
 	thruster_key_button.pressed.connect(_on_thruster_key_pressed)
@@ -173,7 +200,11 @@ func _unhandled_input(p_event: InputEvent) -> void:
 ## 进场：船归零、恢复布局、清浮空、建图、算相机，最后放开输入
 ## 顺序有讲究：先摆木筏再建图；先建图再算几何中心（相机要用）；清浮空在算相机之前
 func _start() -> void:
-	player_ship.clear_all_bullets()
+	# 据点组装时航行场景还在下面暂停着，子弹（含挂在 current_scene 下的真实子弹）
+	# 必须原样留着；`clear_all_bullets()` 会按 world_bullet 组清全场，不能调。
+	# 普通组装切走了航行场景，清一次没问题。
+	if not is_outpost_build():
+		player_ship.clear_all_bullets()
 	# ⚠️ **必须归零 + 回正**：这是本场景成立的前提。
 	# grid 的 key 是局部格坐标，鼠标判定走世界坐标，两者相等才换得起来
 	# （详情见文件头）。不归零的话模块拖不动，且不报错
@@ -241,6 +272,11 @@ func leave_building() -> void:
 		return
 
 	save_now()
+	if is_outpost_build():
+		# 据点模式：航行场景还在下面被暂停着，交回 Sandbox 关闭叠加层并恢复。
+		# 不在本场景里直接 request_scene，否则会销毁被暂停的敌人与子弹。
+		_outpost_exit_callback.call()
+		return
 	request_scene(&"voyage")
 
 
@@ -666,6 +702,14 @@ func _on_shop_pressed() -> void:
 		return
 	shop_panel.run_data = run_data
 	shop_panel.configs = raft_configs
+	# 波次商店 = RunData 自身；据点商店 = 该据点的独立 ShopState
+	shop_panel.shop_state = _outpost_shop if is_outpost_build() else run_data
+	shop_panel.outpost_id = _outpost_id
+	shop_panel.is_outpost_shop = is_outpost_build()
+	if is_outpost_build():
+		shop_panel.shop_title = "据点商店 · %s" % _outpost_title
+	else:
+		shop_panel.shop_title = "模块商店"
 	shop_panel.on_changed = _on_shop_changed
 	shop_panel.preview_factory = instantiate_prefab
 	shop_panel.open()
@@ -797,6 +841,10 @@ func _on_discard_and_return_pressed() -> void:
 func _return_to_title(p_save: bool) -> void:
 	if p_save:
 		save_now()
+	# 据点组装叠加层是在整棵树暂停时打开的；切回标题前必须解除暂停，
+	# 否则标题界面会停在 paused 状态、按钮全部失效。
+	if get_tree().paused:
+		get_tree().paused = false
 	if SaveManager.is_tutorial_mode():
 		SaveManager.clear()
 		SaveManager.set_tutorial_mode(false)
