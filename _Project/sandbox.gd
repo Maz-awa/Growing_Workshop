@@ -217,7 +217,7 @@ const TUTORIAL_LINES: Array[String] = [
 	"我是爱丽丝。首先请告诉我您的名字。",
 	"{player}先生，和{ship}。真是个好名字。是呢，我觉得两个都是很好的名字",
 	"您眼前的模块是您的船的核心，它的四周在自动发射弹药。",
-	"请您点击 ESC，或者右上角的「组装」进入组装界面，完善您的船。",
+	"请您点击右上角的「组装」（或按 ESC 打开菜单后选择「进入组装」），完善您的船。",
 	"请您点击「商店」，用顶部的分类栏找到并购买「小推进器」和「普通」模块。",
 	"请您将模块放在核心旁边，确保连接的三角形方向一致。",
 	"航行中使用 W/S 前进后退，使用 A/D 左右转向。",
@@ -271,7 +271,7 @@ const TUTORIAL_BOOST_CONFIG_PATH: String = \
 	"res://_Project/raft/rafts/simple_boost_raft/simple_boost_raft_config.tres"
 ## 对话框右下角的操作提示。**固定文案**：它说明的是「怎么翻页」，不随台词变
 const TUTORIAL_HINT_TEXT := "按ENTER继续对话"
-## 对话框左下角的跳过提示。**F1**：Esc 在航行里是「组装」、在组装里是「返回航行」，
+## 对话框左下角的跳过提示。**F1**：Esc 在航行里打开菜单、在组装里是「返回航行」，
 ## 空格/回车是翻页，这些都被占了，F1 才是空键
 const TUTORIAL_SKIP_HINT_TEXT := "按F1跳过新手教程"
 ## 说话人的立绘。**写死在常量里**：教程是一段固定演出，不需要数据驱动
@@ -377,7 +377,7 @@ func _tutorial_line_requires_action(p_line: int) -> bool:
 func _tutorial_line_done(p_line: int) -> bool:
 	match p_line:
 		LINE_ENTER_BUILD:
-			# 「点击 ESC 或右上角组装」→ 人已经站在组装界面里
+			# 「点击右上角组装 / ESC 菜单里的进入组装」→ 人已经站在组装界面里
 			return _is_in_scene(&"build")
 		LINE_BUY:
 			# 「买小推进器 + 普通」→ 必须先打开商店，并真的把这两件买到手

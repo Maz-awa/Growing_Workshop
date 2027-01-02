@@ -33,6 +33,10 @@ const CAMERA_FOLLOW_SPEED: float = 8.0
 
 ## 星空背景脚本（4 层星盘视差，见 starfield_background.gd）
 const STARFIELD_BACKGROUND_SCRIPT := preload("res://_Project/game/starfield_background.gd")
+## 暂停菜单（ESC 打开）。战斗中也允许打开；「进入组装」只在非战斗时可用
+const PAUSE_MENU_SCRIPT := preload("res://_Project/game/pause_menu.gd")
+## 暂停菜单层级：压过 UILayer(10) 与图鉴层(110)，低于胜利层(120) / 死亡层(128)
+const PAUSE_MENU_LAYER: int = 115
 
 ## 敌人：预设的「波次配置 → 波次状态」机制，本场景挂一个 EnemyManager 节点 +
 ## 下面三个函数就能跑起来。路径写死在 const 里，与工程其它资源引用同一套约定
@@ -123,6 +127,8 @@ var _buff_hint_label: Label
 var _codex_panel: CodexPanel = null
 ## 图鉴是否由本场景暂停了整棵树，关闭时需要对应恢复
 var _codex_paused_tree: bool = false
+## ESC 暂停菜单（独立高层，自己负责暂停 / 恢复场景树）
+var _pause_menu = null
 
 ## 商人职业的红色叉形标记管理器（每波开始刷新 3 个）
 var _merchant_marks: MerchantMarkManager
@@ -175,6 +181,19 @@ func _ready() -> void:
 	_codex_panel.closed.connect(_on_codex_closed)
 	codex_layer.add_child(_codex_panel)
 
+	# ESC 暂停菜单：独立高层（压过图鉴层，低于胜利与死亡层）。
+	# 菜单和它的 CanvasLayer 都要 PROCESS_MODE_ALWAYS：打开时整棵树被暂停，
+	# 但 ESC 关闭菜单与按钮点击必须继续响应
+	var pause_layer := CanvasLayer.new()
+	pause_layer.name = "PauseMenuLayer"
+	pause_layer.layer = PAUSE_MENU_LAYER
+	pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(pause_layer)
+	_pause_menu = PAUSE_MENU_SCRIPT.new()
+	pause_layer.add_child(_pause_menu)
+	_pause_menu.assemble_pressed.connect(_on_pause_assemble_requested)
+	_pause_menu.return_title_pressed.connect(_on_pause_return_title_requested)
+
 
 ## 给 UI（喷口按键面板）换算世界坐标用。取不到时返回空，由调用方自己降级
 func get_camera() -> Camera2D:
@@ -191,15 +210,9 @@ func _physics_process(delta: float) -> void:
 	# 倒计时要在读输入之前跑：它决定「这一波什么时候真的开刷」
 	_tick_countdown()
 
-	# 胜利画面铺满全屏、战场在后面继续跑也没人看见，
-	# 所以这一层直接停手：别让 Esc 还能切进组装
+	# 胜利画面铺满全屏、战场在后面继续跑也没人看见，所以这一层直接停手。
+	# ESC 菜单也只在胜利画面出现前开放（见 _unhandled_input）
 	if _is_victory:
-		return
-
-	# Tab / Esc 都能进组装。航行没有侧栏按钮以外的键盘入口时，
-	# 鼠标在船区时够不着按钮
-	if Input.is_action_just_pressed(&"ui_cancel"):
-		_on_assemble_pressed()
 		return
 
 	_follow_ship(delta)
@@ -925,9 +938,19 @@ func _on_victory_endless_pressed() -> void:
 
 
 
-## 视角缩放：鼠标滚轮上下，或键盘 = / -（小键盘 + / - 也可）
+## ESC 打开菜单（**战斗中也可以**）；其余是视角缩放：
+## 鼠标滚轮上下，或键盘 = / -（小键盘 + / - 也可）
+##
+## 打开菜单走 `_unhandled_input` 而不是在 `_physics_process` 里轮询按键：
+## 菜单打开后整棵树暂停，本节点收不到输入；ESC 关闭由菜单自己处理并吃掉事件，
+## 解暂停后同一帧不会再触发这里把菜单打开（否则会关不掉 / 反复开关）
 func _unhandled_input(p_event: InputEvent) -> void:
 	if _is_victory or not _started:
+		return
+
+	if p_event.is_action_pressed(&"ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_open_pause_menu()
 		return
 
 	var button := p_event as InputEventMouseButton
@@ -1051,6 +1074,40 @@ func _on_assemble_pressed() -> void:
 		return
 	save_now()
 	request_scene(&"build")
+
+
+## 打开 ESC 暂停菜单。战斗 / 倒计时 / 三选一奖励期间都能打开，
+## 只是「进入组装」按钮在这些状态下置灰（真正的切场景仍由 _on_assemble_pressed 把关）
+func _open_pause_menu() -> void:
+	if _is_victory or not _started:
+		return
+	if _pause_menu == null or not is_instance_valid(_pause_menu):
+		return
+	_pause_menu.open(not _battle_active and not _is_choosing_buff)
+
+
+## 菜单里点「进入组装」：菜单已关闭并解除暂停，走原来那条「先落盘再切场景」的路
+func _on_pause_assemble_requested() -> void:
+	_on_assemble_pressed()
+
+
+## 菜单里点「返回主界面」：
+## 普通模式先自动落盘，回标题后还能「读取存档」接着玩；
+## 教程模式与组装界面的返回口径一致：清掉教程存档并退出教程模式（主存档不碰）
+func _on_pause_return_title_requested() -> void:
+	if _is_victory:
+		return
+	save_now()
+	if get_tree().paused:
+		get_tree().paused = false
+	if SaveManager.is_tutorial_mode():
+		SaveManager.clear()
+		SaveManager.set_tutorial_mode(false)
+	AudioManager.set_bgm_override("")
+	AudioManager.stop_bgm()
+	var error := get_tree().change_scene_to_file(PlayerShip.TITLE_SCENE)
+	if error != OK:
+		push_error("航行菜单：返回主界面失败（%s），错误码 %d" % [PlayerShip.TITLE_SCENE, error])
 
 
 ## 手动存档按钮
